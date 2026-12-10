@@ -5,20 +5,30 @@ import { setSessionCookie } from '../../../../lib/session';
 import { validateUsername } from '../../../../lib/username';
 import { hashPassword, normalizeEmail } from '../../../../lib/passwords';
 import { normalizePhone } from '../../../../lib/phones';
+import { corsPreflight, getCorsHeaders, rejectDisallowedOrigin } from '../../../../lib/cors';
+
+const CORS_OPTS = { methods: 'POST, OPTIONS', credentials: true };
+
+export async function OPTIONS(request) {
+  return corsPreflight(request, CORS_OPTS);
+}
 
 export async function POST(request) {
+  const rejected = rejectDisallowedOrigin(request, CORS_OPTS);
+  if (rejected) return rejected;
+  const headers = getCorsHeaders(request, CORS_OPTS);
   const db = await getDb();
 
   let payload = {};
   try {
     payload = await request.json();
   } catch (error) {
-    return NextResponse.json({ error: 'Invalid request.' }, { status: 400 });
+    return NextResponse.json({ error: 'Invalid request.' }, { status: 400, headers });
   }
 
   const validation = validateUsername(payload.username);
   if (!validation.ok) {
-    return NextResponse.json({ error: validation.message }, { status: 400 });
+    return NextResponse.json({ error: validation.message }, { status: 400, headers });
   }
 
   const firstName = String(payload.firstName || '').trim();
@@ -27,36 +37,36 @@ export async function POST(request) {
   const emailRaw = String(payload.email || '').trim();
   const email = emailRaw ? normalizeEmail(emailRaw) : null;
   if (!email) {
-    return NextResponse.json({ error: 'Please provide an email address.' }, { status: 400 });
+    return NextResponse.json({ error: 'Please provide an email address.' }, { status: 400, headers });
   }
   if (email && !email.includes('@')) {
-    return NextResponse.json({ error: 'Please provide a valid email.' }, { status: 400 });
+    return NextResponse.json({ error: 'Please provide a valid email.' }, { status: 400, headers });
   }
 
   const phoneRaw = String(payload.phone || '').trim();
   const phone = phoneRaw ? normalizePhone(phoneRaw) : null;
   if (payload.notifySmsEnabled && !phone) {
-    return NextResponse.json({ error: 'Please provide a phone number to enable SMS notifications.' }, { status: 400 });
+    return NextResponse.json({ error: 'Please provide a phone number to enable SMS notifications.' }, { status: 400, headers });
   }
   if (phoneRaw && !phone) {
     return NextResponse.json(
       { error: 'Please provide a valid phone number (include country code if outside the US).' },
-      { status: 400 }
+      { status: 400, headers }
     );
   }
 
   const password = String(payload.password || '').trim();
   if (password.length < 8) {
-    return NextResponse.json({ error: 'Password must be at least 8 characters.' }, { status: 400 });
+    return NextResponse.json({ error: 'Password must be at least 8 characters.' }, { status: 400, headers });
   }
   if (/\s/.test(password)) {
-    return NextResponse.json({ error: 'Password cannot contain spaces.' }, { status: 400 });
+    return NextResponse.json({ error: 'Password cannot contain spaces.' }, { status: 400, headers });
   }
   let passwordHash = null;
   try {
     passwordHash = await hashPassword(password);
   } catch (error) {
-    return NextResponse.json({ error: error.message || 'Invalid password.' }, { status: 400 });
+    return NextResponse.json({ error: error.message || 'Invalid password.' }, { status: 400, headers });
   }
 
   const token = createToken();
@@ -172,7 +182,7 @@ export async function POST(request) {
     }
   } catch (error) {
     if (String(error).includes('UNIQUE')) {
-      return NextResponse.json({ error: 'That username or email is already taken.' }, { status: 409 });
+      return NextResponse.json({ error: 'That username or email is already taken.' }, { status: 409, headers });
     }
     throw error;
   }
@@ -255,7 +265,7 @@ export async function POST(request) {
     ok: true,
     username: validation.display,
     email
-  });
-  setSessionCookie(response, token);
+  }, { headers });
+  setSessionCookie(response, token, request);
   return response;
 }

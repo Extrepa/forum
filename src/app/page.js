@@ -1,12 +1,12 @@
+import Link from 'next/link';
 import ClaimUsernameForm from '../components/ClaimUsernameForm';
 import { redirect } from 'next/navigation';
 import { getSessionUser } from '../lib/auth';
 import { getDb } from '../lib/db';
 import { isDripNomad } from '../lib/admin';
 import { assignUniqueColorsForPage } from '../lib/usernameColor';
-import {
-  getForumStrings
-} from '../lib/forum-texts';
+import { getForumStrings } from '../lib/forum-texts';
+import { resolveSafeNextUrl } from '../lib/cors';
 import HomeSectionsList from '../components/HomeSectionsList';
 
 export const dynamic = 'force-dynamic';
@@ -38,12 +38,21 @@ function formatTimeAgo(timestamp) {
 }
 
 export default async function HomePage({ searchParams }) {
+  const resolvedSearchParams = await searchParams;
   const user = await getSessionUser();
   const hasUsername = !!user;
   
+  // If signed-in user arrived via ?next= from errl.wtf, bounce them right back
+  if (hasUsername && resolvedSearchParams?.next) {
+    const safeNext = resolveSafeNextUrl(resolvedSearchParams.next);
+    if (safeNext) {
+      redirect(safeNext);
+    }
+  }
+
   // Check landing page preference and redirect if set to 'feed'
   // Only redirect on direct navigation (no ?home param), not when clicking "Home" link
-  if (hasUsername && !searchParams?.home) {
+  if (hasUsername && !resolvedSearchParams?.home) {
     const landingPage = user.default_landing_page || 'home';
     if (landingPage === 'feed') {
       redirect('/feed');
@@ -54,9 +63,53 @@ export default async function HomePage({ searchParams }) {
   const useLore = !!user?.ui_lore_enabled || envLore;
   const strings = getForumStrings({ useLore });
 
-  // Fetch section data for all users (guests get public content)
+  // Fetch section data for signed-in users, and a lightweight public pulse preview for guests
   let sectionData = null;
   let sectionRecentLists = {};
+  let guestPreview = null;
+
+  if (!hasUsername) {
+    try {
+      const db = await getDb();
+      const safeAllGuest = async (sql) => {
+        try {
+          const out = await db.prepare(sql).all();
+          return out?.results || [];
+        } catch {
+          return [];
+        }
+      };
+      const safeCountGuest = async (sql) => {
+        try {
+          const row = await db.prepare(sql).first();
+          return Number(row?.count || 0);
+        } catch {
+          return 0;
+        }
+      };
+      const [memberCount, recentAnn, recentMusic, recentProjects, recentArt, recentDev] = await Promise.all([
+        safeCountGuest('SELECT COUNT(*) AS count FROM users WHERE is_deleted = 0 OR is_deleted IS NULL'),
+        safeAllGuest(`SELECT timeline_updates.id, timeline_updates.title, timeline_updates.created_at, users.username AS author FROM timeline_updates JOIN users ON users.id = timeline_updates.author_user_id WHERE timeline_updates.moved_to_id IS NULL AND (timeline_updates.is_hidden = 0 OR timeline_updates.is_hidden IS NULL) AND (timeline_updates.is_deleted = 0 OR timeline_updates.is_deleted IS NULL) ORDER BY timeline_updates.created_at DESC LIMIT 3`),
+        safeAllGuest(`SELECT music_posts.id, music_posts.title, music_posts.created_at, users.username AS author FROM music_posts JOIN users ON users.id = music_posts.author_user_id WHERE music_posts.moved_to_id IS NULL AND (music_posts.is_hidden = 0 OR music_posts.is_hidden IS NULL) AND (music_posts.is_deleted = 0 OR music_posts.is_deleted IS NULL) ORDER BY music_posts.created_at DESC LIMIT 3`),
+        safeAllGuest(`SELECT projects.id, projects.title, projects.created_at, users.username AS author FROM projects JOIN users ON users.id = projects.author_user_id WHERE projects.moved_to_id IS NULL AND (projects.is_hidden = 0 OR projects.is_hidden IS NULL) AND (projects.is_deleted = 0 OR projects.is_deleted IS NULL) ORDER BY projects.created_at DESC LIMIT 3`),
+        safeAllGuest(`SELECT posts.id, posts.type, posts.title, posts.created_at, users.username AS author FROM posts JOIN users ON users.id = posts.author_user_id WHERE posts.type IN ('art','nostalgia','lore','memories') AND (posts.is_private = 0 OR posts.is_private IS NULL) AND (posts.visibility_scope IS NULL OR posts.visibility_scope = 'members') AND (posts.is_hidden = 0 OR posts.is_hidden IS NULL) AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL) ORDER BY posts.created_at DESC LIMIT 4`),
+        safeAllGuest(`SELECT dev_logs.id, dev_logs.title, dev_logs.created_at, users.username AS author FROM dev_logs JOIN users ON users.id = dev_logs.author_user_id WHERE (dev_logs.is_hidden = 0 OR dev_logs.is_hidden IS NULL) AND (dev_logs.is_deleted = 0 OR dev_logs.is_deleted IS NULL) ORDER BY dev_logs.created_at DESC LIMIT 2`),
+      ]);
+      const recentItems = [
+        ...recentAnn.map((r) => ({ section: 'Announcement', title: r.title || 'Update', author: r.author, createdAt: r.created_at, href: `/announcements/${r.id}` })),
+        ...recentMusic.map((r) => ({ section: 'Music', title: r.title, author: r.author, createdAt: r.created_at, href: `/music/${r.id}` })),
+        ...recentProjects.map((r) => ({ section: 'Project', title: r.title, author: r.author, createdAt: r.created_at, href: `/projects/${r.id}` })),
+        ...recentArt.map((r) => ({ section: r.type === 'art' ? 'Art' : r.type === 'nostalgia' ? 'Nostalgia' : r.type === 'lore' ? 'Lore' : 'Memories', title: r.title || 'Untitled', author: r.author, createdAt: r.created_at, href: (r.type === 'lore' || r.type === 'memories') ? `/lore-memories/${r.id}` : `/${r.type}/${r.id}` })),
+        ...recentDev.map((r) => ({ section: 'Development', title: r.title || 'Devlog', author: r.author, createdAt: r.created_at, href: `/devlog/${r.id}` })),
+      ]
+        .filter((x) => x.createdAt)
+        .sort((a, b) => Number(b.createdAt) - Number(a.createdAt))
+        .slice(0, 6);
+      guestPreview = { memberCount, recentItems };
+    } catch {
+      guestPreview = null;
+    }
+  }
   
   if (hasUsername) {
     const db = await getDb();
@@ -1648,8 +1701,50 @@ export default async function HomePage({ searchParams }) {
   return (
     <div className="stack">
       {!hasUsername && (
-        <div style={{ marginBottom: '32px' }}>
+        <div className="stack" style={{ marginBottom: '32px' }}>
           <ClaimUsernameForm />
+          {guestPreview && guestPreview.recentItems.length > 0 ? (
+            <section className="card guest-pulse-card" aria-label="Recent community activity">
+              <div className="guest-pulse-head">
+                <div>
+                  <h3 className="section-title" style={{ marginBottom: '4px', borderBottom: 'none' }}>
+                    Live inside the Errl Forum
+                  </h3>
+                  <p className="muted" style={{ margin: 0, fontSize: '13px' }}>
+                    {guestPreview.memberCount > 0 ? `${guestPreview.memberCount} members` : 'Active community'} · Custom Errl avatars, Boombox music threads, events &amp; RSVPs, lore, and devlogs.
+                  </p>
+                </div>
+                <span className="guest-pulse-pill">Sign in to jump in</span>
+              </div>
+              <div className="guest-public-rooms" aria-label="Browse public sections">
+                <Link href="/announcements" className="feed-sort-tab">Announcements</Link>
+                <Link href="/art-nostalgia" className="feed-sort-tab">Art &amp; Nostalgia</Link>
+                <Link href="/music" className="feed-sort-tab">Music</Link>
+                <Link href="/projects" className="feed-sort-tab">Projects</Link>
+                <Link href="/lore-memories" className="feed-sort-tab">Lore &amp; Memories</Link>
+                <Link href="/devlog" className="feed-sort-tab">Development</Link>
+              </div>
+              <div className="list list--tight">
+                {guestPreview.recentItems.map((item, idx) => (
+                  <Link
+                    key={`${item.section}-${item.title}-${idx}`}
+                    href={item.href}
+                    className="list-item guest-pulse-item"
+                    style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}
+                  >
+                    <span className="list-item-watermark" aria-hidden="true">{item.section}</span>
+                    <div className="guest-pulse-row">
+                      <span className="guest-pulse-badge">{item.section}</span>
+                      <span className="guest-pulse-title">{item.title}</span>
+                    </div>
+                    <div className="muted" style={{ fontSize: '12px', marginTop: '4px' }}>
+                      by {item.author} · {formatTimeAgo(item.createdAt)}
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          ) : null}
         </div>
       )}
 

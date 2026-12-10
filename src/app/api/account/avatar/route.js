@@ -3,6 +3,13 @@ import { getDb } from '../../../../lib/db';
 import { getSessionUser } from '../../../../lib/auth';
 import { getUploadsBucket, buildImageKey } from '../../../../lib/uploads';
 import { gunzipSync } from 'fflate';
+import { corsPreflight, getCorsHeaders, rejectDisallowedOrigin } from '../../../../lib/cors';
+
+const CORS_OPTS = { methods: 'POST, OPTIONS', credentials: true };
+
+export async function OPTIONS(request) {
+  return corsPreflight(request, CORS_OPTS);
+}
 
 const base64ToUint8 = (str) => {
   if (typeof Buffer !== 'undefined' && typeof Buffer.from === 'function') {
@@ -30,10 +37,13 @@ const decodeSvgPayload = (svg, encoding) => {
 };
 
 export async function POST(request) {
+  const rejected = rejectDisallowedOrigin(request, CORS_OPTS);
+  if (rejected) return rejected;
+  const headers = getCorsHeaders(request, CORS_OPTS);
   const user = await getSessionUser();
   
   if (!user) {
-    return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+    return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers });
   }
 
   try {
@@ -41,7 +51,7 @@ export async function POST(request) {
 
     const finalSvg = decodeSvgPayload(svg, encoding);
     if (!finalSvg) {
-      return NextResponse.json({ error: 'Missing SVG content' }, { status: 400 });
+      return NextResponse.json({ error: 'Missing SVG content' }, { status: 400, headers });
     }
 
     const bucket = await getUploadsBucket();
@@ -65,10 +75,11 @@ export async function POST(request) {
 
     return NextResponse.json({ 
       success: true, 
-      avatar_key: imageKey 
-    });
+      avatar_key: imageKey,
+      avatarUrl: `/api/media/avatars/${imageKey.split('/').pop()}`
+    }, { headers });
   } catch (e) {
     console.error('Avatar upload failed:', e);
-    return NextResponse.json({ error: 'Failed to save avatar' }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to save avatar' }, { status: 500, headers });
   }
 }

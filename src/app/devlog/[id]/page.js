@@ -65,9 +65,6 @@ export default async function DevLogDetailPage({ params, searchParams }) {
   const resolvedSearchParams = (await searchParams) || {};
 
   const user = await getSessionUser();
-  if (!user) {
-    redirect('/');
-  }
   const isAdmin = isAdminUser(user);
 
   const db = await getDb();

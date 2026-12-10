@@ -1,11 +1,19 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '../../../lib/db';
 import { getSessionUser } from '../../../lib/auth';
+import { corsPreflight, getCorsHeaders } from '../../../lib/cors';
 
-export async function GET() {
+const CORS_OPTS = { methods: 'GET, OPTIONS', credentials: true };
+
+export async function OPTIONS(request) {
+  return corsPreflight(request, CORS_OPTS);
+}
+
+export async function GET(request) {
+  const headers = getCorsHeaders(request, CORS_OPTS);
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ unreadCount: 0, items: [] });
+    return NextResponse.json({ unreadCount: 0, items: [] }, { headers });
   }
 
   const db = await getDb();
@@ -34,7 +42,7 @@ export async function GET() {
     return NextResponse.json({
       unreadCount: unread?.count || 0,
       items: results || []
-    });
+    }, { headers });
   } catch (e) {
     // Rollout-safe: if seen_at column doesn't exist yet, use old query
     const { results } = await db
@@ -55,6 +63,6 @@ export async function GET() {
     return NextResponse.json({
       unreadCount: unread?.count || 0,
       items: results || []
-    });
+    }, { headers });
   }
 }

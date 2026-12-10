@@ -2,6 +2,13 @@ import { NextResponse } from 'next/server';
 import { getDb } from '../../../../lib/db';
 import { getSessionUser } from '../../../../lib/auth';
 import { detectProviderFromUrl } from '../../../../lib/embeds';
+import { corsPreflight, getCorsHeaders, rejectDisallowedOrigin } from '../../../../lib/cors';
+
+const CORS_OPTS = { methods: 'GET, POST, OPTIONS', credentials: true };
+
+export async function OPTIONS(request) {
+  return corsPreflight(request, CORS_OPTS);
+}
 
 const ALLOWED_PROVIDERS = ['soundcloud', 'spotify', 'youtube', 'youtube-music'];
 
@@ -21,16 +28,19 @@ function isValidUrl(str) {
 }
 
 export async function POST(request) {
+  const rejected = rejectDisallowedOrigin(request, CORS_OPTS);
+  if (rejected) return rejected;
+  const headers = getCorsHeaders(request, CORS_OPTS);
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+    return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers });
   }
 
   let body;
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: 'invalid json' }, { status: 400 });
+    return NextResponse.json({ error: 'invalid json' }, { status: 400, headers });
   }
 
   const moodText = sanitizeText(body.profile_mood_text, 200);
@@ -108,26 +118,27 @@ export async function POST(request) {
       profileSongAutoplayEnabled: row?.profile_song_autoplay_enabled != null ? Boolean(row.profile_song_autoplay_enabled) : songAutoplayEnabled,
       profileSongProviderGlow: row?.profile_song_provider_glow != null ? Boolean(row.profile_song_provider_glow) : (songProviderGlow != null ? Boolean(songProviderGlow) : true),
       profileShowRole: row?.profile_show_role != null ? Boolean(row.profile_show_role) : (profileShowRole != null ? Boolean(profileShowRole) : true),
-    });
+    }, { headers });
   } catch (e) {
     console.error('profile-extras update failed', e?.message ?? e, e);
     return NextResponse.json(
       { error: 'update failed', hint: 'Ensure migration 0059 has been applied.' },
-      { status: 500 }
+      { status: 500, headers }
     );
   }
 }
 
-export async function GET() {
+export async function GET(request) {
+  const headers = getCorsHeaders(request, CORS_OPTS);
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+    return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers });
   }
   let db;
   try {
     db = await getDb();
   } catch (e) {
-    return NextResponse.json({ error: 'database unavailable' }, { status: 503 });
+    return NextResponse.json({ error: 'database unavailable' }, { status: 503, headers });
   }
   try {
     const row = await db
@@ -145,12 +156,12 @@ export async function GET() {
       profileSongAutoplayEnabled: Boolean(row?.profile_song_autoplay_enabled),
       profileSongProviderGlow: row?.profile_song_provider_glow != null ? Boolean(row.profile_song_provider_glow) : true,
       profileShowRole: row?.profile_show_role != null ? Boolean(row.profile_show_role) : true,
-    });
+    }, { headers });
   } catch (e) {
     console.error('profile-extras GET failed', e?.message ?? e);
     return NextResponse.json(
       { error: 'read failed', hint: 'Ensure migration 0059 has been applied.' },
-      { status: 500 }
+      { status: 500, headers }
     );
   }
 }

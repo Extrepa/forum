@@ -4,21 +4,31 @@ import { createToken } from '../../../../lib/tokens';
 import { setSessionCookie } from '../../../../lib/session';
 import { normalizeUsername } from '../../../../lib/username';
 import { isProbablyEmail, normalizeEmail, verifyPassword } from '../../../../lib/passwords';
+import { corsPreflight, getCorsHeaders, rejectDisallowedOrigin } from '../../../../lib/cors';
+
+const CORS_OPTS = { methods: 'POST, OPTIONS', credentials: true };
+
+export async function OPTIONS(request) {
+  return corsPreflight(request, CORS_OPTS);
+}
 
 export async function POST(request) {
+  const rejected = rejectDisallowedOrigin(request, CORS_OPTS);
+  if (rejected) return rejected;
+  const headers = getCorsHeaders(request, CORS_OPTS);
   const db = await getDb();
 
   let payload = {};
   try {
     payload = await request.json();
   } catch (error) {
-    return NextResponse.json({ error: 'Invalid request.' }, { status: 400 });
+    return NextResponse.json({ error: 'Invalid request.' }, { status: 400, headers });
   }
 
   const identifierRaw = String(payload.identifier || '').trim();
   const password = String(payload.password || '');
   if (!identifierRaw || !password) {
-    return NextResponse.json({ error: 'Missing login details.' }, { status: 400 });
+    return NextResponse.json({ error: 'Missing login details.' }, { status: 400, headers });
   }
 
   const isEmail = isProbablyEmail(identifierRaw);
@@ -47,12 +57,12 @@ export async function POST(request) {
 
   // Avoid leaking which identifier exists
   if (!user || !user.password_hash || user.is_deleted) {
-    return NextResponse.json({ error: 'Invalid credentials.' }, { status: 401 });
+    return NextResponse.json({ error: 'Invalid credentials.' }, { status: 401, headers });
   }
 
   const ok = await verifyPassword(password, user.password_hash);
   if (!ok) {
-    return NextResponse.json({ error: 'Invalid credentials.' }, { status: 401 });
+    return NextResponse.json({ error: 'Invalid credentials.' }, { status: 401, headers });
   }
 
   const newToken = createToken();
@@ -80,7 +90,7 @@ export async function POST(request) {
     username: user.username,
     email: user.email ?? null,
     role: user.role
-  });
-  setSessionCookie(response, newToken);
+  }, { headers });
+  setSessionCookie(response, newToken, request);
   return response;
 }

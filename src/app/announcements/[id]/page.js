@@ -42,9 +42,6 @@ export default async function AnnouncementDetailPage({ params, searchParams }) {
   const { id } = await params;
   
   const user = await getSessionUser();
-  if (!user) {
-    redirect('/');
-  }
   const db = await getDb();
   const isAdmin = isAdminUser(user);
   let update = null;

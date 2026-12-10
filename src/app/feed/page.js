@@ -2,6 +2,7 @@ import { getDb } from '../../lib/db';
 import { getSessionUser } from '../../lib/auth';
 import { isDripNomad } from '../../lib/admin';
 import { getUsernameColorIndex, assignUniqueColorsForPage } from '../../lib/usernameColor';
+import Link from 'next/link';
 import PostMetaBar from '../../components/PostMetaBar';
 import { redirect } from 'next/navigation';
 import { formatEventDate, formatEventTime, isEventUpcoming, formatRelativeEventDate, formatDateTimeShort, getEventDayCompletionTimestamp } from '../../lib/dates';
@@ -23,7 +24,11 @@ async function safeAll(db, primarySql, primaryBinds, fallbackSql, fallbackBinds)
   }
 }
 
-export default async function FeedPage() {
+export default async function FeedPage({ searchParams }) {
+  const resolvedSearchParams = await searchParams;
+  const rawSort = String(resolvedSearchParams?.sort || 'recent').toLowerCase();
+  const sortMode = rawSort === 'hot' || rawSort === 'top' ? rawSort : 'recent';
+
   const user = await getSessionUser();
   if (!user) {
     redirect('/');
@@ -32,7 +37,7 @@ export default async function FeedPage() {
   const db = await getDb();
   const isSignedIn = true; // Always true after redirect check
   const canViewNomads = isDripNomad(user);
-  const limitPerType = 20;
+  const limitPerType = 10;
 
   const [announcements, threads, events, music, projects, posts, devlogs] = await Promise.all([
     safeAll(
@@ -296,6 +301,15 @@ export default async function FeedPage() {
     }
   };
 
+  const nowMs = Date.now();
+  const scoreHot = (item) => {
+    const ts = Number(item.lastActivity || item.createdAt || nowMs);
+    const ageHours = Math.max(0, (nowMs - ts) / 3600000);
+    const engagement = (item.likes || 0) * 3 + (item.replies || 0) * 2 + (item.views || 0) * 0.15 + 1;
+    return engagement / Math.pow(ageHours + 2, 1.15);
+  };
+  const scoreTop = (item) => (item.likes || 0) * 3 + (item.replies || 0) * 2 + (item.views || 0) * 0.05;
+
   const items = [
     ...announcements.map((row) => ({
       type: 'Announcement',
@@ -409,8 +423,17 @@ export default async function FeedPage() {
     }))
   ]
     .filter((x) => !!x.createdAt)
-    .sort((a, b) => (b.lastActivity || b.createdAt) - (a.lastActivity || a.createdAt))
-    .slice(0, 15);
+    .sort((a, b) => {
+      if (sortMode === 'hot') {
+        const diff = scoreHot(b) - scoreHot(a);
+        if (diff !== 0) return diff;
+      } else if (sortMode === 'top') {
+        const diff = scoreTop(b) - scoreTop(a);
+        if (diff !== 0) return diff;
+      }
+      return (b.lastActivity || b.createdAt) - (a.lastActivity || a.createdAt);
+    })
+    .slice(0, 20);
 
   // Add unread status for logged-in users
   if (user && items.length > 0) {
@@ -424,65 +447,55 @@ export default async function FeedPage() {
         itemsByType.get(item.contentType).push(item);
       });
 
-      // Check unread status for each content type
-      for (const [contentType, typeItems] of itemsByType.entries()) {
-        const contentIds = typeItems.map(i => i.contentId);
-        if (contentIds.length === 0) continue;
+      // Check unread status in parallel across content types (minimizes D1 round-trips)
+      await Promise.all(
+        Array.from(itemsByType.entries()).map(async ([contentType, typeItems]) => {
+          const contentIds = typeItems.map(i => i.contentId);
+          if (contentIds.length === 0) return;
 
-        if (contentType === 'forum_thread') {
-          // Forum threads use specialized forum_thread_reads table
-          try {
-            const placeholders = contentIds.map(() => '?').join(',');
-            const readStates = await db
-              .prepare(
-                `SELECT thread_id FROM forum_thread_reads 
-                 WHERE user_id = ? AND thread_id IN (${placeholders})`
-              )
-              .bind(user.id, ...contentIds)
-              .all();
+          if (contentType === 'forum_thread') {
+            try {
+              const placeholders = contentIds.map(() => '?').join(',');
+              const readStates = await db
+                .prepare(
+                  `SELECT thread_id FROM forum_thread_reads 
+                   WHERE user_id = ? AND thread_id IN (${placeholders})`
+                )
+                .bind(user.id, ...contentIds)
+                .all();
 
-            const readSet = new Set();
-            (readStates?.results || []).forEach(r => {
-              readSet.add(r.thread_id);
-            });
+              const readSet = new Set((readStates?.results || []).map(r => r.thread_id));
+              typeItems.forEach(item => {
+                item.is_unread = !readSet.has(item.contentId);
+              });
+            } catch (e) {
+              typeItems.forEach(item => {
+                item.is_unread = false;
+              });
+            }
+          } else {
+            try {
+              const placeholders = contentIds.map(() => '?').join(',');
+              const readStates = await db
+                .prepare(
+                  `SELECT content_id FROM content_reads 
+                   WHERE user_id = ? AND content_type = ? AND content_id IN (${placeholders})`
+                )
+                .bind(user.id, contentType, ...contentIds)
+                .all();
 
-            typeItems.forEach(item => {
-              item.is_unread = !readSet.has(item.contentId);
-            });
-          } catch (e) {
-            // forum_thread_reads table might not exist yet, mark all as read
-            typeItems.forEach(item => {
-              item.is_unread = false;
-            });
+              const readSet = new Set((readStates?.results || []).map(r => r.content_id));
+              typeItems.forEach(item => {
+                item.is_unread = !readSet.has(item.contentId);
+              });
+            } catch (e) {
+              typeItems.forEach(item => {
+                item.is_unread = false;
+              });
+            }
           }
-        } else {
-          // Other content types use content_reads table
-          try {
-            const placeholders = contentIds.map(() => '?').join(',');
-            const readStates = await db
-              .prepare(
-                `SELECT content_id FROM content_reads 
-                 WHERE user_id = ? AND content_type = ? AND content_id IN (${placeholders})`
-              )
-              .bind(user.id, contentType, ...contentIds)
-              .all();
-
-            const readSet = new Set();
-            (readStates?.results || []).forEach(r => {
-              readSet.add(r.content_id);
-            });
-
-            typeItems.forEach(item => {
-              item.is_unread = !readSet.has(item.contentId);
-            });
-          } catch (e) {
-            // content_reads table might not exist yet, mark all as read
-            typeItems.forEach(item => {
-              item.is_unread = false;
-            });
-          }
-        }
-      }
+        })
+      );
     } catch (e) {
       // Error checking read status, mark all as read
       items.forEach(item => {
@@ -527,7 +540,6 @@ export default async function FeedPage() {
     }
   });
   const usernameColorMap = assignUniqueColorsForPage(uniqueUsernames, preferredColors);
-  const outlineDurations = [5.2, 5.6, 6.0, 6.4, 6.8];
 
   return (
     <div className="stack">
@@ -535,8 +547,37 @@ export default async function FeedPage() {
         <div className="feed-header-row section-intro">
           <div className="section-intro__meta">
             <h2 className="section-title section-intro__title">Feed</h2>
-            <p className="feed-header-desc section-intro__desc">Recent activity across the portal.</p>
+            <p className="feed-header-desc section-intro__desc">
+              {sortMode === 'hot'
+                ? 'Active discussions gaining momentum across the portal.'
+                : sortMode === 'top'
+                ? 'Most liked and discussed posts across the portal.'
+                : 'Recent activity across the portal.'}
+            </p>
           </div>
+          <nav className="feed-sort-tabs" aria-label="Sort feed">
+            <Link
+              href="/feed?sort=recent"
+              className={`feed-sort-tab${sortMode === 'recent' ? ' is-active' : ''}`}
+              aria-current={sortMode === 'recent' ? 'page' : undefined}
+            >
+              Recent
+            </Link>
+            <Link
+              href="/feed?sort=hot"
+              className={`feed-sort-tab${sortMode === 'hot' ? ' is-active' : ''}`}
+              aria-current={sortMode === 'hot' ? 'page' : undefined}
+            >
+              Hot
+            </Link>
+            <Link
+              href="/feed?sort=top"
+              className={`feed-sort-tab${sortMode === 'top' ? ' is-active' : ''}`}
+              aria-current={sortMode === 'top' ? 'page' : undefined}
+            >
+              Top
+            </Link>
+          </nav>
         </div>
       </section>
 
@@ -556,14 +597,12 @@ export default async function FeedPage() {
                   {item.title}
                 </>
               );
-              const outlineDuration = (outlineDurations[index % outlineDurations.length] + (index * 0.03)).toFixed(2);
-              
               return (
-                <a
+                <Link
                   key={`${item.type}:${item.href}`}
                   href={item.href}
                   className={`list-item ${item.is_unread ? 'thread-unread' : ''}`}
-                  style={{ textDecoration: 'none', color: 'inherit', display: 'block', cursor: 'pointer', '--list-outline-anim-duration': `${outlineDuration}s` }}
+                  style={{ textDecoration: 'none', color: 'inherit', display: 'block', cursor: 'pointer' }}
                 >
                   <span className="list-item-watermark" aria-hidden>{item.type}</span>
                   <PostMetaBar
@@ -653,7 +692,7 @@ export default async function FeedPage() {
                       {item.meta}
                     </span>
                   ) : null}
-                </a>
+                </Link>
               );
             })
           )}

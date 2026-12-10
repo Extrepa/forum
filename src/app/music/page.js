@@ -12,12 +12,10 @@ import { redirect } from 'next/navigation';
 export const dynamic = 'force-dynamic';
 
 export default async function MusicPage({ searchParams }) {
+  const resolvedSearchParams = (await searchParams) || {};
   const user = await getSessionUser();
-  if (!user) {
-    redirect('/');
-  }
   const isAdmin = isAdminUser(user);
-  const showHidden = isAdmin && searchParams?.showHidden === '1';
+  const showHidden = isAdmin && resolvedSearchParams?.showHidden === '1';
   const db = await getDb();
   let results = [];
   const hiddenFilter = showHidden ? '' : 'AND (music_posts.is_hidden = 0 OR music_posts.is_hidden IS NULL)';

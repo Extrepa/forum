@@ -198,8 +198,75 @@ function getPathBounds(d) {
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 }
 
+const AVATAR_ACCESSORIES = [
+  { id: 'none', label: 'None' },
+  { id: 'halo', label: 'Halo' },
+  { id: 'crown', label: 'Crown' },
+  { id: 'shades', label: 'Shades' },
+  { id: 'headphones', label: 'Cans' },
+  { id: 'sparkles', label: 'Sparkles' },
+];
+
+function renderAccessorySvg(accessoryId) {
+  switch (accessoryId) {
+    case 'halo':
+      return (
+        <g id="errl-accessory-halo" pointerEvents="none">
+          <ellipse cx="561" cy="175" rx="220" ry="38" fill="none" stroke="#34e1ff" strokeWidth="18" opacity="0.92" />
+          <ellipse cx="561" cy="175" rx="220" ry="38" fill="none" stroke="#ffe66d" strokeWidth="8" opacity="0.95" />
+        </g>
+      );
+    case 'crown':
+      return (
+        <g id="errl-accessory-crown" pointerEvents="none">
+          <path
+            d="M360 230 L405 110 L490 185 L561 88 L632 185 L717 110 L762 230 Z"
+            fill="#ffd43b"
+            stroke="#fff7cc"
+            strokeWidth="12"
+            strokeLinejoin="round"
+          />
+          <circle cx="405" cy="108" r="14" fill="#34e1ff" />
+          <circle cx="561" cy="86" r="16" fill="#ff34f5" />
+          <circle cx="717" cy="108" r="14" fill="#34e1ff" />
+        </g>
+      );
+    case 'shades':
+      return (
+        <g id="errl-accessory-shades" pointerEvents="none">
+          <rect x="192" y="425" width="295" height="175" rx="44" fill="#070d1c" fillOpacity="0.9" stroke="#34e1ff" strokeWidth="14" />
+          <rect x="635" y="425" width="295" height="175" rx="44" fill="#070d1c" fillOpacity="0.9" stroke="#ff34f5" strokeWidth="14" />
+          <path d="M487 495 Q561 460 635 495" fill="none" stroke="#e5eef7" strokeWidth="16" strokeLinecap="round" />
+          <line x1="230" y1="470" x2="310" y2="470" stroke="#ffffff" strokeWidth="10" strokeLinecap="round" opacity="0.55" />
+          <line x1="673" y1="470" x2="753" y2="470" stroke="#ffffff" strokeWidth="10" strokeLinecap="round" opacity="0.55" />
+        </g>
+      );
+    case 'headphones':
+      return (
+        <g id="errl-accessory-headphones" pointerEvents="none">
+          <path d="M125 600 C125 145 998 145 998 600" fill="none" stroke="#34e1ff" strokeWidth="28" strokeLinecap="round" />
+          <rect x="64" y="540" width="96" height="250" rx="42" fill="#0c1730" stroke="#ff34f5" strokeWidth="14" />
+          <rect x="962" y="540" width="96" height="250" rx="42" fill="#0c1730" stroke="#ff34f5" strokeWidth="14" />
+        </g>
+      );
+    case 'sparkles':
+      return (
+        <g id="errl-accessory-sparkles" pointerEvents="none">
+          <path d="M175 260 L195 315 L250 335 L195 355 L175 410 L155 355 L100 335 L155 315 Z" fill="#34e1ff" />
+          <path d="M945 270 L962 315 L1008 332 L962 349 L945 395 L928 349 L882 332 L928 315 Z" fill="#ff34f5" />
+          <path d="M890 940 L904 978 L942 992 L904 1006 L890 1044 L876 1006 L838 992 L876 978 Z" fill="#ffe66d" />
+          <circle cx="215" cy="965" r="16" fill="#00ff95" />
+        </g>
+      );
+    default:
+      return null;
+  }
+}
+
 export default function AvatarCustomizer({ onSave, initialState, onChanges, previewAvatarKey }) {
   const [layers, setLayers] = useState(initialState?.layers || INITIAL_LAYERS);
+  const [accessory, setAccessory] = useState(initialState?.accessory || 'none');
+  const [accessoriesOpen, setAccessoriesOpen] = useState(false);
   const [history, setHistory] = useState([initialState?.layers || INITIAL_LAYERS]);
   const [historyIndex, setHistoryIndex] = useState(0);
   const [selectedLayerId, setSelectedLayerId] = useState(null);
@@ -224,13 +291,14 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
   useEffect(() => {
     const initialLayersJson = JSON.stringify(initialState?.layers || INITIAL_LAYERS);
     const currentLayersJson = JSON.stringify(layers);
-    const changesExist = initialLayersJson !== currentLayersJson;
+    const initialAccessory = initialState?.accessory || 'none';
+    const changesExist = initialLayersJson !== currentLayersJson || initialAccessory !== accessory;
 
     if (onChanges) {
       onChanges(changesExist);
     }
     setHasChanges(changesExist);
-  }, [layers, initialState?.layers, onChanges]);
+  }, [layers, accessory, initialState?.layers, initialState?.accessory, onChanges]);
   const [hoverUndo, setHoverUndo] = useState(false);
   const [hoverRedo, setHoverRedo] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
@@ -315,6 +383,7 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
       return { ...l, color, finish, stroke, strokeWidth, staticRoughness, chromeReflectiveness, gradientUrl, gradientId, gradientDirection: gradientPick ? 'lr' : undefined, strokeFinish: 'solid', strokeGradientUrl: undefined, strokeGradientId: undefined, strokeGradientDirection: undefined };
     });
     setLayers(nextLayers);
+    setAccessory('none');
     pushHistory(nextLayers);
   };
 
@@ -339,6 +408,7 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
     };
     });
     setLayers(nextLayers);
+    setAccessory('none');
     pushHistory(nextLayers);
   };
 
@@ -1231,6 +1301,7 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
                 </g>
               );
             })}
+            {renderAccessorySvg(accessory)}
         </svg>
 
         {/* Action Bar */}
@@ -1270,21 +1341,51 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
             </button>
             <button
               type="button"
-              title="Tech Upgrade (Coming Soon)"
-              disabled
-              style={{ 
-                flex: '1 1 0', minWidth: 0, minHeight: '24px', padding: '0 8px', background: 'rgba(255,255,255,0.03)', 
-                border: '1px solid rgba(255,255,255,0.12)', borderRadius: '999px', display: 'flex', 
-                flexDirection: 'column',
-                alignItems: 'center', justifyContent: 'center', gap: '0px', cursor: 'not-allowed', 
-                fontSize: '9px', color: 'rgba(255,255,255,0.45)', fontWeight: '600', transition: 'all 0.2s ease',
-                fontFamily: '"Space Grotesk", sans-serif', boxShadow: 'none', lineHeight: 1.1
+              title="Toggle Errl Avatar Accessories"
+              onClick={() => setAccessoriesOpen((prev) => !prev)}
+              style={{
+                flex: '1 1 0', minWidth: 0, minHeight: '24px', padding: '0 8px',
+                background: accessoriesOpen || accessory !== 'none' ? 'rgba(255, 52, 245, 0.16)' : 'rgba(255,255,255,0.05)',
+                border: `1px solid ${accessoriesOpen || accessory !== 'none' ? 'rgba(255, 52, 245, 0.55)' : 'rgba(255,255,255,0.2)'}`,
+                borderRadius: '999px', display: 'flex',
+                alignItems: 'center', justifyContent: 'center', gap: '3px', cursor: 'pointer',
+                fontSize: '9px', color: accessoriesOpen || accessory !== 'none' ? '#ffb8fa' : 'rgba(255,255,255,0.85)',
+                fontWeight: '600', transition: 'all 0.2s ease',
+                fontFamily: '"Space Grotesk", sans-serif', lineHeight: 1.1
               }}
             >
-              ✨ ACCESSORIES
-              <span style={{ fontSize: '8px', color: 'rgba(255,255,255,0.35)', fontWeight: '500' }}>Coming Soon</span>
+              ✨ {accessory === 'none' ? 'ACCESSORIES' : `ACC: ${accessory.toUpperCase()}`}
             </button>
           </div>
+          {accessoriesOpen && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', padding: '6px', borderRadius: '10px', border: '1px solid rgba(52, 225, 255, 0.2)', background: 'rgba(6, 12, 26, 0.85)' }}>
+              {AVATAR_ACCESSORIES.map((item) => {
+                const active = accessory === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setAccessory(item.id)}
+                    style={{
+                      flex: '1 1 auto',
+                      minHeight: '22px',
+                      padding: '2px 8px',
+                      borderRadius: '999px',
+                      border: `1px solid ${active ? 'var(--accent)' : 'rgba(255,255,255,0.16)'}`,
+                      background: active ? 'rgba(52, 225, 255, 0.22)' : 'rgba(255,255,255,0.04)',
+                      color: active ? '#ffffff' : 'rgba(220,235,255,0.8)',
+                      fontSize: '10px',
+                      fontWeight: '600',
+                      cursor: 'pointer',
+                      fontFamily: '"Space Grotesk", sans-serif',
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <div style={{ display: 'flex', gap: '6px' }}>
             <button 
               onClick={() => {
@@ -1379,10 +1480,13 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
                     return null;
                   }
                 };
-                svgClone.setAttribute('viewBox', computeFaceViewBox() || computeDomBBox() || computeSceneViewBox());
+                const preferredViewBox = accessory && accessory !== 'none'
+                  ? (computeDomBBox() || computeSceneViewBox())
+                  : (computeFaceViewBox() || computeDomBBox() || computeSceneViewBox());
+                svgClone.setAttribute('viewBox', preferredViewBox);
                 const svgString = serializer.serializeToString(svgClone);
                 const svgPayload = buildSvgPayload(svgString);
-                onSave(svgPayload, { layers });
+                onSave(svgPayload, { layers, accessory });
               }}
               title="Upload Profile: Sync changes to the network"
               style={{ 

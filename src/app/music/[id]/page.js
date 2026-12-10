@@ -48,9 +48,6 @@ export default async function MusicDetailPage({ params, searchParams }) {
   const resolvedSearchParams = (await searchParams) || {};
 
   const user = await getSessionUser();
-  if (!user) {
-    redirect('/');
-  }
   const db = await getDb();
   let post = null;
   try {

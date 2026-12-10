@@ -11,12 +11,10 @@ import { redirect } from 'next/navigation';
 export const dynamic = 'force-dynamic';
 
 export default async function DevLogPage({ searchParams }) {
+  const resolvedSearchParams = (await searchParams) || {};
   const user = await getSessionUser();
-  if (!user) {
-    redirect('/');
-  }
   const isAdmin = isAdminUser(user);
-  const showHidden = isAdmin && searchParams?.showHidden === '1';
+  const showHidden = isAdmin && resolvedSearchParams?.showHidden === '1';
 
   const db = await getDb();
   let results = [];

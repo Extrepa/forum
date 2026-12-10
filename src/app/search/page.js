@@ -7,11 +7,12 @@ import { redirect } from 'next/navigation';
 export const dynamic = 'force-dynamic';
 
 export default async function SearchPage({ searchParams }) {
+  const resolvedSearchParams = await searchParams;
   const user = await getSessionUser();
   if (!user) {
     redirect('/');
   }
-  const query = searchParams?.q || '';
+  const query = resolvedSearchParams?.q || '';
 
   return (
     <>

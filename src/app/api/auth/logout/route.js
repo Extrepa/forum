@@ -3,14 +3,24 @@ import { getDb } from '../../../../lib/db';
 import { createToken } from '../../../../lib/tokens';
 import { getSessionUser } from '../../../../lib/auth';
 import { getSessionToken, clearSessionCookie } from '../../../../lib/session';
+import { corsPreflight, getCorsHeaders, rejectDisallowedOrigin } from '../../../../lib/cors';
 
-export async function POST() {
+const CORS_OPTS = { methods: 'POST, OPTIONS', credentials: true };
+
+export async function OPTIONS(request) {
+  return corsPreflight(request, CORS_OPTS);
+}
+
+export async function POST(request) {
+  const rejected = rejectDisallowedOrigin(request, CORS_OPTS);
+  if (rejected) return rejected;
+  const headers = getCorsHeaders(request, CORS_OPTS);
   const token = await getSessionToken();
   const user = await getSessionUser();
-  const response = NextResponse.json({ ok: true });
+  const response = NextResponse.json({ ok: true }, { headers });
 
-  // Always clear cookie on client.
-  clearSessionCookie(response);
+  // Always clear cookie on client (both host-only and .errl.wtf domain).
+  clearSessionCookie(response, request);
 
   // If there was a session, rotate token server-side too.
   if (user) {

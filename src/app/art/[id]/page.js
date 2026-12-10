@@ -24,9 +24,6 @@ export default async function ArtDetailPage({ params, searchParams }) {
   const { id } = await params;
   
   const user = await getSessionUser();
-  if (!user) {
-    redirect('/');
-  }
   const canViewNomads = isDripNomad(user);
   const db = await getDb();
   const isAdmin = isAdminUser(user);
@@ -59,6 +56,9 @@ export default async function ArtDetailPage({ params, searchParams }) {
       .first();
 
     if (post) {
+      if (post.is_private && !user) {
+        redirect('/');
+      }
       const out = await db
         .prepare(
           `SELECT post_comments.id, post_comments.body, post_comments.created_at, post_comments.reply_to_id,

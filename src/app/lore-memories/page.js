@@ -11,14 +11,13 @@ import { redirect } from 'next/navigation';
 export const dynamic = 'force-dynamic';
 
 export default async function LoreMemoriesPage({ searchParams }) {
+  const resolvedSearchParams = (await searchParams) || {};
   const user = await getSessionUser();
-  if (!user) {
-    redirect('/');
-  }
   const isAdmin = isAdminUser(user);
-  const showHidden = isAdmin && searchParams?.showHidden === '1';
+  const showHidden = isAdmin && resolvedSearchParams?.showHidden === '1';
   const canCreate = !!user && !!user.password_hash;
   const canSetNomadVisibility = isDripNomad(user);
+  const isSignedIn = !!user;
 
   const db = await getDb();
   let results = [];
@@ -41,6 +40,7 @@ export default async function LoreMemoriesPage({ searchParams }) {
            ${hiddenFilter}
            AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL)
            AND (${canSetNomadVisibility ? '1=1' : "(posts.visibility_scope IS NULL OR posts.visibility_scope = 'members')"})
+           AND (${isSignedIn ? '1=1' : '(posts.is_private = 0 OR posts.is_private IS NULL)'})
          ORDER BY is_pinned DESC, posts.created_at DESC
          LIMIT 50`
       )

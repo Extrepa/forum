@@ -28,6 +28,8 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user }) {
   const [libraryPinnedOpen, setLibraryPinnedOpen] = useState(false);
   const [libraryFilterOpen, setLibraryFilterOpen] = useState(false);
   const [librarySearchValue, setLibrarySearchValue] = useState('');
+  const [instantSearchResults, setInstantSearchResults] = useState([]);
+  const [instantSearchLoading, setInstantSearchLoading] = useState(false);
   const [kebabOpen, setKebabOpen] = useState(false);
 
   const [notifyOpen, setNotifyOpen] = useState(false);
@@ -258,6 +260,38 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user }) {
     return () => menu.removeEventListener('keydown', handleKeyDown);
   }, [libraryOpen, libraryFilterOpen]);
 
+  useEffect(() => {
+    if (!libraryFilterOpen || navDisabled) {
+      setInstantSearchResults([]);
+      setInstantSearchLoading(false);
+      return undefined;
+    }
+    const q = librarySearchValue.trim();
+    if (q.length < 2) {
+      setInstantSearchResults([]);
+      setInstantSearchLoading(false);
+      return undefined;
+    }
+    const controller = new AbortController();
+    setInstantSearchLoading(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal: controller.signal });
+        if (!res.ok) throw new Error('Search failed');
+        const payload = await res.json();
+        setInstantSearchResults(Array.isArray(payload.results) ? payload.results : []);
+      } catch (err) {
+        if (err?.name !== 'AbortError') setInstantSearchResults([]);
+      } finally {
+        setInstantSearchLoading(false);
+      }
+    }, 240);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [librarySearchValue, libraryFilterOpen, navDisabled]);
+
   const handleForumSearchSubmit = (event) => {
     event.preventDefault();
     if (navDisabled) return;
@@ -407,16 +441,66 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user }) {
                       </button>
                     </div>
                     {libraryFilterOpen ? (
-                      <form onSubmit={handleForumSearchSubmit} className="header-library-search-form">
-                        <input
-                          type="search"
-                          value={librarySearchValue}
-                          onChange={(event) => setLibrarySearchValue(event.target.value)}
-                          placeholder="Search across the forum..."
-                          className="header-library-filter"
-                          autoFocus
-                        />
-                      </form>
+                      <div className="header-library-search-wrap">
+                        <form onSubmit={handleForumSearchSubmit} className="header-library-search-form">
+                          <input
+                            type="search"
+                            value={librarySearchValue}
+                            onChange={(event) => setLibrarySearchValue(event.target.value)}
+                            placeholder="Search across the forum..."
+                            className="header-library-filter"
+                            autoFocus
+                          />
+                        </form>
+                        {librarySearchValue.trim().length >= 2 ? (
+                          <div className="header-library-instant" role="region" aria-label="Instant search matches">
+                            {instantSearchLoading ? (
+                              <div className="header-library-instant__status">Searching…</div>
+                            ) : instantSearchResults.length === 0 ? (
+                              <div className="header-library-instant__status">No matches yet.</div>
+                            ) : (
+                              <>
+                                {instantSearchResults.slice(0, 6).map((res) => (
+                                  <a
+                                    key={`${res.type}-${res.id}`}
+                                    href={res.url}
+                                    className="header-library-instant__item"
+                                    onClick={(event) => {
+                                      event.preventDefault();
+                                      router.push(res.url);
+                                      setLibraryOpen(false);
+                                      setLibraryPinnedOpen(false);
+                                      setLibraryFilterOpen(false);
+                                      setLibrarySearchValue('');
+                                    }}
+                                  >
+                                    <span className="header-library-instant__badge">{res.type}</span>
+                                    <span className="header-library-instant__title">
+                                      {res.title || res.thread_title || 'Untitled'}
+                                    </span>
+                                  </a>
+                                ))}
+                                {instantSearchResults.length > 6 ? (
+                                  <a
+                                    href={`/search?q=${encodeURIComponent(librarySearchValue.trim())}`}
+                                    className="header-library-instant__more"
+                                    onClick={(event) => {
+                                      event.preventDefault();
+                                      router.push(`/search?q=${encodeURIComponent(librarySearchValue.trim())}`);
+                                      setLibraryOpen(false);
+                                      setLibraryPinnedOpen(false);
+                                      setLibraryFilterOpen(false);
+                                      setLibrarySearchValue('');
+                                    }}
+                                  >
+                                    View all {instantSearchResults.length} results →
+                                  </a>
+                                ) : null}
+                              </>
+                            )}
+                          </div>
+                        ) : null}
+                      </div>
                     ) : null}
                     <div className="header-library-list">
                       {libraryLinks.map((item) => (
@@ -437,6 +521,44 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user }) {
                           <span className="header-library-item-label">{item.label}</span>
                         </a>
                       ))}
+                      <div className="header-library-portal-group" aria-label="Errl Portal">
+                        <span className="header-library-portal-heading">Errl Portal</span>
+                        <a
+                          href="https://errl.wtf/"
+                          className="header-library-portal-link"
+                          title="Open Errl Portal Home"
+                        >
+                          <span className="header-library-item-label">Portal Home ↗</span>
+                        </a>
+                        <a
+                          href="https://errl.wtf/gallery/"
+                          className="header-library-portal-link"
+                          title="Open Errl Art Gallery"
+                        >
+                          <span className="header-library-item-label">Gallery ↗</span>
+                        </a>
+                        <a
+                          href="https://errl.wtf/studio/"
+                          className="header-library-portal-link"
+                          title="Open Errl Studio Hub"
+                        >
+                          <span className="header-library-item-label">Studio &amp; Tools ↗</span>
+                        </a>
+                        <a
+                          href="https://errl.wtf/about/"
+                          className="header-library-portal-link"
+                          title="Open About &amp; Lore"
+                        >
+                          <span className="header-library-item-label">About &amp; Lore ↗</span>
+                        </a>
+                        <a
+                          href="https://errl.wtf/assets/"
+                          className="header-library-portal-link"
+                          title="Open Element &amp; UI Vault"
+                        >
+                          <span className="header-library-item-label">Element Vault ↗</span>
+                        </a>
+                      </div>
                     </div>
                   </div>
                 ) : null}
@@ -530,9 +652,22 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user }) {
             </div>
           ) : (
             <div className="header-guest-actions">
-              <button type="button" className="header-nav-pill header-guest-pill" aria-disabled="true" title="Home">
-                <span className="header-nav-label">Home</span>
-              </button>
+              <a
+                href="https://errl.wtf/"
+                className="header-nav-pill"
+                title="Back to errl.wtf Portal"
+              >
+                <span className="header-nav-label">Portal ↗</span>
+              </a>
+              {pathname !== '/' ? (
+                <Link href="/" className="header-nav-pill is-active" title="Sign in or create an account">
+                  <span className="header-nav-label">Sign in</span>
+                </Link>
+              ) : (
+                <button type="button" className="header-nav-pill header-guest-pill" aria-disabled="true" title="Home">
+                  <span className="header-nav-label">Home</span>
+                </button>
+              )}
               <button
                 type="button"
                 className={`header-nav-pill header-guest-pill header-guest-feed ${guestFeedArmed ? 'nav-link-egg-armed' : ''} ${guestFeedDragging ? 'nav-link-egg-hidden' : ''}`}

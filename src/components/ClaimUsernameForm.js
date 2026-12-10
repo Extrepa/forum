@@ -7,6 +7,31 @@ import { getUsernameColorIndex } from '../lib/usernameColor';
 import { useUiPrefs } from './UiPrefsProvider';
 import { useRotatingPlaceholder } from '../lib/useRotatingPlaceholder';
 
+const SAFE_NEXT_ORIGINS = new Set([
+  'https://errl.wtf',
+  'https://www.errl.wtf',
+  'https://forum.errl.wtf',
+  'http://127.0.0.1:5174',
+  'http://localhost:5174',
+  'http://127.0.0.1:3000',
+  'http://localhost:3000',
+]);
+
+function getSafeNextParam() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = new URLSearchParams(window.location.search).get('next');
+    const val = String(raw || '').trim();
+    if (!val) return null;
+    if (val.startsWith('/') && !val.startsWith('//')) return val;
+    const parsed = new URL(val);
+    if (SAFE_NEXT_ORIGINS.has(parsed.origin)) return parsed.href;
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export default function ClaimUsernameForm({ noCardWrapper = false }) {
   const router = useRouter();
   const [status, setStatus] = useState({ type: 'idle', message: null });
@@ -170,6 +195,13 @@ export default function ClaimUsernameForm({ noCardWrapper = false }) {
     if (savedIdentifier) {
       setLoginIdentifier(savedIdentifier);
       setRememberLogin(true);
+    }
+    try {
+      const requestedMode = new URLSearchParams(window.location.search).get('mode');
+      if (requestedMode === 'signup') setMode('signup');
+      else if (requestedMode === 'login') setMode('login');
+    } catch {
+      // ignore
     }
   }, []);
 
@@ -504,6 +536,11 @@ export default function ClaimUsernameForm({ noCardWrapper = false }) {
       setSignupFieldErrors({});
       setUsernameCheck({ status: 'idle', message: null, available: null });
       const user = await refreshMe();
+      const safeNext = getSafeNextParam();
+      if (safeNext && typeof window !== 'undefined') {
+        window.location.href = safeNext;
+        return;
+      }
       // Navigate to preferred landing page (or home if not set)
       // Force a full reload so server auth state is guaranteed to refresh.
       const landingPage = user?.defaultLandingPage || defaultLandingPage || 'home';
@@ -554,6 +591,11 @@ export default function ClaimUsernameForm({ noCardWrapper = false }) {
       setLoginIdentifier('');
       setLoginPassword('');
       const user = await refreshMe();
+      const safeNext = getSafeNextParam();
+      if (safeNext && typeof window !== 'undefined') {
+        window.location.href = safeNext;
+        return;
+      }
       // Navigate to preferred landing page (or home if not set)
       // Force a full reload so server auth state is guaranteed to refresh.
       const landingPage = user?.defaultLandingPage || defaultLandingPage || 'home';

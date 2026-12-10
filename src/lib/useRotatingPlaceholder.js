@@ -37,10 +37,8 @@ export function useRotatingPlaceholder(
     return suggestionsList[Math.floor(Math.random() * suggestionsList.length)];
   };
   
-  const [placeholder, setPlaceholder] = useState(() => {
-    if (!suggestions.length) return '';
-    return suggestions[Math.floor(Math.random() * suggestions.length)];
-  });
+  // Deterministic initial placeholder for SSR + hydration parity; randomized after mount in useEffect
+  const [placeholder, setPlaceholder] = useState(() => (suggestions.length ? suggestions[0] : ''));
   const [opacity, setOpacity] = useState(1);
   const lastRef = useRef(null);
   const timerRef = useRef(null);

@@ -39,8 +39,8 @@ export default function ForumLogo({
       const nextHue = Math.floor(Math.random() * 360);
       setLogoHue(nextHue);
 
-      // Slowly drift to a new random hue every ~8–14s.
-      const nextDelayMs = 8000 + Math.floor(Math.random() * 6000);
+      // Gently drift to a new hue every ~18–26s for subtle ambient color flow.
+      const nextDelayMs = 18000 + Math.floor(Math.random() * 8000);
       timeoutId = window.setTimeout(scheduleNext, nextDelayMs);
     };
 

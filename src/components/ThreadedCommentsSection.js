@@ -75,6 +75,27 @@ export default function ThreadedCommentsSection({
     }
   };
 
+  const handleQuoteComment = (comment) => {
+    const rawText = String(comment.body || '')
+      .replace(/<[^>]*>/g, '')
+      .trim();
+    const snippet = rawText.length > 240 ? `${rawText.slice(0, 240)}…` : rawText;
+    const quotedLines = snippet
+      .split(/\r?\n/)
+      .map((line) => `> ${line}`)
+      .join('\n');
+    const quoteBlock = `> **@${comment.author_name}** wrote:\n${quotedLines}\n\n`;
+    setReplyingTo({ id: comment.id, author_name: comment.author_name, body: rawText });
+    setShowCommentBox(true);
+    window.setTimeout(() => {
+      if (hiddenReplyToRef.current) hiddenReplyToRef.current.value = comment.id;
+      const existing = textareaRef.current?.value || '';
+      const nextValue = existing ? `${existing}\n\n${quoteBlock}` : quoteBlock;
+      bodyComponentRef.current?.setValue?.(nextValue);
+      textareaRef.current?.focus();
+    }, 30);
+  };
+
   return (
     <section className="card engagement-section">
       <h3 className="section-title" style={{ marginTop: 0 }}>{sectionTitle}</h3>
@@ -113,6 +134,16 @@ export default function ThreadedCommentsSection({
                         replyAuthor={c.author_name}
                         replyHref={replyLink}
                       />
+                      {user && !isLocked ? (
+                        <button
+                          type="button"
+                          className="quote-reply-btn"
+                          onClick={() => handleQuoteComment(c)}
+                          title={`Quote ${c.author_name}`}
+                        >
+                          Quote
+                        </button>
+                      ) : null}
                       <LikeButton postType={likePostType} postId={c.id} initialLiked={!!c.liked} initialCount={c.like_count || 0} size="sm" />
                       <DeleteCommentButton
                         inline
