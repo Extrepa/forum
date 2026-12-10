@@ -57,6 +57,15 @@ export async function GET(request) {
       ? user.preferred_username_color_index
       : null;
 
+  let parsedAvatarState = null;
+  if (typeof user.avatar_state === 'string' && user.avatar_state.trim()) {
+    try {
+      parsedAvatarState = JSON.parse(user.avatar_state);
+    } catch {
+      parsedAvatarState = null;
+    }
+  }
+
   return NextResponse.json(
     {
       user: {
@@ -64,6 +73,7 @@ export async function GET(request) {
         username: user.username,
         role: user.role,
         avatarUrl: getAvatarUrl(user.avatar_key ?? null),
+        avatarState: parsedAvatarState,
         email: user.email ?? null,
         phone: user.phone ?? null,
         hasPassword: !!user.password_hash,

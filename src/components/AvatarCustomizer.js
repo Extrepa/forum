@@ -263,11 +263,47 @@ function renderAccessorySvg(accessoryId) {
   }
 }
 
+function normalizeInitialLayers(rawLayers) {
+  if (!Array.isArray(rawLayers) || !rawLayers.length) return INITIAL_LAYERS;
+  const defaultsById = Object.fromEntries(INITIAL_LAYERS.map((l) => [l.id, l]));
+  return rawLayers.map((layer) => {
+    const base = defaultsById[layer?.id];
+    if (!base) {
+      return {
+        x: 0,
+        y: 0,
+        scale: 1,
+        rotation: 0,
+        finish: 'solid',
+        stroke: '#e5eef7',
+        strokeWidth: 4,
+        staticRoughness: 35,
+        chromeReflectiveness: 45,
+        ...layer,
+      };
+    }
+    return {
+      ...base,
+      ...layer,
+      d: layer.d || base.d,
+      type: layer.type || base.type,
+      color: layer.color || base.color,
+      stroke: layer.stroke || base.stroke,
+      strokeWidth: Number.isFinite(Number(layer.strokeWidth)) ? Number(layer.strokeWidth) : base.strokeWidth,
+      x: Number(layer.x) || 0,
+      y: Number(layer.y) || 0,
+      scale: Number.isFinite(Number(layer.scale)) ? Number(layer.scale) : 1,
+      rotation: Number(layer.rotation) || 0,
+    };
+  });
+}
+
 export default function AvatarCustomizer({ onSave, initialState, onChanges, previewAvatarKey }) {
-  const [layers, setLayers] = useState(initialState?.layers || INITIAL_LAYERS);
+  const normalizedInitialLayers = normalizeInitialLayers(initialState?.layers);
+  const [layers, setLayers] = useState(normalizedInitialLayers);
   const [accessory, setAccessory] = useState(initialState?.accessory || 'none');
   const [accessoriesOpen, setAccessoriesOpen] = useState(false);
-  const [history, setHistory] = useState([initialState?.layers || INITIAL_LAYERS]);
+  const [history, setHistory] = useState([normalizedInitialLayers]);
   const [historyIndex, setHistoryIndex] = useState(0);
   const [selectedLayerId, setSelectedLayerId] = useState(null);
   const [isMounted, setIsMounted] = useState(false);
@@ -449,8 +485,8 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
     const serializer = new XMLSerializer();
     const svgString = serializer.serializeToString(svgRef.current);
     const svgPayload = buildSvgPayload(svgString);
-    onSave(svgPayload, { layers });
-  }, [layers, onSave]);
+    onSave(svgPayload, { layers, accessory });
+  }, [layers, accessory, onSave]);
 
   const cx = 561.5;
   const cy = 682.5;
