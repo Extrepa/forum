@@ -282,6 +282,12 @@ export default function NotificationsMenu({
               } else if (n.type === 'admin_signup' && n.target_type === 'user') {
                 href = `/profile/${n.target_id}`;
                 label = `New user signed up: ${actor}`;
+              } else if (n.type === 'new_visitor') {
+                href = '/admin?tab=system%20log';
+                const detail = n.target_id ? ` (${n.target_id})` : '';
+                label = n.actor_username
+                  ? `${actor} started exploring${detail}`
+                  : `New visitor exploring${detail}`;
               } else if (n.type === 'admin_post') {
                 const resolvedTarget = n.target_type === 'post'
                   ? 'post'

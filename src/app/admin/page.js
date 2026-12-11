@@ -720,30 +720,76 @@ async function loadMediaStats(db) {
   };
 }
 
-async function loadRecentClickEvents(db, limit = null) {
+async function loadRecentClickEvents(db, limit = 300) {
   const hasLimit = Number.isFinite(limit) && Number(limit) > 0;
-  const rows = await safeAll(
-    db,
-    hasLimit
-      ? `SELECT id, user_id, username, path, href, tag_name, target_label, created_at
-         FROM click_events
-         ORDER BY created_at DESC
-         LIMIT ?`
-      : `SELECT id, user_id, username, path, href, tag_name, target_label, created_at
-         FROM click_events
-         ORDER BY created_at DESC`,
-    hasLimit ? [Number(limit)] : []
-  );
+  let rows = [];
+  try {
+    rows = await safeAll(
+      db,
+      hasLimit
+        ? `SELECT id, user_id, username, visitor_id, source, event_type, path, href, tag_name, target_label, created_at
+           FROM click_events
+           ORDER BY created_at DESC
+           LIMIT ?`
+        : `SELECT id, user_id, username, visitor_id, source, event_type, path, href, tag_name, target_label, created_at
+           FROM click_events
+           ORDER BY created_at DESC
+           LIMIT 300`,
+      hasLimit ? [Number(limit)] : []
+    );
+  } catch {
+    rows = [];
+  }
+
+  if (!rows.length) {
+    rows = await safeAll(
+      db,
+      `SELECT id, user_id, username, path, href, tag_name, target_label, created_at
+       FROM click_events
+       ORDER BY created_at DESC
+       LIMIT ?`,
+      [hasLimit ? Number(limit) : 300]
+    );
+  }
 
   return rows.map((row) => ({
     id: row.id,
     userId: row.user_id || null,
     username: row.username || null,
+    visitorId: row.visitor_id || null,
+    source: row.source || 'forum',
+    eventType: row.event_type || 'click',
     path: row.path || '',
     href: row.href || null,
     tagName: row.tag_name || null,
     label: row.target_label || null,
     createdAt: row.created_at || 0
+  }));
+}
+
+async function loadRecentVisitors(db, limit = 100) {
+  const rows = await safeAll(
+    db,
+    `SELECT visitor_id, first_seen_at, last_seen_at, first_source, last_source,
+            first_path, last_path, event_count, user_id, username, user_agent
+     FROM visitor_sessions
+     ORDER BY last_seen_at DESC
+     LIMIT ?`,
+    [limit]
+  );
+
+  return rows.map((row) => ({
+    visitorId: row.visitor_id,
+    firstSeenAt: row.first_seen_at || 0,
+    lastSeenAt: row.last_seen_at || 0,
+    firstSource: row.first_source || 'forum',
+    lastSource: row.last_source || 'forum',
+    firstPath: row.first_path || '',
+    lastPath: row.last_path || '',
+    eventCount: Number(row.event_count || 0),
+    userId: row.user_id || null,
+    username: row.username || null,
+    userAgent: row.user_agent || null
   }));
 }
 
@@ -754,14 +800,15 @@ export default async function AdminPage() {
   }
 
   const db = await getDb();
-  const [stats, posts, actions, users, reports, media, clickEvents, deletedUsers, deletedPosts] = await Promise.all([
+  const [stats, posts, actions, users, reports, media, clickEvents, visitorSessions, deletedUsers, deletedPosts] = await Promise.all([
     gatherStats(db),
     loadRecentContent(db),
     getRecentAdminActions(db),
     loadRecentUsers(db),
     loadOpenReports(db),
     loadMediaStats(db),
-    loadRecentClickEvents(db),
+    loadRecentClickEvents(db, 300),
+    loadRecentVisitors(db, 100),
     loadDeletedUsers(db),
     loadDeletedContent(db)
   ]);
@@ -776,6 +823,7 @@ export default async function AdminPage() {
         reports={reports}
         media={media}
         clickEvents={clickEvents}
+        visitorSessions={visitorSessions}
         deletedUsers={deletedUsers}
         deletedPosts={deletedPosts}
         user={user}

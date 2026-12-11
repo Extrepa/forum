@@ -217,18 +217,23 @@ function buildSystemLogEntries({ stats = {}, actions = [], posts = [], users = [
   });
 
   clicks.forEach((click) => {
-    const actor = click.username || (click.userId ? 'user' : 'guest');
+    const shortVisitor = click.visitorId ? `#${String(click.visitorId).slice(0, 6)}` : '';
+    const actor = click.username || (click.userId ? 'user' : `guest${shortVisitor}`);
+    const siteTag = click.source === 'portal' ? '[portal]' : '[forum]';
     const target = click.label || click.tagName || 'element';
     const location = click.path || '/';
     const destination = click.href ? ` -> ${click.href}` : '';
+    const isPageview = click.eventType === 'pageview';
     entries.push({
       id: `click-${click.id || Math.random().toString(16).slice(2, 8)}`,
       createdAt: Number(click.createdAt || 0) || bootTime,
       level: 'info',
       source: 'click',
       actor,
-      actionType: inferClickActionType(click),
-      message: `${actor} clicked ${target} on ${location}${destination}.`
+      actionType: isPageview ? 'page_view' : inferClickActionType(click),
+      message: isPageview
+        ? `${siteTag} ${actor} viewed ${location}${click.label ? ` (${click.label})` : ''}.`
+        : `${siteTag} ${actor} clicked ${target} on ${location}${destination}.`
     });
   });
 
@@ -273,7 +278,7 @@ function currentMoveDestination(post) {
   return post.type || '';
 }
 
-export default function AdminConsole({ stats = {}, posts = [], actions = [], users = [], reports = [], media = null, clickEvents = [], deletedUsers = [], deletedPosts = [] }) {
+export default function AdminConsole({ stats = {}, posts = [], actions = [], users = [], reports = [], media = null, clickEvents = [], visitorSessions = [], deletedUsers = [], deletedPosts = [] }) {
   const [activeTab, setActiveTab] = useState('Overview');
   const [postList, setPostList] = useState(posts);
   const [userList, setUserList] = useState(users);
@@ -1343,6 +1348,54 @@ export default function AdminConsole({ stats = {}, posts = [], actions = [], use
                 </div>
               </div>
             </div>
+            )}
+            {visitorSessions.length > 0 && (
+              <div className="admin-traffic-card" style={{ marginBottom: '12px' }}>
+                <div className="admin-traffic-header-row">
+                  <h3 className="section-title">Recent Visitors (Portal &amp; Forum)</h3>
+                  <span className="muted" style={{ fontSize: '12px' }}>
+                    {visitorSessions.length} tracked {visitorSessions.length === 1 ? 'visitor' : 'visitors'}
+                  </span>
+                </div>
+                <div style={{ display: 'grid', gap: '6px', maxHeight: '220px', overflowY: 'auto', marginTop: '8px' }}>
+                  {visitorSessions.slice(0, 25).map((v) => {
+                    const who = v.username || `Guest #${String(v.visitorId || '').slice(0, 6)}`;
+                    const isNew = Date.now() - Number(v.firstSeenAt || 0) < 24 * 60 * 60 * 1000;
+                    return (
+                      <div
+                        key={v.visitorId}
+                        style={{
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          justifyContent: 'space-between',
+                          gap: '8px',
+                          padding: '6px 10px',
+                          borderRadius: '8px',
+                          border: '1px solid rgba(52, 225, 255, 0.18)',
+                          background: 'rgba(2, 7, 12, 0.45)',
+                          fontSize: '12px'
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                          <strong>{who}</strong>
+                          {isNew ? (
+                            <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '999px', background: 'rgba(0, 255, 159, 0.18)', color: '#00FF9F' }}>
+                              NEW
+                            </span>
+                          ) : null}
+                          <span className="muted">
+                            [{v.firstSource}] {v.firstPath || '/'} → [{v.lastSource}] {v.lastPath || '/'}
+                          </span>
+                        </div>
+                        <div className="muted" style={{ display: 'flex', gap: '10px' }}>
+                          <span>{v.eventCount} {v.eventCount === 1 ? 'action' : 'actions'}</span>
+                          <span>{formatDateTimeShort(v.lastSeenAt)}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             )}
             <div className="admin-system-log-window admin-system-log-window--expanded">
               <div className="admin-system-log-titlebar">

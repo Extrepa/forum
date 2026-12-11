@@ -87,14 +87,38 @@ export default async function HomePage({ searchParams }) {
           return 0;
         }
       };
-      const [memberCount, recentAnn, recentMusic, recentProjects, recentArt, recentDev] = await Promise.all([
-        safeCountGuest('SELECT COUNT(*) AS count FROM users WHERE is_deleted = 0 OR is_deleted IS NULL'),
-        safeAllGuest(`SELECT timeline_updates.id, timeline_updates.title, timeline_updates.created_at, users.username AS author FROM timeline_updates JOIN users ON users.id = timeline_updates.author_user_id WHERE timeline_updates.moved_to_id IS NULL AND (timeline_updates.is_hidden = 0 OR timeline_updates.is_hidden IS NULL) AND (timeline_updates.is_deleted = 0 OR timeline_updates.is_deleted IS NULL) ORDER BY timeline_updates.created_at DESC LIMIT 3`),
-        safeAllGuest(`SELECT music_posts.id, music_posts.title, music_posts.created_at, users.username AS author FROM music_posts JOIN users ON users.id = music_posts.author_user_id WHERE music_posts.moved_to_id IS NULL AND (music_posts.is_hidden = 0 OR music_posts.is_hidden IS NULL) AND (music_posts.is_deleted = 0 OR music_posts.is_deleted IS NULL) ORDER BY music_posts.created_at DESC LIMIT 3`),
-        safeAllGuest(`SELECT projects.id, projects.title, projects.created_at, users.username AS author FROM projects JOIN users ON users.id = projects.author_user_id WHERE projects.moved_to_id IS NULL AND (projects.is_hidden = 0 OR projects.is_hidden IS NULL) AND (projects.is_deleted = 0 OR projects.is_deleted IS NULL) ORDER BY projects.created_at DESC LIMIT 3`),
-        safeAllGuest(`SELECT posts.id, posts.type, posts.title, posts.created_at, users.username AS author FROM posts JOIN users ON users.id = posts.author_user_id WHERE posts.type IN ('art','nostalgia','lore','memories') AND (posts.is_private = 0 OR posts.is_private IS NULL) AND (posts.visibility_scope IS NULL OR posts.visibility_scope = 'members') AND (posts.is_hidden = 0 OR posts.is_hidden IS NULL) AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL) ORDER BY posts.created_at DESC LIMIT 4`),
-        safeAllGuest(`SELECT dev_logs.id, dev_logs.title, dev_logs.created_at, users.username AS author FROM dev_logs JOIN users ON users.id = dev_logs.author_user_id WHERE (dev_logs.is_hidden = 0 OR dev_logs.is_hidden IS NULL) AND (dev_logs.is_deleted = 0 OR dev_logs.is_deleted IS NULL) ORDER BY dev_logs.created_at DESC LIMIT 2`),
-      ]);
+      const guestSql = [
+        'SELECT COUNT(*) AS count FROM users WHERE is_deleted = 0 OR is_deleted IS NULL',
+        `SELECT timeline_updates.id, timeline_updates.title, timeline_updates.created_at, users.username AS author FROM timeline_updates JOIN users ON users.id = timeline_updates.author_user_id WHERE timeline_updates.moved_to_id IS NULL AND (timeline_updates.is_hidden = 0 OR timeline_updates.is_hidden IS NULL) AND (timeline_updates.is_deleted = 0 OR timeline_updates.is_deleted IS NULL) ORDER BY timeline_updates.created_at DESC LIMIT 3`,
+        `SELECT music_posts.id, music_posts.title, music_posts.created_at, users.username AS author FROM music_posts JOIN users ON users.id = music_posts.author_user_id WHERE music_posts.moved_to_id IS NULL AND (music_posts.is_hidden = 0 OR music_posts.is_hidden IS NULL) AND (music_posts.is_deleted = 0 OR music_posts.is_deleted IS NULL) ORDER BY music_posts.created_at DESC LIMIT 3`,
+        `SELECT projects.id, projects.title, projects.created_at, users.username AS author FROM projects JOIN users ON users.id = projects.author_user_id WHERE projects.moved_to_id IS NULL AND (projects.is_hidden = 0 OR projects.is_hidden IS NULL) AND (projects.is_deleted = 0 OR projects.is_deleted IS NULL) ORDER BY projects.created_at DESC LIMIT 3`,
+        `SELECT posts.id, posts.type, posts.title, posts.created_at, users.username AS author FROM posts JOIN users ON users.id = posts.author_user_id WHERE posts.type IN ('art','nostalgia','lore','memories') AND (posts.is_private = 0 OR posts.is_private IS NULL) AND (posts.visibility_scope IS NULL OR posts.visibility_scope = 'members') AND (posts.is_hidden = 0 OR posts.is_hidden IS NULL) AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL) ORDER BY posts.created_at DESC LIMIT 4`,
+        `SELECT dev_logs.id, dev_logs.title, dev_logs.created_at, users.username AS author FROM dev_logs JOIN users ON users.id = dev_logs.author_user_id WHERE (dev_logs.is_hidden = 0 OR dev_logs.is_hidden IS NULL) AND (dev_logs.is_deleted = 0 OR dev_logs.is_deleted IS NULL) ORDER BY dev_logs.created_at DESC LIMIT 2`,
+      ];
+      let memberCount = 0;
+      let recentAnn = [];
+      let recentMusic = [];
+      let recentProjects = [];
+      let recentArt = [];
+      let recentDev = [];
+      try {
+        const gBatch = await db.batch(guestSql.map((s) => db.prepare(s)));
+        memberCount = Number(gBatch[0]?.results?.[0]?.count || 0);
+        recentAnn = gBatch[1]?.results || [];
+        recentMusic = gBatch[2]?.results || [];
+        recentProjects = gBatch[3]?.results || [];
+        recentArt = gBatch[4]?.results || [];
+        recentDev = gBatch[5]?.results || [];
+      } catch {
+        [memberCount, recentAnn, recentMusic, recentProjects, recentArt, recentDev] = await Promise.all([
+          safeCountGuest(guestSql[0]),
+          safeAllGuest(guestSql[1]),
+          safeAllGuest(guestSql[2]),
+          safeAllGuest(guestSql[3]),
+          safeAllGuest(guestSql[4]),
+          safeAllGuest(guestSql[5]),
+        ]);
+      }
       const recentItems = [
         ...recentAnn.map((r) => ({ section: 'Announcement', title: r.title || 'Update', author: r.author, createdAt: r.created_at, href: `/announcements/${r.id}` })),
         ...recentMusic.map((r) => ({ section: 'Music', title: r.title, author: r.author, createdAt: r.created_at, href: `/music/${r.id}` })),
@@ -144,91 +168,97 @@ export default async function HomePage({ searchParams }) {
       ? '1=1'
       : "(posts.visibility_scope IS NULL OR posts.visibility_scope = 'members')";
 
-    const results = await Promise.all([
-      safeFirst(db, 'SELECT COUNT(*) as count FROM timeline_updates WHERE moved_to_id IS NULL AND (is_deleted = 0 OR is_deleted IS NULL)', [], 'SELECT COUNT(*) as count FROM timeline_updates WHERE (is_deleted = 0 OR is_deleted IS NULL)', []),
-      safeFirst(db, `SELECT timeline_updates.id, timeline_updates.title, timeline_updates.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM timeline_updates JOIN users ON users.id = timeline_updates.author_user_id WHERE timeline_updates.moved_to_id IS NULL AND (timeline_updates.is_deleted = 0 OR timeline_updates.is_deleted IS NULL) ORDER BY timeline_updates.created_at DESC LIMIT 1`, [], `SELECT timeline_updates.id, timeline_updates.title, timeline_updates.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM timeline_updates JOIN users ON users.id = timeline_updates.author_user_id WHERE (timeline_updates.is_deleted = 0 OR timeline_updates.is_deleted IS NULL) ORDER BY timeline_updates.created_at DESC LIMIT 1`, []),
-      safeFirst(db, 'SELECT COUNT(*) as count FROM forum_threads WHERE moved_to_id IS NULL AND (is_deleted = 0 OR is_deleted IS NULL)', [], 'SELECT COUNT(*) as count FROM forum_threads WHERE (is_deleted = 0 OR is_deleted IS NULL)', []),
-      safeFirst(db, `SELECT forum_threads.id, forum_threads.title, forum_threads.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM forum_threads JOIN users ON users.id = forum_threads.author_user_id WHERE (forum_threads.is_deleted = 0 OR forum_threads.is_deleted IS NULL) AND (forum_threads.moved_to_id IS NULL OR forum_threads.moved_to_id = '') ORDER BY forum_threads.created_at DESC LIMIT 1`, [], `SELECT forum_threads.id, forum_threads.title, forum_threads.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM forum_threads JOIN users ON users.id = forum_threads.author_user_id ORDER BY forum_threads.created_at DESC LIMIT 1`, []),
-      safeFirstNull(db, `SELECT forum_replies.created_at, forum_threads.id AS thread_id, forum_threads.title AS thread_title, reply_users.username AS reply_author, reply_users.preferred_username_color_index AS reply_author_color_preference, thread_users.username AS thread_author, thread_users.preferred_username_color_index AS thread_author_color_preference FROM forum_replies JOIN forum_threads ON forum_threads.id = forum_replies.thread_id JOIN users AS reply_users ON reply_users.id = forum_replies.author_user_id JOIN users AS thread_users ON thread_users.id = forum_threads.author_user_id WHERE (forum_replies.is_deleted = 0 OR forum_replies.is_deleted IS NULL) AND (forum_threads.is_deleted = 0 OR forum_threads.is_deleted IS NULL) ORDER BY forum_replies.created_at DESC LIMIT 1`),
-      safeFirst(db, 'SELECT COUNT(*) as count FROM events WHERE moved_to_id IS NULL AND (is_deleted = 0 OR is_deleted IS NULL)', [], 'SELECT COUNT(*) as count FROM events WHERE (is_deleted = 0 OR is_deleted IS NULL)', []),
-      safeFirst(db, `SELECT events.id, events.title, events.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM events JOIN users ON users.id = events.author_user_id WHERE (events.is_deleted = 0 OR events.is_deleted IS NULL) AND (events.moved_to_id IS NULL OR events.moved_to_id = '') ORDER BY events.created_at DESC LIMIT 1`, [], `SELECT events.id, events.title, events.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM events JOIN users ON users.id = events.author_user_id ORDER BY events.created_at DESC LIMIT 1`, []),
-      safeFirstNull(db, `SELECT event_comments.created_at, events.id AS event_id, events.title AS event_title, comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference, event_users.username AS event_author, event_users.preferred_username_color_index AS event_author_color_preference FROM event_comments JOIN events ON events.id = event_comments.event_id JOIN users AS comment_users ON comment_users.id = event_comments.author_user_id JOIN users AS event_users ON event_users.id = events.author_user_id WHERE (event_comments.is_deleted = 0 OR event_comments.is_deleted IS NULL) AND (events.is_deleted = 0 OR events.is_deleted IS NULL) ORDER BY event_comments.created_at DESC LIMIT 1`),
-      safeFirst(db, 'SELECT COUNT(*) as count FROM music_posts WHERE moved_to_id IS NULL AND (is_deleted = 0 OR is_deleted IS NULL)', [], 'SELECT COUNT(*) as count FROM music_posts WHERE (is_deleted = 0 OR is_deleted IS NULL)', []),
-      safeFirst(db, `SELECT music_posts.id, music_posts.title, music_posts.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM music_posts JOIN users ON users.id = music_posts.author_user_id WHERE (music_posts.is_deleted = 0 OR music_posts.is_deleted IS NULL) AND (music_posts.moved_to_id IS NULL OR music_posts.moved_to_id = '') ORDER BY music_posts.created_at DESC LIMIT 1`, [], `SELECT music_posts.id, music_posts.title, music_posts.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM music_posts JOIN users ON users.id = music_posts.author_user_id ORDER BY music_posts.created_at DESC LIMIT 1`, []),
-      safeFirstNull(db, `SELECT music_comments.created_at, music_posts.id AS post_id, music_posts.title AS post_title, comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference, post_users.username AS post_author, post_users.preferred_username_color_index AS post_author_color_preference FROM music_comments JOIN music_posts ON music_posts.id = music_comments.post_id JOIN users AS comment_users ON comment_users.id = music_comments.author_user_id JOIN users AS post_users ON post_users.id = music_posts.author_user_id WHERE (music_comments.is_deleted = 0 OR music_comments.is_deleted IS NULL) AND (music_posts.is_deleted = 0 OR music_posts.is_deleted IS NULL) ORDER BY music_comments.created_at DESC LIMIT 1`),
-      safeFirst(db, 'SELECT COUNT(*) as count FROM projects WHERE moved_to_id IS NULL AND (is_deleted = 0 OR is_deleted IS NULL)', [], 'SELECT COUNT(*) as count FROM projects WHERE (is_deleted = 0 OR is_deleted IS NULL)', []),
-      safeFirst(db, `SELECT projects.id, projects.title, projects.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM projects JOIN users ON users.id = projects.author_user_id WHERE (projects.is_deleted = 0 OR projects.is_deleted IS NULL) AND (projects.moved_to_id IS NULL OR projects.moved_to_id = '') ORDER BY projects.created_at DESC LIMIT 1`, [], `SELECT projects.id, projects.title, projects.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM projects JOIN users ON users.id = projects.author_user_id ORDER BY projects.created_at DESC LIMIT 1`, []),
-      safeFirstNull(db, `SELECT project_replies.created_at, projects.id AS project_id, projects.title AS project_title, reply_users.username AS reply_author, reply_users.preferred_username_color_index AS reply_author_color_preference, project_users.username AS project_author, project_users.preferred_username_color_index AS project_author_color_preference FROM project_replies JOIN projects ON projects.id = project_replies.project_id JOIN users AS reply_users ON reply_users.id = project_replies.author_user_id JOIN users AS project_users ON project_users.id = projects.author_user_id WHERE (project_replies.is_deleted = 0 OR project_replies.is_deleted IS NULL) AND (projects.is_deleted = 0 OR projects.is_deleted IS NULL) ORDER BY project_replies.created_at DESC LIMIT 1`),
-      safeFirst(db, 'SELECT COUNT(*) as count FROM forum_threads WHERE image_key IS NOT NULL AND moved_to_id IS NULL AND (is_deleted = 0 OR is_deleted IS NULL)', [], 'SELECT COUNT(*) as count FROM forum_threads WHERE image_key IS NOT NULL AND (is_deleted = 0 OR is_deleted IS NULL)', []),
-      safeFirst(db, `SELECT forum_threads.id, forum_threads.title, forum_threads.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM forum_threads JOIN users ON users.id = forum_threads.author_user_id WHERE forum_threads.image_key IS NOT NULL AND forum_threads.moved_to_id IS NULL AND (forum_threads.is_deleted = 0 OR forum_threads.is_deleted IS NULL) ORDER BY forum_threads.created_at DESC LIMIT 1`, [], `SELECT forum_threads.id, forum_threads.title, forum_threads.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM forum_threads JOIN users ON users.id = forum_threads.author_user_id WHERE forum_threads.image_key IS NOT NULL AND (forum_threads.is_deleted = 0 OR forum_threads.is_deleted IS NULL) ORDER BY forum_threads.created_at DESC LIMIT 1`, []),
-      safeFirst(db, `SELECT COUNT(*) as count FROM posts WHERE type IN ('art', 'nostalgia') AND (is_deleted = 0 OR is_deleted IS NULL) AND (${privateCheck})`, [], 'SELECT COUNT(*) as count FROM posts WHERE type IN (\'art\', \'nostalgia\') AND (is_deleted = 0 OR is_deleted IS NULL)', []),
-      safeFirst(db, `SELECT posts.id, posts.title, posts.created_at, posts.type, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM posts JOIN users ON users.id = posts.author_user_id WHERE posts.type IN ('art', 'nostalgia') AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL) AND (${privateCheck}) ORDER BY posts.created_at DESC LIMIT 1`, [], `SELECT posts.id, posts.title, posts.created_at, posts.type, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM posts JOIN users ON users.id = posts.author_user_id WHERE posts.type IN ('art', 'nostalgia') AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL) ORDER BY posts.created_at DESC LIMIT 1`, []),
-      safeFirstNull(db, `SELECT post_comments.created_at, posts.id AS post_id, posts.title AS post_title, posts.type AS post_type, comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference, post_users.username AS post_author, post_users.preferred_username_color_index AS post_author_color_preference FROM post_comments JOIN posts ON posts.id = post_comments.post_id JOIN users AS comment_users ON comment_users.id = post_comments.author_user_id JOIN users AS post_users ON post_users.id = posts.author_user_id WHERE posts.type IN ('art', 'nostalgia') AND (${privateCheck}) AND (post_comments.is_deleted = 0 OR post_comments.is_deleted IS NULL) AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL) ORDER BY post_comments.created_at DESC LIMIT 1`),
-      safeFirst(db, `SELECT COUNT(*) as count FROM posts WHERE type IN ('bugs', 'rant') AND (is_deleted = 0 OR is_deleted IS NULL) AND (${privateCheck})`, [], 'SELECT COUNT(*) as count FROM posts WHERE type IN (\'bugs\', \'rant\') AND (is_deleted = 0 OR is_deleted IS NULL)', []),
-      safeFirst(db, `SELECT posts.id, posts.title, posts.created_at, posts.type, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM posts JOIN users ON users.id = posts.author_user_id WHERE posts.type IN ('bugs', 'rant') AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL) AND (${privateCheck}) ORDER BY posts.created_at DESC LIMIT 1`, [], `SELECT posts.id, posts.title, posts.created_at, posts.type, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM posts JOIN users ON users.id = posts.author_user_id WHERE posts.type IN ('bugs', 'rant') AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL) ORDER BY posts.created_at DESC LIMIT 1`, []),
-      safeFirstNull(db, `SELECT post_comments.created_at, posts.id AS post_id, posts.title AS post_title, posts.type AS post_type, comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference, post_users.username AS post_author, post_users.preferred_username_color_index AS post_author_color_preference FROM post_comments JOIN posts ON posts.id = post_comments.post_id JOIN users AS comment_users ON comment_users.id = post_comments.author_user_id JOIN users AS post_users ON post_users.id = posts.author_user_id WHERE posts.type IN ('bugs', 'rant') AND (${privateCheck}) AND (post_comments.is_deleted = 0 OR post_comments.is_deleted IS NULL) AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL) ORDER BY post_comments.created_at DESC LIMIT 1`),
-      safeFirst(db, 'SELECT COUNT(*) as count FROM dev_logs WHERE (is_deleted = 0 OR is_deleted IS NULL)', [], 'SELECT COUNT(*) as count FROM dev_logs WHERE (is_deleted = 0 OR is_deleted IS NULL)', []),
-      safeFirst(db, `SELECT dev_logs.id, dev_logs.title, dev_logs.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM dev_logs JOIN users ON users.id = dev_logs.author_user_id WHERE (dev_logs.is_deleted = 0 OR dev_logs.is_deleted IS NULL) ORDER BY dev_logs.created_at DESC LIMIT 1`, [], `SELECT dev_logs.id, dev_logs.title, dev_logs.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM dev_logs JOIN users ON users.id = dev_logs.author_user_id WHERE (dev_logs.is_deleted = 0 OR dev_logs.is_deleted IS NULL) ORDER BY dev_logs.created_at DESC LIMIT 1`, []),
-      safeFirstNull(db, `SELECT dev_log_comments.created_at, dev_logs.id AS log_id, dev_logs.title AS log_title, comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference, log_users.username AS log_author, log_users.preferred_username_color_index AS log_author_color_preference FROM dev_log_comments JOIN dev_logs ON dev_logs.id = dev_log_comments.log_id JOIN users AS comment_users ON comment_users.id = dev_log_comments.author_user_id JOIN users AS log_users ON log_users.id = dev_logs.author_user_id WHERE (dev_log_comments.is_deleted = 0 OR dev_log_comments.is_deleted IS NULL) AND (dev_logs.is_deleted = 0 OR dev_logs.is_deleted IS NULL) ORDER BY dev_log_comments.created_at DESC LIMIT 1`),
-      safeFirst(db, 'SELECT COUNT(*) as count FROM posts WHERE type IN (\'lore\', \'memories\') AND (is_deleted = 0 OR is_deleted IS NULL)', [], 'SELECT COUNT(*) as count FROM posts WHERE type IN (\'lore\', \'memories\') AND (is_deleted = 0 OR is_deleted IS NULL)', []),
-      safeFirst(db, `SELECT posts.id, posts.title, posts.created_at, posts.type, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM posts JOIN users ON users.id = posts.author_user_id WHERE posts.type IN ('lore', 'memories') AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL) ORDER BY posts.created_at DESC LIMIT 1`, [], `SELECT posts.id, posts.title, posts.created_at, posts.type, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM posts JOIN users ON users.id = posts.author_user_id WHERE posts.type IN ('lore', 'memories') AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL) ORDER BY posts.created_at DESC LIMIT 1`, []),
-      safeFirstNull(db, `SELECT post_comments.created_at, posts.id AS post_id, posts.title AS post_title, posts.type AS post_type, comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference, post_users.username AS post_author, post_users.preferred_username_color_index AS post_author_color_preference FROM post_comments JOIN posts ON posts.id = post_comments.post_id JOIN users AS comment_users ON comment_users.id = post_comments.author_user_id JOIN users AS post_users ON post_users.id = posts.author_user_id WHERE posts.type IN ('lore', 'memories') AND (post_comments.is_deleted = 0 OR post_comments.is_deleted IS NULL) AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL) ORDER BY post_comments.created_at DESC LIMIT 1`),
-      safeFirst(
-        db,
-        `SELECT COUNT(*) as count
-         FROM posts
-         WHERE (
-              posts.section_scope = 'nomads'
-              OR (posts.type = 'nomads' AND (posts.section_scope = 'default' OR posts.section_scope IS NULL))
-           )
-           AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL)`,
-        [],
-        `SELECT COUNT(*) as count
-         FROM posts
-         WHERE posts.type = 'nomads'
-           AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL)`,
-        []
-      ),
-      safeFirst(
-        db,
-        `SELECT posts.id, posts.title, posts.created_at, posts.type,
-                users.username AS author_name,
-                users.preferred_username_color_index AS author_color_preference
-         FROM posts
-         JOIN users ON users.id = posts.author_user_id
-         WHERE (
-              posts.section_scope = 'nomads'
-              OR (posts.type = 'nomads' AND (posts.section_scope = 'default' OR posts.section_scope IS NULL))
-           )
-           AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL)
-         ORDER BY posts.created_at DESC
-         LIMIT 1`,
-        [],
-        `SELECT posts.id, posts.title, posts.created_at, posts.type,
-                users.username AS author_name,
-                users.preferred_username_color_index AS author_color_preference
-         FROM posts
-         JOIN users ON users.id = posts.author_user_id
-         WHERE posts.type = 'nomads'
-           AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL)
-         ORDER BY posts.created_at DESC
-         LIMIT 1`,
-        []
-      )
-    ]);
+    // Run all counts and LIMIT 3 recent post/comment queries in a SINGLE D1 batch round-trip.
+    // The first item of each LIMIT 3 list also powers the per-section latest activity card (eliminating 20 duplicate queries).
+    const homeQueries = [
+      // 0-10: section counts
+      { sql: 'SELECT COUNT(*) as count FROM timeline_updates WHERE moved_to_id IS NULL AND (is_deleted = 0 OR is_deleted IS NULL)', fallback: 'SELECT COUNT(*) as count FROM timeline_updates WHERE (is_deleted = 0 OR is_deleted IS NULL)', first: true },
+      { sql: 'SELECT COUNT(*) as count FROM forum_threads WHERE moved_to_id IS NULL AND (is_deleted = 0 OR is_deleted IS NULL)', fallback: 'SELECT COUNT(*) as count FROM forum_threads WHERE (is_deleted = 0 OR is_deleted IS NULL)', first: true },
+      { sql: 'SELECT COUNT(*) as count FROM events WHERE moved_to_id IS NULL AND (is_deleted = 0 OR is_deleted IS NULL)', fallback: 'SELECT COUNT(*) as count FROM events WHERE (is_deleted = 0 OR is_deleted IS NULL)', first: true },
+      { sql: 'SELECT COUNT(*) as count FROM music_posts WHERE moved_to_id IS NULL AND (is_deleted = 0 OR is_deleted IS NULL)', fallback: 'SELECT COUNT(*) as count FROM music_posts WHERE (is_deleted = 0 OR is_deleted IS NULL)', first: true },
+      { sql: 'SELECT COUNT(*) as count FROM projects WHERE moved_to_id IS NULL AND (is_deleted = 0 OR is_deleted IS NULL)', fallback: 'SELECT COUNT(*) as count FROM projects WHERE (is_deleted = 0 OR is_deleted IS NULL)', first: true },
+      { sql: 'SELECT COUNT(*) as count FROM forum_threads WHERE image_key IS NOT NULL AND moved_to_id IS NULL AND (is_deleted = 0 OR is_deleted IS NULL)', fallback: 'SELECT COUNT(*) as count FROM forum_threads WHERE image_key IS NOT NULL AND (is_deleted = 0 OR is_deleted IS NULL)', first: true },
+      { sql: `SELECT COUNT(*) as count FROM posts WHERE type IN ('art', 'nostalgia') AND (is_deleted = 0 OR is_deleted IS NULL) AND (${privateCheck})`, fallback: `SELECT COUNT(*) as count FROM posts WHERE type IN ('art', 'nostalgia') AND (is_deleted = 0 OR is_deleted IS NULL)`, first: true },
+      { sql: `SELECT COUNT(*) as count FROM posts WHERE type IN ('bugs', 'rant') AND (is_deleted = 0 OR is_deleted IS NULL) AND (${privateCheck})`, fallback: `SELECT COUNT(*) as count FROM posts WHERE type IN ('bugs', 'rant') AND (is_deleted = 0 OR is_deleted IS NULL)`, first: true },
+      { sql: 'SELECT COUNT(*) as count FROM dev_logs WHERE (is_deleted = 0 OR is_deleted IS NULL)', fallback: 'SELECT COUNT(*) as count FROM dev_logs WHERE (is_deleted = 0 OR is_deleted IS NULL)', first: true },
+      { sql: `SELECT COUNT(*) as count FROM posts WHERE type IN ('lore', 'memories') AND (is_deleted = 0 OR is_deleted IS NULL)`, fallback: `SELECT COUNT(*) as count FROM posts WHERE type IN ('lore', 'memories') AND (is_deleted = 0 OR is_deleted IS NULL)`, first: true },
+      { sql: `SELECT COUNT(*) as count FROM posts WHERE (posts.section_scope = 'nomads' OR (posts.type = 'nomads' AND (posts.section_scope = 'default' OR posts.section_scope IS NULL))) AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL)`, fallback: `SELECT COUNT(*) as count FROM posts WHERE posts.type = 'nomads' AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL)`, first: true },
+
+      // 11-21: recent posts (LIMIT 3, LIMIT 1 for nomads)
+      { sql: `SELECT timeline_updates.id, timeline_updates.title, timeline_updates.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM timeline_updates JOIN users ON users.id = timeline_updates.author_user_id WHERE timeline_updates.moved_to_id IS NULL AND (timeline_updates.is_deleted = 0 OR timeline_updates.is_deleted IS NULL) ORDER BY timeline_updates.created_at DESC LIMIT 3`, fallback: `SELECT timeline_updates.id, timeline_updates.title, timeline_updates.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM timeline_updates JOIN users ON users.id = timeline_updates.author_user_id WHERE (timeline_updates.is_deleted = 0 OR timeline_updates.is_deleted IS NULL) ORDER BY timeline_updates.created_at DESC LIMIT 3` },
+      { sql: `SELECT forum_threads.id, forum_threads.title, forum_threads.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM forum_threads JOIN users ON users.id = forum_threads.author_user_id WHERE (forum_threads.is_deleted = 0 OR forum_threads.is_deleted IS NULL) AND (forum_threads.moved_to_id IS NULL OR forum_threads.moved_to_id = '') ORDER BY forum_threads.created_at DESC LIMIT 3`, fallback: `SELECT forum_threads.id, forum_threads.title, forum_threads.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM forum_threads JOIN users ON users.id = forum_threads.author_user_id ORDER BY forum_threads.created_at DESC LIMIT 3` },
+      { sql: `SELECT events.id, events.title, events.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM events JOIN users ON users.id = events.author_user_id WHERE (events.is_deleted = 0 OR events.is_deleted IS NULL) AND (events.moved_to_id IS NULL OR events.moved_to_id = '') ORDER BY events.created_at DESC LIMIT 3`, fallback: `SELECT events.id, events.title, events.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM events JOIN users ON users.id = events.author_user_id ORDER BY events.created_at DESC LIMIT 3` },
+      { sql: `SELECT music_posts.id, music_posts.title, music_posts.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM music_posts JOIN users ON users.id = music_posts.author_user_id WHERE (music_posts.is_deleted = 0 OR music_posts.is_deleted IS NULL) AND (music_posts.moved_to_id IS NULL OR music_posts.moved_to_id = '') ORDER BY music_posts.created_at DESC LIMIT 3`, fallback: `SELECT music_posts.id, music_posts.title, music_posts.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM music_posts JOIN users ON users.id = music_posts.author_user_id ORDER BY music_posts.created_at DESC LIMIT 3` },
+      { sql: `SELECT projects.id, projects.title, projects.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM projects JOIN users ON users.id = projects.author_user_id WHERE (projects.is_deleted = 0 OR projects.is_deleted IS NULL) AND (projects.moved_to_id IS NULL OR projects.moved_to_id = '') ORDER BY projects.created_at DESC LIMIT 3`, fallback: `SELECT projects.id, projects.title, projects.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM projects JOIN users ON users.id = projects.author_user_id ORDER BY projects.created_at DESC LIMIT 3` },
+      { sql: `SELECT forum_threads.id, forum_threads.title, forum_threads.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM forum_threads JOIN users ON users.id = forum_threads.author_user_id WHERE forum_threads.image_key IS NOT NULL AND forum_threads.moved_to_id IS NULL AND (forum_threads.is_deleted = 0 OR forum_threads.is_deleted IS NULL) ORDER BY forum_threads.created_at DESC LIMIT 3`, fallback: `SELECT forum_threads.id, forum_threads.title, forum_threads.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM forum_threads JOIN users ON users.id = forum_threads.author_user_id WHERE forum_threads.image_key IS NOT NULL AND (forum_threads.is_deleted = 0 OR forum_threads.is_deleted IS NULL) ORDER BY forum_threads.created_at DESC LIMIT 3` },
+      { sql: `SELECT posts.id, posts.title, posts.type, posts.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM posts JOIN users ON users.id = posts.author_user_id WHERE posts.type IN ('art', 'nostalgia') AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL) AND (${privateCheck}) ORDER BY posts.created_at DESC LIMIT 3`, fallback: `SELECT posts.id, posts.title, posts.type, posts.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM posts JOIN users ON users.id = posts.author_user_id WHERE posts.type IN ('art', 'nostalgia') AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL) ORDER BY posts.created_at DESC LIMIT 3` },
+      { sql: `SELECT posts.id, posts.title, posts.type, posts.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM posts JOIN users ON users.id = posts.author_user_id WHERE posts.type IN ('bugs', 'rant') AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL) AND (${privateCheck}) ORDER BY posts.created_at DESC LIMIT 3`, fallback: `SELECT posts.id, posts.title, posts.type, posts.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM posts JOIN users ON users.id = posts.author_user_id WHERE posts.type IN ('bugs', 'rant') AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL) ORDER BY posts.created_at DESC LIMIT 3` },
+      { sql: `SELECT dev_logs.id, dev_logs.title, dev_logs.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM dev_logs JOIN users ON users.id = dev_logs.author_user_id WHERE (dev_logs.is_deleted = 0 OR dev_logs.is_deleted IS NULL) ORDER BY dev_logs.created_at DESC LIMIT 3`, fallback: `SELECT dev_logs.id, dev_logs.title, dev_logs.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM dev_logs JOIN users ON users.id = dev_logs.author_user_id ORDER BY dev_logs.created_at DESC LIMIT 3` },
+      { sql: `SELECT posts.id, posts.title, posts.type, posts.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM posts JOIN users ON users.id = posts.author_user_id WHERE posts.type IN ('lore', 'memories') AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL) ORDER BY posts.created_at DESC LIMIT 3`, fallback: `SELECT posts.id, posts.title, posts.type, posts.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM posts JOIN users ON users.id = posts.author_user_id WHERE posts.type IN ('lore', 'memories') ORDER BY posts.created_at DESC LIMIT 3` },
+      { sql: `SELECT posts.id, posts.title, posts.created_at, posts.type, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM posts JOIN users ON users.id = posts.author_user_id WHERE (posts.section_scope = 'nomads' OR (posts.type = 'nomads' AND (posts.section_scope = 'default' OR posts.section_scope IS NULL))) AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL) ORDER BY posts.created_at DESC LIMIT 1`, fallback: `SELECT posts.id, posts.title, posts.created_at, posts.type, users.username AS author_name, users.preferred_username_color_index AS author_color_preference FROM posts JOIN users ON users.id = posts.author_user_id WHERE posts.type = 'nomads' AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL) ORDER BY posts.created_at DESC LIMIT 1`, first: true },
+
+      // 22-31: recent comments/replies (LIMIT 3)
+      { sql: `SELECT timeline_comments.created_at, timeline_updates.id AS update_id, timeline_updates.title AS update_title, comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference, post_users.username AS post_author, post_users.preferred_username_color_index AS post_author_color_preference FROM timeline_comments JOIN timeline_updates ON timeline_updates.id = timeline_comments.update_id JOIN users AS comment_users ON comment_users.id = timeline_comments.author_user_id JOIN users AS post_users ON post_users.id = timeline_updates.author_user_id WHERE (timeline_comments.is_deleted = 0 OR timeline_comments.is_deleted IS NULL) AND (timeline_updates.is_deleted = 0 OR timeline_updates.is_deleted IS NULL) ORDER BY timeline_comments.created_at DESC LIMIT 3`, fallback: `SELECT timeline_comments.created_at, timeline_updates.id AS update_id, timeline_updates.title AS update_title, comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference, post_users.username AS post_author, post_users.preferred_username_color_index AS post_author_color_preference FROM timeline_comments JOIN timeline_updates ON timeline_updates.id = timeline_comments.update_id JOIN users AS comment_users ON comment_users.id = timeline_comments.author_user_id JOIN users AS post_users ON post_users.id = timeline_updates.author_user_id ORDER BY timeline_comments.created_at DESC LIMIT 3` },
+      { sql: `SELECT forum_replies.created_at, forum_threads.id AS thread_id, forum_threads.title AS thread_title, reply_users.username AS reply_author, reply_users.preferred_username_color_index AS reply_author_color_preference, thread_users.username AS thread_author, thread_users.preferred_username_color_index AS thread_author_color_preference FROM forum_replies JOIN forum_threads ON forum_threads.id = forum_replies.thread_id JOIN users AS reply_users ON reply_users.id = forum_replies.author_user_id JOIN users AS thread_users ON thread_users.id = forum_threads.author_user_id WHERE (forum_replies.is_deleted = 0 OR forum_replies.is_deleted IS NULL) AND (forum_threads.is_deleted = 0 OR forum_threads.is_deleted IS NULL) ORDER BY forum_replies.created_at DESC LIMIT 3`, fallback: `SELECT forum_replies.created_at, forum_threads.id AS thread_id, forum_threads.title AS thread_title, reply_users.username AS reply_author, reply_users.preferred_username_color_index AS reply_author_color_preference, thread_users.username AS thread_author, thread_users.preferred_username_color_index AS thread_author_color_preference FROM forum_replies JOIN forum_threads ON forum_threads.id = forum_replies.thread_id JOIN users AS reply_users ON reply_users.id = forum_replies.author_user_id JOIN users AS thread_users ON thread_users.id = forum_threads.author_user_id ORDER BY forum_replies.created_at DESC LIMIT 3` },
+      { sql: `SELECT event_comments.created_at, events.id AS event_id, events.title AS event_title, comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference, event_users.username AS event_author, event_users.preferred_username_color_index AS event_author_color_preference FROM event_comments JOIN events ON events.id = event_comments.event_id JOIN users AS comment_users ON comment_users.id = event_comments.author_user_id JOIN users AS event_users ON event_users.id = events.author_user_id WHERE (event_comments.is_deleted = 0 OR event_comments.is_deleted IS NULL) AND (events.is_deleted = 0 OR events.is_deleted IS NULL) ORDER BY event_comments.created_at DESC LIMIT 3`, fallback: `SELECT event_comments.created_at, events.id AS event_id, events.title AS event_title, comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference, event_users.username AS event_author, event_users.preferred_username_color_index AS event_author_color_preference FROM event_comments JOIN events ON events.id = event_comments.event_id JOIN users AS comment_users ON comment_users.id = event_comments.author_user_id JOIN users AS event_users ON event_users.id = events.author_user_id ORDER BY event_comments.created_at DESC LIMIT 3` },
+      { sql: `SELECT music_comments.created_at, music_posts.id AS post_id, music_posts.title AS post_title, comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference, post_users.username AS post_author, post_users.preferred_username_color_index AS post_author_color_preference FROM music_comments JOIN music_posts ON music_posts.id = music_comments.post_id JOIN users AS comment_users ON comment_users.id = music_comments.author_user_id JOIN users AS post_users ON post_users.id = music_posts.author_user_id WHERE (music_comments.is_deleted = 0 OR music_comments.is_deleted IS NULL) AND (music_posts.is_deleted = 0 OR music_posts.is_deleted IS NULL) ORDER BY music_comments.created_at DESC LIMIT 3`, fallback: `SELECT music_comments.created_at, music_posts.id AS post_id, music_posts.title AS post_title, comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference, post_users.username AS post_author, post_users.preferred_username_color_index AS post_author_color_preference FROM music_comments JOIN music_posts ON music_posts.id = music_comments.post_id JOIN users AS comment_users ON comment_users.id = music_comments.author_user_id JOIN users AS post_users ON post_users.id = music_posts.author_user_id ORDER BY music_comments.created_at DESC LIMIT 3` },
+      { sql: `SELECT project_replies.created_at, projects.id AS project_id, projects.title AS project_title, reply_users.username AS reply_author, reply_users.preferred_username_color_index AS reply_author_color_preference, project_users.username AS project_author, project_users.preferred_username_color_index AS project_author_color_preference FROM project_replies JOIN projects ON projects.id = project_replies.project_id JOIN users AS reply_users ON reply_users.id = project_replies.author_user_id JOIN users AS project_users ON project_users.id = projects.author_user_id WHERE (project_replies.is_deleted = 0 OR project_replies.is_deleted IS NULL) AND (projects.is_deleted = 0 OR projects.is_deleted IS NULL) ORDER BY project_replies.created_at DESC LIMIT 3`, fallback: `SELECT project_replies.created_at, projects.id AS project_id, projects.title AS project_title, reply_users.username AS reply_author, reply_users.preferred_username_color_index AS reply_author_color_preference, project_users.username AS project_author, project_users.preferred_username_color_index AS project_author_color_preference FROM project_replies JOIN projects ON projects.id = project_replies.project_id JOIN users AS reply_users ON reply_users.id = project_replies.author_user_id JOIN users AS project_users ON project_users.id = projects.author_user_id ORDER BY project_replies.created_at DESC LIMIT 3` },
+      { sql: `SELECT forum_replies.created_at, forum_threads.id AS thread_id, forum_threads.title AS thread_title, reply_users.username AS reply_author, reply_users.preferred_username_color_index AS reply_author_color_preference, thread_users.username AS thread_author, thread_users.preferred_username_color_index AS thread_author_color_preference FROM forum_replies JOIN forum_threads ON forum_threads.id = forum_replies.thread_id JOIN users AS reply_users ON reply_users.id = forum_replies.author_user_id JOIN users AS thread_users ON thread_users.id = forum_threads.author_user_id WHERE forum_threads.image_key IS NOT NULL AND (forum_replies.is_deleted = 0 OR forum_replies.is_deleted IS NULL) AND (forum_threads.is_deleted = 0 OR forum_threads.is_deleted IS NULL) ORDER BY forum_replies.created_at DESC LIMIT 3`, fallback: `SELECT forum_replies.created_at, forum_threads.id AS thread_id, forum_threads.title AS thread_title, reply_users.username AS reply_author, reply_users.preferred_username_color_index AS reply_author_color_preference, thread_users.username AS thread_author, thread_users.preferred_username_color_index AS thread_author_color_preference FROM forum_replies JOIN forum_threads ON forum_threads.id = forum_replies.thread_id JOIN users AS reply_users ON reply_users.id = forum_replies.author_user_id JOIN users AS thread_users ON thread_users.id = forum_threads.author_user_id WHERE forum_threads.image_key IS NOT NULL ORDER BY forum_replies.created_at DESC LIMIT 3` },
+      { sql: `SELECT post_comments.created_at, posts.id AS post_id, posts.title AS post_title, posts.type AS post_type, comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference, post_users.username AS post_author, post_users.preferred_username_color_index AS post_author_color_preference FROM post_comments JOIN posts ON posts.id = post_comments.post_id JOIN users AS comment_users ON comment_users.id = post_comments.author_user_id JOIN users AS post_users ON post_users.id = posts.author_user_id WHERE posts.type IN ('art', 'nostalgia') AND (${privateCheck}) AND (post_comments.is_deleted = 0 OR post_comments.is_deleted IS NULL) AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL) ORDER BY post_comments.created_at DESC LIMIT 3`, fallback: `SELECT post_comments.created_at, posts.id AS post_id, posts.title AS post_title, posts.type AS post_type, comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference, post_users.username AS post_author, post_users.preferred_username_color_index AS post_author_color_preference FROM post_comments JOIN posts ON posts.id = post_comments.post_id JOIN users AS comment_users ON comment_users.id = post_comments.author_user_id JOIN users AS post_users ON post_users.id = posts.author_user_id WHERE posts.type IN ('art', 'nostalgia') ORDER BY post_comments.created_at DESC LIMIT 3` },
+      { sql: `SELECT post_comments.created_at, posts.id AS post_id, posts.title AS post_title, posts.type AS post_type, comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference, post_users.username AS post_author, post_users.preferred_username_color_index AS post_author_color_preference FROM post_comments JOIN posts ON posts.id = post_comments.post_id JOIN users AS comment_users ON comment_users.id = post_comments.author_user_id JOIN users AS post_users ON post_users.id = posts.author_user_id WHERE posts.type IN ('bugs', 'rant') AND (${privateCheck}) AND (post_comments.is_deleted = 0 OR post_comments.is_deleted IS NULL) AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL) ORDER BY post_comments.created_at DESC LIMIT 3`, fallback: `SELECT post_comments.created_at, posts.id AS post_id, posts.title AS post_title, posts.type AS post_type, comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference, post_users.username AS post_author, post_users.preferred_username_color_index AS post_author_color_preference FROM post_comments JOIN posts ON posts.id = post_comments.post_id JOIN users AS comment_users ON comment_users.id = post_comments.author_user_id JOIN users AS post_users ON post_users.id = posts.author_user_id WHERE posts.type IN ('bugs', 'rant') ORDER BY post_comments.created_at DESC LIMIT 3` },
+      { sql: `SELECT dev_log_comments.created_at, dev_logs.id AS log_id, dev_logs.title AS log_title, comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference, log_users.username AS log_author, log_users.preferred_username_color_index AS log_author_color_preference FROM dev_log_comments JOIN dev_logs ON dev_logs.id = dev_log_comments.log_id JOIN users AS comment_users ON comment_users.id = dev_log_comments.author_user_id JOIN users AS log_users ON log_users.id = dev_logs.author_user_id WHERE (dev_log_comments.is_deleted = 0 OR dev_log_comments.is_deleted IS NULL) AND (dev_logs.is_deleted = 0 OR dev_logs.is_deleted IS NULL) ORDER BY dev_log_comments.created_at DESC LIMIT 3`, fallback: `SELECT dev_log_comments.created_at, dev_logs.id AS log_id, dev_logs.title AS log_title, comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference, log_users.username AS log_author, log_users.preferred_username_color_index AS log_author_color_preference FROM dev_log_comments JOIN dev_logs ON dev_logs.id = dev_log_comments.log_id JOIN users AS comment_users ON comment_users.id = dev_log_comments.author_user_id JOIN users AS log_users ON log_users.id = dev_logs.author_user_id ORDER BY dev_log_comments.created_at DESC LIMIT 3` },
+      { sql: `SELECT post_comments.created_at, posts.id AS post_id, posts.title AS post_title, posts.type AS post_type, comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference, post_users.username AS post_author, post_users.preferred_username_color_index AS post_author_color_preference FROM post_comments JOIN posts ON posts.id = post_comments.post_id JOIN users AS comment_users ON comment_users.id = post_comments.author_user_id JOIN users AS post_users ON post_users.id = posts.author_user_id WHERE posts.type IN ('lore', 'memories') AND (post_comments.is_deleted = 0 OR post_comments.is_deleted IS NULL) AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL) ORDER BY post_comments.created_at DESC LIMIT 3`, fallback: `SELECT post_comments.created_at, posts.id AS post_id, posts.title AS post_title, posts.type AS post_type, comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference, post_users.username AS post_author, post_users.preferred_username_color_index AS post_author_color_preference FROM post_comments JOIN posts ON posts.id = post_comments.post_id JOIN users AS comment_users ON comment_users.id = post_comments.author_user_id JOIN users AS post_users ON post_users.id = posts.author_user_id WHERE posts.type IN ('lore', 'memories') ORDER BY post_comments.created_at DESC LIMIT 3` }
+    ];
+
+    let batchOut = null;
+    try {
+      batchOut = await db.batch(homeQueries.map((q) => db.prepare(q.sql)));
+    } catch {
+      batchOut = null;
+    }
+
+    let resolved;
+    if (batchOut) {
+      resolved = batchOut.map((res, i) =>
+        homeQueries[i].first ? (res?.results?.[0] || null) : (res?.results || [])
+      );
+    } else {
+      resolved = await Promise.all(
+        homeQueries.map((q) =>
+          q.first
+            ? safeFirst(db, q.sql, [], q.fallback, []).catch(() => null)
+            : safeAll(db, q.sql, [], q.fallback, []).catch(() => [])
+        )
+      );
+    }
 
     const [
-      timelineCount, timelineRecent, forumCount, forumRecentPost, forumRecentReply,
-      eventsCount, eventsRecentPost, eventsRecentComment,
-      musicCount, musicRecentPost, musicRecentComment,
-      projectsCount, projectsRecentPost, projectsRecentReply,
-      shitpostsCount, shitpostsRecent,
-      artNostalgiaCount, artNostalgiaRecentPost, artNostalgiaRecentComment,
-      bugsRantCount, bugsRantRecentPost, bugsRantRecentComment,
-      devlogCount, devlogRecentPost, devlogRecentComment,
-      loreMemoriesCount, loreMemoriesRecentPost, loreMemoriesRecentComment,
-      nomadsCount, nomadsRecentPost
-    ] = results;
+      timelineCount, forumCount, eventsCount, musicCount, projectsCount,
+      shitpostsCount, artNostalgiaCount, bugsRantCount, devlogCount, loreMemoriesCount, nomadsCount,
+      timelineRecentRows, forumRecentRows, eventsRecentRows, musicRecentRows, projectsRecentRows,
+      shitpostsRecentRows, artNostalgiaRecentRows, bugsRantRecentRows, devlogRecentRows, loreMemoriesRecentRows, nomadsRecentPost,
+      timelineRecentComments, forumRecentReplies, eventsRecentComments, musicRecentComments, projectsRecentReplies,
+      shitpostsRecentReplies, artNostalgiaRecentComments, bugsRantRecentComments, devlogRecentComments, loreMemoriesRecentComments
+    ] = resolved;
+
+    const timelineRecent = timelineRecentRows[0] || null;
+    const forumRecentPost = forumRecentRows[0] || null;
+    const forumRecentReply = forumRecentReplies[0] || null;
+    const eventsRecentPost = eventsRecentRows[0] || null;
+    const eventsRecentComment = eventsRecentComments[0] || null;
+    const musicRecentPost = musicRecentRows[0] || null;
+    const musicRecentComment = musicRecentComments[0] || null;
+    const projectsRecentPost = projectsRecentRows[0] || null;
+    const projectsRecentReply = projectsRecentReplies[0] || null;
+    const shitpostsRecent = shitpostsRecentRows[0] || null;
+    const artNostalgiaRecentPost = artNostalgiaRecentRows[0] || null;
+    const artNostalgiaRecentComment = artNostalgiaRecentComments[0] || null;
+    const bugsRantRecentPost = bugsRantRecentRows[0] || null;
+    const bugsRantRecentComment = bugsRantRecentComments[0] || null;
+    const devlogRecentPost = devlogRecentRows[0] || null;
+    const devlogRecentComment = devlogRecentComments[0] || null;
+    const loreMemoriesRecentPost = loreMemoriesRecentRows[0] || null;
+    const loreMemoriesRecentComment = loreMemoriesRecentComments[0] || null;
 
     // Derive forumRecent from post + reply
     let forumRecent = null;
@@ -596,457 +626,6 @@ export default async function HomePage({ searchParams }) {
         }
       : null;
 
-    const [
-      timelineRecentRows,
-      timelineRecentComments,
-      forumRecentRows,
-      forumRecentReplies,
-      eventsRecentRows,
-      eventsRecentComments,
-      musicRecentRows,
-      musicRecentComments,
-      projectsRecentRows,
-      projectsRecentReplies,
-      shitpostsRecentRows,
-      shitpostsRecentReplies,
-      artNostalgiaRecentRows,
-      artNostalgiaRecentComments,
-      bugsRantRecentRows,
-      bugsRantRecentComments,
-      devlogRecentRows,
-      devlogRecentComments,
-      loreMemoriesRecentRows,
-      loreMemoriesRecentComments
-    ] = await Promise.all([
-      safeAll(
-        db,
-        `SELECT timeline_updates.id, timeline_updates.title, timeline_updates.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference
-         FROM timeline_updates
-         JOIN users ON users.id = timeline_updates.author_user_id
-         WHERE timeline_updates.moved_to_id IS NULL AND (timeline_updates.is_deleted = 0 OR timeline_updates.is_deleted IS NULL)
-         ORDER BY timeline_updates.created_at DESC
-         LIMIT 3`,
-        [],
-        `SELECT timeline_updates.id, timeline_updates.title, timeline_updates.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference
-         FROM timeline_updates
-         JOIN users ON users.id = timeline_updates.author_user_id
-         WHERE (timeline_updates.is_deleted = 0 OR timeline_updates.is_deleted IS NULL)
-         ORDER BY timeline_updates.created_at DESC
-         LIMIT 3`,
-        []
-      ),
-      safeAll(
-        db,
-        `SELECT timeline_comments.created_at, timeline_updates.id AS update_id, timeline_updates.title AS update_title,
-                comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference,
-                post_users.username AS post_author, post_users.preferred_username_color_index AS post_author_color_preference
-         FROM timeline_comments
-         JOIN timeline_updates ON timeline_updates.id = timeline_comments.update_id
-         JOIN users AS comment_users ON comment_users.id = timeline_comments.author_user_id
-         JOIN users AS post_users ON post_users.id = timeline_updates.author_user_id
-         WHERE (timeline_comments.is_deleted = 0 OR timeline_comments.is_deleted IS NULL)
-           AND (timeline_updates.is_deleted = 0 OR timeline_updates.is_deleted IS NULL)
-         ORDER BY timeline_comments.created_at DESC
-         LIMIT 3`,
-        [],
-        `SELECT timeline_comments.created_at, timeline_updates.id AS update_id, timeline_updates.title AS update_title,
-                comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference,
-                post_users.username AS post_author, post_users.preferred_username_color_index AS post_author_color_preference
-         FROM timeline_comments
-         JOIN timeline_updates ON timeline_updates.id = timeline_comments.update_id
-         JOIN users AS comment_users ON comment_users.id = timeline_comments.author_user_id
-         JOIN users AS post_users ON post_users.id = timeline_updates.author_user_id
-         ORDER BY timeline_comments.created_at DESC
-         LIMIT 3`,
-        []
-      ),
-      safeAll(
-        db,
-        `SELECT forum_threads.id, forum_threads.title, forum_threads.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference
-         FROM forum_threads
-         JOIN users ON users.id = forum_threads.author_user_id
-         WHERE (forum_threads.is_deleted = 0 OR forum_threads.is_deleted IS NULL) AND (forum_threads.moved_to_id IS NULL OR forum_threads.moved_to_id = '')
-         ORDER BY forum_threads.created_at DESC
-         LIMIT 3`,
-        [],
-        `SELECT forum_threads.id, forum_threads.title, forum_threads.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference
-         FROM forum_threads
-         JOIN users ON users.id = forum_threads.author_user_id
-         WHERE (forum_threads.is_deleted = 0 OR forum_threads.is_deleted IS NULL)
-         ORDER BY forum_threads.created_at DESC
-         LIMIT 3`,
-        []
-      ),
-      safeAll(
-        db,
-        `SELECT forum_replies.created_at, forum_threads.id AS thread_id, forum_threads.title AS thread_title,
-                reply_users.username AS reply_author, reply_users.preferred_username_color_index AS reply_author_color_preference,
-                thread_users.username AS thread_author, thread_users.preferred_username_color_index AS thread_author_color_preference
-         FROM forum_replies
-         JOIN forum_threads ON forum_threads.id = forum_replies.thread_id
-         JOIN users AS reply_users ON reply_users.id = forum_replies.author_user_id
-         JOIN users AS thread_users ON thread_users.id = forum_threads.author_user_id
-         WHERE (forum_replies.is_deleted = 0 OR forum_replies.is_deleted IS NULL)
-           AND (forum_threads.is_deleted = 0 OR forum_threads.is_deleted IS NULL)
-         ORDER BY forum_replies.created_at DESC
-         LIMIT 3`,
-        [],
-        `SELECT forum_replies.created_at, forum_threads.id AS thread_id, forum_threads.title AS thread_title,
-                reply_users.username AS reply_author, reply_users.preferred_username_color_index AS reply_author_color_preference,
-                thread_users.username AS thread_author, thread_users.preferred_username_color_index AS thread_author_color_preference
-         FROM forum_replies
-         JOIN forum_threads ON forum_threads.id = forum_replies.thread_id
-         JOIN users AS reply_users ON reply_users.id = forum_replies.author_user_id
-         JOIN users AS thread_users ON thread_users.id = forum_threads.author_user_id
-         ORDER BY forum_replies.created_at DESC
-         LIMIT 3`,
-        []
-      ),
-      safeAll(
-        db,
-        `SELECT events.id, events.title, events.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference
-         FROM events
-         JOIN users ON users.id = events.author_user_id
-         WHERE (events.is_deleted = 0 OR events.is_deleted IS NULL) AND (events.moved_to_id IS NULL OR events.moved_to_id = '')
-         ORDER BY events.created_at DESC
-         LIMIT 3`,
-        [],
-        `SELECT events.id, events.title, events.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference
-         FROM events
-         JOIN users ON users.id = events.author_user_id
-         WHERE (events.is_deleted = 0 OR events.is_deleted IS NULL)
-         ORDER BY events.created_at DESC
-         LIMIT 3`,
-        []
-      ),
-      safeAll(
-        db,
-        `SELECT event_comments.created_at, events.id AS event_id, events.title AS event_title,
-                comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference,
-                event_users.username AS event_author, event_users.preferred_username_color_index AS event_author_color_preference
-         FROM event_comments
-         JOIN events ON events.id = event_comments.event_id
-         JOIN users AS comment_users ON comment_users.id = event_comments.author_user_id
-         JOIN users AS event_users ON event_users.id = events.author_user_id
-         WHERE (event_comments.is_deleted = 0 OR event_comments.is_deleted IS NULL)
-           AND (events.is_deleted = 0 OR events.is_deleted IS NULL)
-         ORDER BY event_comments.created_at DESC
-         LIMIT 3`,
-        [],
-        `SELECT event_comments.created_at, events.id AS event_id, events.title AS event_title,
-                comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference,
-                event_users.username AS event_author, event_users.preferred_username_color_index AS event_author_color_preference
-         FROM event_comments
-         JOIN events ON events.id = event_comments.event_id
-         JOIN users AS comment_users ON comment_users.id = event_comments.author_user_id
-         JOIN users AS event_users ON event_users.id = events.author_user_id
-         ORDER BY event_comments.created_at DESC
-         LIMIT 3`,
-        []
-      ),
-      safeAll(
-        db,
-        `SELECT music_posts.id, music_posts.title, music_posts.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference
-         FROM music_posts
-         JOIN users ON users.id = music_posts.author_user_id
-         WHERE (music_posts.is_deleted = 0 OR music_posts.is_deleted IS NULL) AND (music_posts.moved_to_id IS NULL OR music_posts.moved_to_id = '')
-         ORDER BY music_posts.created_at DESC
-         LIMIT 3`,
-        [],
-        `SELECT music_posts.id, music_posts.title, music_posts.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference
-         FROM music_posts
-         JOIN users ON users.id = music_posts.author_user_id
-         WHERE (music_posts.is_deleted = 0 OR music_posts.is_deleted IS NULL)
-         ORDER BY music_posts.created_at DESC
-         LIMIT 3`,
-        []
-      ),
-      safeAll(
-        db,
-        `SELECT music_comments.created_at, music_posts.id AS post_id, music_posts.title AS post_title,
-                comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference,
-                post_users.username AS post_author, post_users.preferred_username_color_index AS post_author_color_preference
-         FROM music_comments
-         JOIN music_posts ON music_posts.id = music_comments.post_id
-         JOIN users AS comment_users ON comment_users.id = music_comments.author_user_id
-         JOIN users AS post_users ON post_users.id = music_posts.author_user_id
-         WHERE (music_comments.is_deleted = 0 OR music_comments.is_deleted IS NULL)
-           AND (music_posts.is_deleted = 0 OR music_posts.is_deleted IS NULL)
-         ORDER BY music_comments.created_at DESC
-         LIMIT 3`,
-        [],
-        `SELECT music_comments.created_at, music_posts.id AS post_id, music_posts.title AS post_title,
-                comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference,
-                post_users.username AS post_author, post_users.preferred_username_color_index AS post_author_color_preference
-         FROM music_comments
-         JOIN music_posts ON music_posts.id = music_comments.post_id
-         JOIN users AS comment_users ON comment_users.id = music_comments.author_user_id
-         JOIN users AS post_users ON post_users.id = music_posts.author_user_id
-         ORDER BY music_comments.created_at DESC
-         LIMIT 3`,
-        []
-      ),
-      safeAll(
-        db,
-        `SELECT projects.id, projects.title, projects.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference
-         FROM projects
-         JOIN users ON users.id = projects.author_user_id
-         WHERE (projects.is_deleted = 0 OR projects.is_deleted IS NULL) AND (projects.moved_to_id IS NULL OR projects.moved_to_id = '')
-         ORDER BY projects.created_at DESC
-         LIMIT 3`,
-        [],
-        `SELECT projects.id, projects.title, projects.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference
-         FROM projects
-         JOIN users ON users.id = projects.author_user_id
-         WHERE (projects.is_deleted = 0 OR projects.is_deleted IS NULL)
-         ORDER BY projects.created_at DESC
-         LIMIT 3`,
-        []
-      ),
-      safeAll(
-        db,
-        `SELECT project_replies.created_at, projects.id AS project_id, projects.title AS project_title,
-                reply_users.username AS reply_author, reply_users.preferred_username_color_index AS reply_author_color_preference,
-                project_users.username AS project_author, project_users.preferred_username_color_index AS project_author_color_preference
-         FROM project_replies
-         JOIN projects ON projects.id = project_replies.project_id
-         JOIN users AS reply_users ON reply_users.id = project_replies.author_user_id
-         JOIN users AS project_users ON project_users.id = projects.author_user_id
-         WHERE (project_replies.is_deleted = 0 OR project_replies.is_deleted IS NULL)
-           AND (projects.is_deleted = 0 OR projects.is_deleted IS NULL)
-         ORDER BY project_replies.created_at DESC
-         LIMIT 3`,
-        [],
-        `SELECT project_replies.created_at, projects.id AS project_id, projects.title AS project_title,
-                reply_users.username AS reply_author, reply_users.preferred_username_color_index AS reply_author_color_preference,
-                project_users.username AS project_author, project_users.preferred_username_color_index AS project_author_color_preference
-         FROM project_replies
-         JOIN projects ON projects.id = project_replies.project_id
-         JOIN users AS reply_users ON reply_users.id = project_replies.author_user_id
-         JOIN users AS project_users ON project_users.id = projects.author_user_id
-         ORDER BY project_replies.created_at DESC
-         LIMIT 3`,
-        []
-      ),
-      safeAll(
-        db,
-        `SELECT forum_threads.id, forum_threads.title, forum_threads.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference
-         FROM forum_threads
-         JOIN users ON users.id = forum_threads.author_user_id
-         WHERE forum_threads.image_key IS NOT NULL AND forum_threads.moved_to_id IS NULL AND (forum_threads.is_deleted = 0 OR forum_threads.is_deleted IS NULL)
-         ORDER BY forum_threads.created_at DESC
-         LIMIT 3`,
-        [],
-        `SELECT forum_threads.id, forum_threads.title, forum_threads.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference
-         FROM forum_threads
-         JOIN users ON users.id = forum_threads.author_user_id
-         WHERE forum_threads.image_key IS NOT NULL AND (forum_threads.is_deleted = 0 OR forum_threads.is_deleted IS NULL)
-         ORDER BY forum_threads.created_at DESC
-         LIMIT 3`,
-        []
-      ),
-      safeAll(
-        db,
-        `SELECT forum_replies.created_at, forum_threads.id AS thread_id, forum_threads.title AS thread_title,
-                reply_users.username AS reply_author, reply_users.preferred_username_color_index AS reply_author_color_preference,
-                thread_users.username AS thread_author, thread_users.preferred_username_color_index AS thread_author_color_preference
-         FROM forum_replies
-         JOIN forum_threads ON forum_threads.id = forum_replies.thread_id
-         JOIN users AS reply_users ON reply_users.id = forum_replies.author_user_id
-         JOIN users AS thread_users ON thread_users.id = forum_threads.author_user_id
-         WHERE forum_threads.image_key IS NOT NULL
-           AND (forum_replies.is_deleted = 0 OR forum_replies.is_deleted IS NULL)
-           AND (forum_threads.is_deleted = 0 OR forum_threads.is_deleted IS NULL)
-         ORDER BY forum_replies.created_at DESC
-         LIMIT 3`,
-        [],
-        `SELECT forum_replies.created_at, forum_threads.id AS thread_id, forum_threads.title AS thread_title,
-                reply_users.username AS reply_author, reply_users.preferred_username_color_index AS reply_author_color_preference,
-                thread_users.username AS thread_author, thread_users.preferred_username_color_index AS thread_author_color_preference
-         FROM forum_replies
-         JOIN forum_threads ON forum_threads.id = forum_replies.thread_id
-         JOIN users AS reply_users ON reply_users.id = forum_replies.author_user_id
-         JOIN users AS thread_users ON thread_users.id = forum_threads.author_user_id
-         WHERE forum_threads.image_key IS NOT NULL
-         ORDER BY forum_replies.created_at DESC
-         LIMIT 3`,
-        []
-      ),
-      safeAll(
-        db,
-        `SELECT posts.id, posts.title, posts.type, posts.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference
-         FROM posts
-         JOIN users ON users.id = posts.author_user_id
-         WHERE posts.type IN ('art', 'nostalgia') AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL) AND (${privateCheck})
-         ORDER BY posts.created_at DESC
-         LIMIT 3`,
-        [],
-        `SELECT posts.id, posts.title, posts.type, posts.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference
-         FROM posts
-         JOIN users ON users.id = posts.author_user_id
-         WHERE posts.type IN ('art', 'nostalgia') AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL)
-         ORDER BY posts.created_at DESC
-         LIMIT 3`,
-        []
-      ),
-      safeAll(
-        db,
-        `SELECT post_comments.created_at, posts.id AS post_id, posts.title AS post_title, posts.type AS post_type,
-                comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference,
-                post_users.username AS post_author, post_users.preferred_username_color_index AS post_author_color_preference
-         FROM post_comments
-         JOIN posts ON posts.id = post_comments.post_id
-         JOIN users AS comment_users ON comment_users.id = post_comments.author_user_id
-         JOIN users AS post_users ON post_users.id = posts.author_user_id
-         WHERE posts.type IN ('art', 'nostalgia') AND (${privateCheck})
-           AND (post_comments.is_deleted = 0 OR post_comments.is_deleted IS NULL)
-           AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL)
-         ORDER BY post_comments.created_at DESC
-         LIMIT 3`,
-        [],
-        `SELECT post_comments.created_at, posts.id AS post_id, posts.title AS post_title, posts.type AS post_type,
-                comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference,
-                post_users.username AS post_author, post_users.preferred_username_color_index AS post_author_color_preference
-         FROM post_comments
-         JOIN posts ON posts.id = post_comments.post_id
-         JOIN users AS comment_users ON comment_users.id = post_comments.author_user_id
-         JOIN users AS post_users ON post_users.id = posts.author_user_id
-         WHERE posts.type IN ('art', 'nostalgia')
-         ORDER BY post_comments.created_at DESC
-         LIMIT 3`,
-        []
-      ),
-      safeAll(
-        db,
-        `SELECT posts.id, posts.title, posts.type, posts.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference
-         FROM posts
-         JOIN users ON users.id = posts.author_user_id
-         WHERE posts.type IN ('bugs', 'rant') AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL) AND (${privateCheck})
-         ORDER BY posts.created_at DESC
-         LIMIT 3`,
-        [],
-        `SELECT posts.id, posts.title, posts.type, posts.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference
-         FROM posts
-         JOIN users ON users.id = posts.author_user_id
-         WHERE posts.type IN ('bugs', 'rant') AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL)
-         ORDER BY posts.created_at DESC
-         LIMIT 3`,
-        []
-      ),
-      safeAll(
-        db,
-        `SELECT post_comments.created_at, posts.id AS post_id, posts.title AS post_title, posts.type AS post_type,
-                comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference,
-                post_users.username AS post_author, post_users.preferred_username_color_index AS post_author_color_preference
-         FROM post_comments
-         JOIN posts ON posts.id = post_comments.post_id
-         JOIN users AS comment_users ON comment_users.id = post_comments.author_user_id
-         JOIN users AS post_users ON post_users.id = posts.author_user_id
-         WHERE posts.type IN ('bugs', 'rant') AND (${privateCheck})
-           AND (post_comments.is_deleted = 0 OR post_comments.is_deleted IS NULL)
-           AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL)
-         ORDER BY post_comments.created_at DESC
-         LIMIT 3`,
-        [],
-        `SELECT post_comments.created_at, posts.id AS post_id, posts.title AS post_title, posts.type AS post_type,
-                comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference,
-                post_users.username AS post_author, post_users.preferred_username_color_index AS post_author_color_preference
-         FROM post_comments
-         JOIN posts ON posts.id = post_comments.post_id
-         JOIN users AS comment_users ON comment_users.id = post_comments.author_user_id
-         JOIN users AS post_users ON post_users.id = posts.author_user_id
-         WHERE posts.type IN ('bugs', 'rant')
-         ORDER BY post_comments.created_at DESC
-         LIMIT 3`,
-        []
-      ),
-      safeAll(
-        db,
-        `SELECT dev_logs.id, dev_logs.title, dev_logs.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference
-         FROM dev_logs
-         JOIN users ON users.id = dev_logs.author_user_id
-         WHERE (dev_logs.is_deleted = 0 OR dev_logs.is_deleted IS NULL)
-         ORDER BY dev_logs.created_at DESC
-         LIMIT 3`,
-        [],
-        `SELECT dev_logs.id, dev_logs.title, dev_logs.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference
-         FROM dev_logs
-         JOIN users ON users.id = dev_logs.author_user_id
-         WHERE (dev_logs.is_deleted = 0 OR dev_logs.is_deleted IS NULL)
-         ORDER BY dev_logs.created_at DESC
-         LIMIT 3`,
-        []
-      ),
-      safeAll(
-        db,
-        `SELECT dev_log_comments.created_at, dev_logs.id AS log_id, dev_logs.title AS log_title,
-                comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference,
-                log_users.username AS log_author, log_users.preferred_username_color_index AS log_author_color_preference
-         FROM dev_log_comments
-         JOIN dev_logs ON dev_logs.id = dev_log_comments.log_id
-         JOIN users AS comment_users ON comment_users.id = dev_log_comments.author_user_id
-         JOIN users AS log_users ON log_users.id = dev_logs.author_user_id
-         WHERE (dev_log_comments.is_deleted = 0 OR dev_log_comments.is_deleted IS NULL)
-           AND (dev_logs.is_deleted = 0 OR dev_logs.is_deleted IS NULL)
-         ORDER BY dev_log_comments.created_at DESC
-         LIMIT 3`,
-        [],
-        `SELECT dev_log_comments.created_at, dev_logs.id AS log_id, dev_logs.title AS log_title,
-                comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference,
-                log_users.username AS log_author, log_users.preferred_username_color_index AS log_author_color_preference
-         FROM dev_log_comments
-         JOIN dev_logs ON dev_logs.id = dev_log_comments.log_id
-         JOIN users AS comment_users ON comment_users.id = dev_log_comments.author_user_id
-         JOIN users AS log_users ON log_users.id = dev_logs.author_user_id
-         ORDER BY dev_log_comments.created_at DESC
-         LIMIT 3`,
-        []
-      ),
-      safeAll(
-        db,
-        `SELECT posts.id, posts.title, posts.type, posts.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference
-         FROM posts
-         JOIN users ON users.id = posts.author_user_id
-         WHERE posts.type IN ('lore', 'memories') AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL)
-         ORDER BY posts.created_at DESC
-         LIMIT 3`,
-        [],
-        `SELECT posts.id, posts.title, posts.type, posts.created_at, users.username AS author_name, users.preferred_username_color_index AS author_color_preference
-         FROM posts
-         JOIN users ON users.id = posts.author_user_id
-         WHERE posts.type IN ('lore', 'memories') AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL)
-         ORDER BY posts.created_at DESC
-         LIMIT 3`,
-        []
-      ),
-      safeAll(
-        db,
-        `SELECT post_comments.created_at, posts.id AS post_id, posts.title AS post_title, posts.type AS post_type,
-                comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference,
-                post_users.username AS post_author, post_users.preferred_username_color_index AS post_author_color_preference
-         FROM post_comments
-         JOIN posts ON posts.id = post_comments.post_id
-         JOIN users AS comment_users ON comment_users.id = post_comments.author_user_id
-         JOIN users AS post_users ON post_users.id = posts.author_user_id
-         WHERE posts.type IN ('lore', 'memories')
-           AND (post_comments.is_deleted = 0 OR post_comments.is_deleted IS NULL)
-           AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL)
-         ORDER BY post_comments.created_at DESC
-         LIMIT 3`,
-        [],
-        `SELECT post_comments.created_at, posts.id AS post_id, posts.title AS post_title, posts.type AS post_type,
-                comment_users.username AS comment_author, comment_users.preferred_username_color_index AS comment_author_color_preference,
-                post_users.username AS post_author, post_users.preferred_username_color_index AS post_author_color_preference
-         FROM post_comments
-         JOIN posts ON posts.id = post_comments.post_id
-         JOIN users AS comment_users ON comment_users.id = post_comments.author_user_id
-         JOIN users AS post_users ON post_users.id = posts.author_user_id
-         WHERE posts.type IN ('lore', 'memories')
-         ORDER BY post_comments.created_at DESC
-         LIMIT 3`,
-        []
-      )
-    ]);
 
     const toTs = (value) => {
       const numeric = Number(value);
