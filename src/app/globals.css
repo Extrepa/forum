@@ -1247,20 +1247,43 @@ a {
     max-height: min(74vh, 520px);
   }
 
+  .header-library {
+    position: static !important;
+  }
+
   .header-library-menu {
-    width: min(344px, calc(100vw - 16px)) !important;
+    width: auto !important;
     min-width: 0 !important;
-    max-width: min(344px, calc(100vw - 16px)) !important;
-    max-height: min(64vh, calc(100vh - 96px)) !important;
-    top: calc(100% + 6px) !important;
-    left: auto !important;
-    right: -12px !important;
+    max-width: none !important;
+    max-height: min(74dvh, calc(100dvh - 88px)) !important;
+    top: calc(100% + 8px) !important;
+    left: 0 !important;
+    right: 0 !important;
     transform: none !important;
     margin: 0 !important;
   }
 
+  .header-library-columns {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 6px;
+    max-height: min(62dvh, calc(100dvh - 136px));
+  }
+
+  .header-library-col--portal {
+    padding-inline-start: 6px;
+  }
+
+  .header-library-list a {
+    padding: 5px 6px;
+    min-height: 30px;
+  }
+
   .header-library-item-label {
     font-size: 11px;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.2;
   }
 
   .site-header--guest .forum-logo-header .forum-logo-face-wrapper {
@@ -10853,4 +10876,18 @@ nav.feed-sort-tabs a.feed-sort-tab.is-active,
   border-left-color: rgba(255, 52, 245, 0.95) !important;
   background: rgba(255, 52, 245, 0.12) !important;
   box-shadow: 0 0 0 1px rgba(255, 52, 245, 0.4) !important;
+}
+
+@media (max-width: 360px) {
+  .header-library-columns {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .header-library-col--portal {
+    border-inline-start: none;
+    padding-inline-start: 0;
+    border-top: 1px solid rgba(52, 225, 255, 0.16);
+    padding-top: 8px;
+  }
 }
