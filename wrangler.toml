@@ -11,6 +11,9 @@ routes = [
   { pattern = "forum.errl.wtf", custom_domain = true }
 ]
 
+[placement]
+mode = "smart"
+
 [vars]
 IMAGE_UPLOAD_ALLOWLIST = "*"
 
@@ -28,6 +31,7 @@ binding = "UPLOADS"
 bucket_name = "errl-forum-uploads"
 
 [env.preview]
+placement = { mode = "smart" }
 compatibility_flags = [
   "nodejs_compat",
   "global_fetch_strictly_public"

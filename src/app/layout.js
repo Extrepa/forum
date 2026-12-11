@@ -26,10 +26,14 @@ export const viewport = {
 // Force dynamic rendering to ensure auth state is always fresh
 export const dynamic = 'force-dynamic';
 
+let cachedExtrepaColor = { value: null, expiresAt: 0 };
+const LAST_SEEN_THROTTLE_MS = 2 * 60 * 1000;
+
 export default async function RootLayout({ children }) {
   const user = await getSessionUserWithRole();
   const isAdmin = isAdminUser(user);
   const isSignedIn = !!user;
+  const needsAccountSetup = Boolean(user && (!user.email || !user.password_hash));
   const envLore = process.env.NEXT_PUBLIC_ERRL_USE_LORE === 'true';
   const useLore = !!user?.ui_lore_enabled || envLore;
   const strings = getForumStrings({ useLore });
@@ -38,27 +42,31 @@ export default async function RootLayout({ children }) {
   // Split tagline into phrases for responsive wrapping
   const taglinePhrases = strings.footer.tagline.split('. ').filter(p => p.length > 0);
 
-  // Get extrepa user's color preference for footer signature
+  // Get extrepa user's color preference for footer signature (cached 5m per isolate)
   let extrepaColorIndex = null;
-  try {
-    const db = await getDb();
-    const extrepaUser = await db
-      .prepare('SELECT preferred_username_color_index FROM users WHERE username_norm = ?')
-      .bind('extrepa')
-      .first();
-    if (extrepaUser) {
-      extrepaColorIndex = extrepaUser.preferred_username_color_index;
+  const now = Date.now();
+  if (user?.username?.toLowerCase() === 'extrepa') {
+    extrepaColorIndex = user.preferred_username_color_index ?? null;
+    cachedExtrepaColor = { value: extrepaColorIndex, expiresAt: now + 5 * 60 * 1000 };
+  } else if (cachedExtrepaColor.expiresAt > now) {
+    extrepaColorIndex = cachedExtrepaColor.value;
+  } else {
+    try {
+      const db = await getDb();
+      const extrepaUser = await db
+        .prepare('SELECT preferred_username_color_index FROM users WHERE username_norm = ?')
+        .bind('extrepa')
+        .first();
+      extrepaColorIndex = extrepaUser ? extrepaUser.preferred_username_color_index : null;
+      cachedExtrepaColor = { value: extrepaColorIndex, expiresAt: now + 5 * 60 * 1000 };
+    } catch (e) {
+      // Silently fail - will use automatic color
     }
-  } catch (e) {
-    // Silently fail - will use automatic color
   }
   const extrepaDisplayColorIndex = getUsernameColorIndex('extrepa', { preferredColorIndex: extrepaColorIndex });
 
-  // Update user's last_seen timestamp to track active browsing
-  // Fire and forget - don't await to avoid blocking page rendering
-  if (user?.id) {
-    // Start the async operation but don't await it
-    // This allows the page to render while the DB update happens in the background
+  // Update user's last_seen timestamp at most once every 2 minutes to avoid D1 write contention
+  if (user?.id && (!user.last_seen || now - Number(user.last_seen) > LAST_SEEN_THROTTLE_MS)) {
     updateUserLastSeen(user.id).catch(() => {
       // Silently fail - don't break page loads if this fails
     });
@@ -75,7 +83,7 @@ export default async function RootLayout({ children }) {
         >
           <BoomboxPrefsProvider>
           <div className="site">
-            <SiteHeader subtitle={strings.header.subtitle} isAdmin={isAdmin} isSignedIn={isSignedIn} user={user} />
+            <SiteHeader subtitle={strings.header.subtitle} isAdmin={isAdmin} isSignedIn={isSignedIn} user={user} needsAccountSetup={needsAccountSetup} />
             <ActiveTimeTracker enabled={isSignedIn} />
             <ClickTracker />
             <main>{children}</main>

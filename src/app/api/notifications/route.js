@@ -18,51 +18,56 @@ export async function GET(request) {
 
   const db = await getDb();
 
-  const unread = await db
-    .prepare('SELECT COUNT(*) AS count FROM notifications WHERE user_id = ? AND read_at IS NULL')
-    .bind(user.id)
-    .first();
-
   try {
-    const { results } = await db
-      .prepare(
-        `SELECT n.id, n.type, n.target_type, n.target_id, n.created_at, n.read_at, n.seen_at,
-                p.type AS target_post_category,
-                u.username AS actor_username
-         FROM notifications n
-         LEFT JOIN posts p ON n.target_type = 'post' AND p.id = n.target_id
-         JOIN users u ON u.id = n.actor_user_id
-         WHERE n.user_id = ?
-         ORDER BY n.created_at DESC
-         LIMIT 10`
-      )
-      .bind(user.id)
-      .all();
+    const [unreadRes, itemsRes] = await db.batch([
+      db
+        .prepare('SELECT COUNT(*) AS count FROM notifications WHERE user_id = ? AND read_at IS NULL')
+        .bind(user.id),
+      db
+        .prepare(
+          `SELECT n.id, n.type, n.target_type, n.target_id, n.created_at, n.read_at, n.seen_at,
+                  p.type AS target_post_category,
+                  u.username AS actor_username
+           FROM notifications n
+           LEFT JOIN posts p ON n.target_type = 'post' AND p.id = n.target_id
+           LEFT JOIN users u ON u.id = n.actor_user_id
+           WHERE n.user_id = ?
+           ORDER BY n.created_at DESC
+           LIMIT 10`
+        )
+        .bind(user.id)
+    ]);
 
     return NextResponse.json({
-      unreadCount: unread?.count || 0,
-      items: results || []
+      unreadCount: unreadRes?.results?.[0]?.count || 0,
+      items: itemsRes?.results || []
     }, { headers });
   } catch (e) {
     // Rollout-safe: if seen_at column doesn't exist yet, use old query
-    const { results } = await db
-      .prepare(
-        `SELECT n.id, n.type, n.target_type, n.target_id, n.created_at, n.read_at,
-                p.type AS target_post_category,
-                u.username AS actor_username
-         FROM notifications n
-         LEFT JOIN posts p ON n.target_type = 'post' AND p.id = n.target_id
-         JOIN users u ON u.id = n.actor_user_id
-         WHERE n.user_id = ?
-         ORDER BY n.created_at DESC
-         LIMIT 10`
-      )
-      .bind(user.id)
-      .all();
+    const [unread, itemsOut] = await Promise.all([
+      db
+        .prepare('SELECT COUNT(*) AS count FROM notifications WHERE user_id = ? AND read_at IS NULL')
+        .bind(user.id)
+        .first(),
+      db
+        .prepare(
+          `SELECT n.id, n.type, n.target_type, n.target_id, n.created_at, n.read_at,
+                  p.type AS target_post_category,
+                  u.username AS actor_username
+           FROM notifications n
+           LEFT JOIN posts p ON n.target_type = 'post' AND p.id = n.target_id
+           LEFT JOIN users u ON u.id = n.actor_user_id
+           WHERE n.user_id = ?
+           ORDER BY n.created_at DESC
+           LIMIT 10`
+        )
+        .bind(user.id)
+        .all()
+    ]);
 
     return NextResponse.json({
       unreadCount: unread?.count || 0,
-      items: results || []
+      items: itemsOut?.results || []
     }, { headers });
   }
 }

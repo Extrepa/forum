@@ -13,11 +13,12 @@ export default function ActiveTimeTracker({ enabled }) {
     let isMounted = true;
 
     const ping = () => {
-      if (!isMounted) return;
+      if (!isMounted || (typeof document !== 'undefined' && document.hidden)) return;
       fetch('/api/account/active-time', { method: 'POST', keepalive: true }).catch(() => {});
     };
 
-    ping();
+    // Delay initial ping so it never contends with initial page-load D1 reads
+    const initialTimer = setTimeout(ping, 15 * 1000);
     intervalRef.current = setInterval(ping, 60 * 1000);
 
     const handlePageHide = () => {
@@ -37,6 +38,7 @@ export default function ActiveTimeTracker({ enabled }) {
 
     return () => {
       isMounted = false;
+      clearTimeout(initialTimer);
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
       }

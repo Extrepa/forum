@@ -17,7 +17,7 @@ function isActivePath(pathname, href) {
   return pathname.startsWith(href);
 }
 
-export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user }) {
+export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsAccountSetup = false }) {
   const pathname = usePathname();
   const router = useRouter();
   const { loreEnabled } = useUiPrefs();
@@ -69,15 +69,24 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user }) {
   useEffect(() => {
     if (navDisabled) return undefined;
     let mounted = true;
+    let lastFetchAt = 0;
     const run = async () => {
-      if (!mounted) return;
+      if (!mounted || (typeof document !== 'undefined' && document.hidden)) return;
+      lastFetchAt = Date.now();
       await refreshNotifications();
     };
     run();
-    const id = setInterval(run, 25000);
+    const id = setInterval(run, 45000);
+    const onVisibility = () => {
+      if (!document.hidden && Date.now() - lastFetchAt > 20000) {
+        run();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       mounted = false;
       clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [navDisabled, refreshNotifications]);
 
@@ -748,7 +757,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user }) {
       ) : null}
       </header>
 
-      <HeaderSetupBanner />
+      <HeaderSetupBanner needsSetup={needsAccountSetup} />
       {guestFeedDragging && guestFeedGhost ? (
         <div
           className="nav-egg-drag-ghost"
