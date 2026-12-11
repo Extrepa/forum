@@ -558,6 +558,7 @@ export default async function FeedPage({ searchParams }) {
           <nav className="feed-sort-tabs" aria-label="Sort feed">
             <Link
               href="/feed?sort=recent"
+              prefetch={false}
               className={`feed-sort-tab${sortMode === 'recent' ? ' is-active' : ''}`}
               aria-current={sortMode === 'recent' ? 'page' : undefined}
             >
@@ -565,6 +566,7 @@ export default async function FeedPage({ searchParams }) {
             </Link>
             <Link
               href="/feed?sort=hot"
+              prefetch={false}
               className={`feed-sort-tab${sortMode === 'hot' ? ' is-active' : ''}`}
               aria-current={sortMode === 'hot' ? 'page' : undefined}
             >
@@ -572,6 +574,7 @@ export default async function FeedPage({ searchParams }) {
             </Link>
             <Link
               href="/feed?sort=top"
+              prefetch={false}
               className={`feed-sort-tab${sortMode === 'top' ? ' is-active' : ''}`}
               aria-current={sortMode === 'top' ? 'page' : undefined}
             >
@@ -601,6 +604,7 @@ export default async function FeedPage({ searchParams }) {
                 <Link
                   key={`${item.type}:${item.href}`}
                   href={item.href}
+                  prefetch={false}
                   className={`list-item ${item.is_unread ? 'thread-unread' : ''}`}
                   style={{ textDecoration: 'none', color: 'inherit', display: 'block', cursor: 'pointer' }}
                 >

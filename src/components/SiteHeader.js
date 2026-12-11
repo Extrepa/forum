@@ -511,62 +511,69 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                         ) : null}
                       </div>
                     ) : null}
-                    <div className="header-library-list">
-                      {libraryLinks.map((item) => (
-                        <a
-                          key={item.href}
-                          href={item.href}
-                          className={isActivePath(pathname, item.href) ? 'active' : ''}
-                          onClick={(event) => {
-                            event.preventDefault();
-                            if (navDisabled) return;
-                            router.push(item.href);
-                            setLibraryOpen(false);
-                            setLibraryPinnedOpen(false);
-                            setLibraryFilterOpen(false);
-                            setLibrarySearchValue('');
-                          }}
-                        >
-                          <span className="header-library-item-label">{item.label}</span>
-                        </a>
-                      ))}
-                      <div className="header-library-portal-group" aria-label="Errl Portal">
-                        <span className="header-library-portal-heading">Errl Portal</span>
-                        <a
-                          href="https://errl.wtf/"
-                          className="header-library-portal-link"
-                          title="Open Errl Portal Home"
-                        >
-                          <span className="header-library-item-label">Portal Home ↗</span>
-                        </a>
-                        <a
-                          href="https://errl.wtf/gallery/"
-                          className="header-library-portal-link"
-                          title="Open Errl Art Gallery"
-                        >
-                          <span className="header-library-item-label">Gallery ↗</span>
-                        </a>
-                        <a
-                          href="https://errl.wtf/studio/"
-                          className="header-library-portal-link"
-                          title="Open Errl Studio Hub"
-                        >
-                          <span className="header-library-item-label">Studio &amp; Tools ↗</span>
-                        </a>
-                        <a
-                          href="https://errl.wtf/about/"
-                          className="header-library-portal-link"
-                          title="Open About &amp; Lore"
-                        >
-                          <span className="header-library-item-label">About &amp; Lore ↗</span>
-                        </a>
-                        <a
-                          href="https://errl.wtf/assets/"
-                          className="header-library-portal-link"
-                          title="Open Element &amp; UI Vault"
-                        >
-                          <span className="header-library-item-label">Element Vault ↗</span>
-                        </a>
+                    <div className="header-library-columns">
+                      <div className="header-library-col header-library-col--forum" aria-label="Forum sections">
+                        <span className="header-library-col-heading header-library-col-heading--forum">Forum</span>
+                        <div className="header-library-list">
+                          {libraryLinks.map((item) => (
+                            <a
+                              key={item.href}
+                              href={item.href}
+                              className={isActivePath(pathname, item.href) ? 'active' : ''}
+                              onClick={(event) => {
+                                event.preventDefault();
+                                if (navDisabled) return;
+                                router.push(item.href);
+                                setLibraryOpen(false);
+                                setLibraryPinnedOpen(false);
+                                setLibraryFilterOpen(false);
+                                setLibrarySearchValue('');
+                              }}
+                            >
+                              <span className="header-library-item-label">{item.label}</span>
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="header-library-col header-library-col--portal" aria-label="Errl Portal">
+                        <span className="header-library-col-heading header-library-col-heading--portal">Errl Portal</span>
+                        <div className="header-library-list header-library-portal-list">
+                          <a
+                            href="https://errl.wtf/"
+                            className="header-library-portal-link"
+                            title="Open Errl Portal Home"
+                          >
+                            <span className="header-library-item-label">Portal Home ↗</span>
+                          </a>
+                          <a
+                            href="https://errl.wtf/gallery/"
+                            className="header-library-portal-link"
+                            title="Open Errl Art Gallery"
+                          >
+                            <span className="header-library-item-label">Gallery ↗</span>
+                          </a>
+                          <a
+                            href="https://errl.wtf/studio/"
+                            className="header-library-portal-link"
+                            title="Open Errl Studio Hub"
+                          >
+                            <span className="header-library-item-label">Studio &amp; Tools ↗</span>
+                          </a>
+                          <a
+                            href="https://errl.wtf/about/"
+                            className="header-library-portal-link"
+                            title="Open About &amp; Lore"
+                          >
+                            <span className="header-library-item-label">About &amp; Lore ↗</span>
+                          </a>
+                          <a
+                            href="https://errl.wtf/assets/"
+                            className="header-library-portal-link"
+                            title="Open Element &amp; UI Vault"
+                          >
+                            <span className="header-library-item-label">Element Vault ↗</span>
+                          </a>
+                        </div>
                       </div>
                     </div>
                   </div>

@@ -5,8 +5,7 @@ import { usePathname } from 'next/navigation';
 
 const VISITOR_COOKIE = 'errl_vid';
 const VISITOR_STORAGE_KEY = 'errl_visitor_id';
-const FLUSH_INTERVAL_MS = 6000;
-const MAX_BATCH_SIZE = 10;
+const FLUSH_DEBOUNCE_MS = 2500;
 
 function readCookie(name) {
   if (typeof document === 'undefined') return null;
@@ -52,22 +51,22 @@ function getOrCreateVisitorId() {
   return id;
 }
 
-function readLabel(element) {
-  if (!element) return null;
-  const aria = element.getAttribute('aria-label');
-  if (aria && aria.trim()) return aria.trim().slice(0, 240);
-  const title = element.getAttribute('title');
-  if (title && title.trim()) return title.trim().slice(0, 240);
-  const text = (element.textContent || '').replace(/\s+/g, ' ').trim();
-  return text ? text.slice(0, 240) : null;
-}
-
+/**
+ * Lightweight pageview & visitor tracker.
+ * Avoids global capture-phase click listeners and background intervals;
+ * flushes debounced pageview batches on navigation or page hide.
+ */
 export default function ClickTracker() {
   const pathname = usePathname();
   const queueRef = useRef([]);
   const visitorIdRef = useRef(null);
+  const flushTimerRef = useRef(null);
 
   const flush = (useBeacon = false) => {
+    if (flushTimerRef.current) {
+      clearTimeout(flushTimerRef.current);
+      flushTimerRef.current = null;
+    }
     const events = queueRef.current;
     if (!events.length) return;
     queueRef.current = [];
@@ -96,56 +95,21 @@ export default function ClickTracker() {
   useEffect(() => {
     visitorIdRef.current = getOrCreateVisitorId();
 
-    const enqueue = (eventItem) => {
-      queueRef.current.push(eventItem);
-      if (queueRef.current.length >= MAX_BATCH_SIZE) {
-        flush(false);
-      }
-    };
-
-    const onClick = (event) => {
-      const target = event.target;
-      if (!target || !(target instanceof Element)) return;
-
-      const clickable = target.closest(
-        'a,button,summary,[role="button"],input[type="button"],input[type="submit"]'
-      );
-      if (!clickable) return;
-
-      const hrefValue = clickable instanceof HTMLAnchorElement
-        ? clickable.href
-        : clickable.getAttribute('href');
-
-      enqueue({
-        eventType: 'click',
-        path: `${window.location.pathname}${window.location.search || ''}`,
-        href: hrefValue || null,
-        tagName: clickable.tagName.toLowerCase(),
-        label: readLabel(clickable),
-        createdAt: Date.now()
-      });
-    };
-
-    const intervalId = setInterval(() => flush(false), FLUSH_INTERVAL_MS);
     const onVisibilityChange = () => {
       if (document.hidden) flush(true);
     };
     const onPageHide = () => flush(true);
 
-    document.addEventListener('click', onClick, true);
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('pagehide', onPageHide);
 
     return () => {
-      clearInterval(intervalId);
-      document.removeEventListener('click', onClick, true);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('pagehide', onPageHide);
       flush(true);
     };
   }, []);
 
-  // Track route changes / pageviews in the same batched queue
   useEffect(() => {
     if (!pathname) return;
     if (!visitorIdRef.current) {
@@ -162,6 +126,8 @@ export default function ClickTracker() {
       label: typeof document !== 'undefined' ? (document.title || pathname).slice(0, 240) : pathname,
       createdAt: Date.now()
     });
+    if (flushTimerRef.current) clearTimeout(flushTimerRef.current);
+    flushTimerRef.current = setTimeout(() => flush(false), FLUSH_DEBOUNCE_MS);
   }, [pathname]);
 
   return null;
