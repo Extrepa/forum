@@ -168,13 +168,9 @@ export default function NotificationsMenu({
       style={{
         position: 'absolute',
         right: 0,
-        top: 'calc(100% + 6px)',
-        width: 284,
-        maxWidth: 'min(284px, 92vw)',
-        minWidth: 232,
+        top: 'calc(100% + 8px)',
         zIndex: 1100,
-        padding: '10px',
-        maxHeight: 'min(86vh, 720px)',
+        padding: '12px 14px',
         height: 'auto',
         display: 'flex',
         flexDirection: 'column',
@@ -255,7 +251,7 @@ export default function NotificationsMenu({
         </div>
       </div>
 
-      <div style={{ flex: '0 1 auto', overflowY: 'auto', overflowX: 'hidden', maxHeight: '160px', marginBottom: '8px', position: 'relative', zIndex: 1 }}>
+      <div style={{ flex: '0 1 auto', overflowY: 'auto', overflowX: 'hidden', maxHeight: 'min(58vh, 420px)', marginBottom: '10px', position: 'relative', zIndex: 1 }}>
         {!hasItems ? (
           <div className="muted" style={{ padding: '12px 10px', textAlign: 'center', overflowWrap: 'break-word', wordWrap: 'break-word', lineHeight: '1.4', fontSize: '12px' }}>No notifications yet.</div>
         ) : (
@@ -411,10 +407,10 @@ export default function NotificationsMenu({
                     e.currentTarget.style.boxShadow = 'none';
                   }}
                 >
-                  <div style={{ padding: '8px 0' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'flex-start', position: 'relative' }}>
-                      <span style={{ flex: 1, fontSize: '12px', lineHeight: '1.35', overflowWrap: 'break-word', wordWrap: 'break-word', minWidth: 0 }}>{label}</span>
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, flexShrink: 0 }}>
+                  <div style={{ padding: '10px 2px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', position: 'relative' }}>
+                      <span style={{ flex: 1, fontSize: '13px', lineHeight: '1.35', overflowWrap: 'break-word', wordWrap: 'break-word', minWidth: 0 }}>{label}</span>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
                         <span style={{ whiteSpace: 'nowrap', fontSize: '11px', color: 'var(--muted)', fontWeight: 500, background: 'transparent', border: 'none', padding: 0, margin: 0, borderRadius: 0, boxShadow: 'none', pointerEvents: 'none' }} suppressHydrationWarning>
                           {formatTimeAgo(n.created_at)}
                         </span>
@@ -428,17 +424,17 @@ export default function NotificationsMenu({
                           disabled={deletingNotificationId === n.id}
                           title="Delete notification"
                           style={{
-                            width: 10,
-                            height: 10,
-                            minWidth: 10,
-                            minHeight: 10,
+                            width: 18,
+                            height: 18,
+                            minWidth: 18,
+                            minHeight: 18,
                             padding: 0,
                             margin: 0,
                             background: 'transparent',
                             border: 'none',
-                            borderRadius: 2,
+                            borderRadius: 4,
                             cursor: deletingNotificationId === n.id ? 'not-allowed' : 'pointer',
-                            opacity: deletingNotificationId === n.id ? 0.5 : 0.4,
+                            opacity: deletingNotificationId === n.id ? 0.5 : 0.45,
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
@@ -453,11 +449,11 @@ export default function NotificationsMenu({
                             }
                           }}
                           onMouseLeave={(e) => {
-                            e.currentTarget.style.opacity = '0.4';
+                            e.currentTarget.style.opacity = '0.45';
                             e.currentTarget.style.color = 'var(--muted)';
                           }}
                         >
-                          <TrashIcon size={10} />
+                          <TrashIcon size={12} />
                         </button>
                       </div>
                     </div>

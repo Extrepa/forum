@@ -975,7 +975,6 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                     <a href="https://errl.wtf/" className="mobile-nav-link">Portal Home ↗</a>
                     <a href="https://errl.wtf/gallery/" className="mobile-nav-link">Art Gallery ↗</a>
                     <a href="https://errl.wtf/studio/" className="mobile-nav-link">Studio &amp; Tools ↗</a>
-                    <a href="https://errl.wtf/fx/hue-examples.html" className="mobile-nav-link">Theme Lab ↗</a>
                     <a href="https://errl.wtf/about/" className="mobile-nav-link">About &amp; Lore ↗</a>
                     {(isAdmin || user?.role === 'drip_nomad') ? (
                       <a href="https://errl.wtf/assets/" className="mobile-nav-link">Element Vault ↗</a>

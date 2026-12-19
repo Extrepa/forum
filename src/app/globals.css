@@ -2560,9 +2560,9 @@ main {
   flex-wrap: wrap;
 }
 
-/* Section header card (title + description only): no scrollbar */
+/* Section header card (title + description only): no scrollbar, allow sort popovers to escape */
 .card:has(> .section-intro):not(:has(> .list)) {
-  overflow: hidden;
+  overflow: visible;
 }
 
 .muted {
@@ -4936,20 +4936,23 @@ button.ghost:hover,
 }
 
 .notifications-popover {
-  max-height: min(78vh, calc(100vh - 160px));
-  overflow: auto;
+  width: min(440px, calc(100vw - 24px));
+  max-width: min(440px, calc(100vw - 24px));
+  min-width: min(300px, calc(100vw - 24px));
+  max-height: min(76vh, 620px);
+  overflow: visible;
 }
 
 /* Notifications panel should match other forum card outlines/popovers */
 .notifications-popover-errl {
   position: relative;
-  overflow: hidden;
-  border-radius: 10px;
-  border: 1px solid rgba(22, 58, 74, 0.6);
+  overflow: visible;
+  border-radius: 12px;
+  border: 1px solid rgba(22, 58, 74, 0.72);
   background: rgba(7, 27, 37, 0.96) !important;
   backdrop-filter: blur(14px);
-  --neon-outline-glow-1: rgba(52, 225, 255, 0.08);
-  --neon-outline-glow-2: rgba(255, 52, 245, 0.05);
+  --neon-outline-glow-1: rgba(52, 225, 255, 0.1);
+  --neon-outline-glow-2: rgba(255, 52, 245, 0.06);
 }
 
 .notifications-popover-errl.neon-outline-card::after {
@@ -10140,13 +10143,22 @@ header::before {
 
 .notifications-popover,
 .notifications-popover-errl.notifications-popover {
-  width: min(292px, 92vw) !important;
-  max-width: min(292px, 92vw) !important;
-  min-width: min(232px, 92vw) !important;
+  width: min(440px, calc(100vw - 24px)) !important;
+  max-width: min(440px, calc(100vw - 24px)) !important;
+  min-width: min(280px, calc(100vw - 24px)) !important;
   right: 0 !important;
   left: auto !important;
   box-sizing: border-box !important;
   margin: 0 !important;
+}
+
+@media (max-width: 640px) {
+  .notifications-popover,
+  .notifications-popover-errl.notifications-popover {
+    width: min(340px, calc(100vw - 16px)) !important;
+    max-width: min(340px, calc(100vw - 16px)) !important;
+    min-width: min(260px, calc(100vw - 16px)) !important;
+  }
 }
 
   .notifications-logo-trigger {
