@@ -11493,3 +11493,167 @@ nav.feed-sort-tabs a.feed-sort-tab.is-active,
     min-width: 180px;
   }
 }
+
+
+/* ==========================================================================
+   Forum Mass Polish: Rising Bubbles, Zero Idle Glow, Uniform Spacing
+   ========================================================================== */
+
+/* Pure-CSS GPU-composited Rising Bubbles (synced from Portal Phone RB) */
+.forum-portal-bg__bubbles {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.forum-bubble {
+  position: absolute;
+  bottom: -60px;
+  border-radius: 50%;
+  opacity: 0;
+  will-change: transform, opacity;
+  border: 1px solid rgba(180, 240, 255, 0.22);
+  background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.34), rgba(52, 225, 255, 0.12) 45%, rgba(255, 52, 245, 0.08) 80%, transparent 100%);
+}
+
+.forum-bubble--pink {
+  border-color: rgba(255, 130, 248, 0.24);
+  background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.32), rgba(255, 52, 245, 0.14) 48%, rgba(52, 225, 255, 0.08) 82%, transparent 100%);
+}
+
+.forum-bubble--lime {
+  border-color: rgba(180, 255, 170, 0.22);
+  background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.3), rgba(0, 245, 160, 0.12) 48%, rgba(245, 255, 183, 0.08) 82%, transparent 100%);
+}
+
+.forum-bubble--purple {
+  border-color: rgba(196, 140, 255, 0.24);
+  background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.3), rgba(168, 85, 247, 0.14) 48%, rgba(52, 225, 255, 0.08) 82%, transparent 100%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .forum-bubble {
+    animation: forumBubbleRise var(--bubble-dur, 22s) linear var(--bubble-delay, 0s) infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .forum-portal-bg__bubbles {
+    display: none;
+  }
+}
+
+@keyframes forumBubbleRise {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.88);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.42;
+  }
+  50% {
+    transform: translate3d(12px, -55vh, 0) scale(1);
+    opacity: 0.36;
+  }
+  88% {
+    opacity: 0.28;
+  }
+  100% {
+    transform: translate3d(-8px, -112vh, 0) scale(1.06);
+    opacity: 0;
+  }
+}
+
+/* Remove unneeded idle neon outer glow halos when NOT hovering */
+header::after,
+.card::after,
+.list-item::after,
+.tabs-pill::after,
+.profile-card::after,
+.account-edit-card::after,
+.neon-outline-card::after,
+.footer-tagline-bar::after {
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+.list-item:hover::after,
+.list-item:focus-visible::after,
+.footer-tagline-bar:hover::after {
+  opacity: 0.65;
+}
+
+/* Remove idle neon box-shadows on buttons, pills, links, and media at rest; keep glow on hover/focus/active */
+.header-icon-button:not(:hover):not(:focus-visible):not(.is-active),
+.header-library-search-toggle:not(:hover):not(:focus-visible):not(.is-active),
+.header-search-toggle:not(:hover):not(:focus-visible),
+.forum-logo-nav:not(:hover):not(:focus-visible),
+nav a:not(:hover):not(:focus-visible):not(.is-active):not(.active),
+button.ghost:not(:hover):not(:focus-visible),
+.button.ghost:not(:hover):not(:focus-visible),
+.icon-button:not(:hover):not(:focus-visible),
+.action-button:not(:hover):not(:focus-visible),
+.page-top-row-right button:not(:hover):not(:focus-visible),
+.page-top-row-right form button:not(:hover):not(:focus-visible),
+.formatting-toolbar button:not(:hover):not(:focus-visible),
+.post-action-menu__trigger:not(:hover):not(:focus-visible),
+.brand .muted {
+  box-shadow: none !important;
+}
+
+.post-image,
+.embed-frame,
+.notice {
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+}
+
+/* Tighten overall Forum spacing & unify button/header rhythm */
+.site {
+  padding: clamp(10px, 1.8vw, 18px) clamp(8px, 2vw, 18px) 36px;
+}
+
+main {
+  margin-top: clamp(10px, 1.6vw, 16px);
+}
+
+.stack {
+  gap: clamp(10px, 1.6vw, 14px);
+}
+
+.card {
+  padding: clamp(12px, 1.8vw, 16px);
+}
+
+.header-avatar {
+  gap: 6px;
+}
+
+.section-intro {
+  gap: 10px;
+  align-items: center;
+}
+
+.page-top-row {
+  gap: 10px;
+  align-items: center;
+}
+
+.page-top-row-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 640px) {
+  .site {
+    padding: 8px 8px 28px;
+  }
+  .card {
+    padding: 12px;
+  }
+  .stack {
+    gap: 10px;
+  }
+}

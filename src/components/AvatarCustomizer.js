@@ -1005,11 +1005,13 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
       style={{ 
         position: 'relative',
         width: '100%',
+        maxWidth: '420px',
+        margin: '0 auto',
         height: 'auto',
         display: 'flex',
         flexDirection: 'column',
         padding: '8px',
-        alignSelf: 'flex-start',
+        alignSelf: 'center',
         borderRadius: '12px',
         boxSizing: 'border-box'
       }}
@@ -1024,14 +1026,15 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
           position: 'relative',
           aspectRatio: '1 / 1',
           width: '100%',
+          maxHeight: '404px',
           display: 'flex',
           flexDirection: 'column',
           minHeight: 0,
-          boxShadow: 'inset 0 0 20px rgba(0,0,0,0.5)'
+          boxShadow: 'inset 0 0 16px rgba(0,0,0,0.45)'
         }}
         ref={canvasRef}
-        onMouseMove={() => setShowHint(false)}
-        onMouseLeave={() => setShowHint(false)}
+        onMouseMove={() => { if (showHint) setShowHint(false); }}
+        onMouseLeave={() => { if (showHint) setShowHint(false); }}
       >
         {/* Undo/Redo Floating UI */}
         <div style={{ position: 'absolute', top: '10px', left: '10px', display: 'flex', gap: '6px', zIndex: 10 }}>
@@ -1203,8 +1206,8 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
         >
           <defs>
             {layers.filter((layer) => layer.finish === 'glow' || layer.strokeFinish === 'glow').map((layer) => (
-              <filter key={`glow-${layer.id}`} id={`glow-fx-${layer.id}`} x="-50%" y="-50%" width="200%" height="200%">
-                <feGaussianBlur stdDeviation={layer.glowIntensity ?? 28} result="blur" />
+              <filter key={`glow-${layer.id}`} id={`glow-fx-${layer.id}`} x="-25%" y="-25%" width="150%" height="150%">
+                <feGaussianBlur stdDeviation={Math.min(16, Number(layer.glowIntensity ?? 14))} result="blur" />
                 <feComposite in="blur" in2="SourceAlpha" operator="out" result="glow" />
                 <feMerge>
                   <feMergeNode in="glow" />
@@ -1212,27 +1215,22 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
                 </feMerge>
               </filter>
             ))}
-            <filter id="glitter-fx">
-              <feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="2" result="noise">
-                <animate attributeName="baseFrequency" dur="3s" values="0.6;0.9;0.6" repeatCount="indefinite" />
-                <animate attributeName="seed" dur="2.4s" values="1;5;1" repeatCount="indefinite" />
-              </feTurbulence>
-              <feColorMatrix in="noise" type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.7 0" result="sparkle" />
-              <feComposite in="sparkle" in2="SourceAlpha" operator="in" />
-              <feBlend in="SourceGraphic" mode="screen" />
-            </filter>
+            {layers.some((layer) => layer.finish === 'glitter' || layer.strokeFinish === 'glitter') ? (
+              <filter id="glitter-fx" x="-10%" y="-10%" width="120%" height="120%">
+                <feTurbulence type="fractalNoise" baseFrequency="0.72" numOctaves="1" seed="2" result="noise" />
+                <feColorMatrix in="noise" type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.65 0" result="sparkle" />
+                <feComposite in="sparkle" in2="SourceAlpha" operator="in" />
+                <feBlend in="SourceGraphic" mode="screen" />
+              </filter>
+            ) : null}
             {layers.filter((layer) => layer.finish === 'static' || layer.strokeFinish === 'static').map((layer) => {
               const roughness = Math.min(80, Math.max(10, layer.staticRoughness ?? 45));
               const baseFrequency = 0.03 + (roughness / 100) * 0.25;
-              const animateFrequency = baseFrequency + 0.06;
               const seed = 4 + Math.floor(roughness / 5);
               return (
-                <filter key={`static-${layer.id}`} id={`static-fx-${layer.id}`} x="-50%" y="-50%" width="200%" height="200%">
-                  <feTurbulence type="fractalNoise" baseFrequency={baseFrequency} numOctaves="3" seed={seed} result="noise">
-                    <animate attributeName="baseFrequency" values={`${baseFrequency};${animateFrequency};${baseFrequency}`} dur="2.4s" repeatCount="indefinite" />
-                    <animate attributeName="seed" values={`${seed};${seed + 3};${seed}`} dur="1.6s" repeatCount="indefinite" />
-                  </feTurbulence>
-                  <feColorMatrix in="noise" type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.65 0" result="staticTint" />
+                <filter key={`static-${layer.id}`} id={`static-fx-${layer.id}`} x="-15%" y="-15%" width="130%" height="130%">
+                  <feTurbulence type="fractalNoise" baseFrequency={baseFrequency} numOctaves="2" seed={seed} result="noise" />
+                  <feColorMatrix in="noise" type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.6 0" result="staticTint" />
                   <feComposite in="staticTint" in2="SourceAlpha" operator="in" result="staticMask" />
                   <feBlend in="SourceGraphic" in2="staticMask" mode="screen" />
                 </filter>

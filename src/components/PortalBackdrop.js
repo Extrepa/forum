@@ -5,6 +5,22 @@ import { useEffect, useState } from 'react';
 const FX_COOKIE_NAME = 'errl_fx_v1';
 const FORUM_FX_ENABLED_KEY = 'errl_forum_portal_fx';
 
+// 12 staggered, compositor-only rising bubbles (pure CSS transform + opacity, zero JS/WebGL cost)
+const BUBBLES = [
+  { left: '6%',  size: 18, dur: '19s', delay: '-4s',  tint: 'cyan' },
+  { left: '14%', size: 30, dur: '25s', delay: '-14s', tint: 'pink' },
+  { left: '23%', size: 14, dur: '16s', delay: '-9s',  tint: 'lime' },
+  { left: '34%', size: 24, dur: '22s', delay: '-2s',  tint: 'cyan' },
+  { left: '43%', size: 38, dur: '28s', delay: '-18s', tint: 'purple' },
+  { left: '52%', size: 16, dur: '17s', delay: '-6s',  tint: 'pink' },
+  { left: '61%', size: 28, dur: '24s', delay: '-12s', tint: 'cyan' },
+  { left: '70%', size: 14, dur: '18s', delay: '-15s', tint: 'lime' },
+  { left: '79%', size: 34, dur: '26s', delay: '-8s',  tint: 'purple' },
+  { left: '86%', size: 20, dur: '20s', delay: '-3s',  tint: 'pink' },
+  { left: '92%', size: 26, dur: '23s', delay: '-17s', tint: 'cyan' },
+  { left: '29%', size: 22, dur: '21s', delay: '-11s', tint: 'purple' },
+];
+
 function readCookie(name) {
   if (typeof document === 'undefined') return null;
   const parts = document.cookie ? document.cookie.split('; ') : [];
@@ -34,6 +50,7 @@ function parseCompactFx(raw) {
       shimmer: obj.sh !== 0,
       vignette: obj.vg !== 0,
       stars: obj.st !== 0,
+      bubbles: obj.rb !== 0,
       preset: typeof obj.pr === 'string' ? obj.pr : 'atmospheric',
     };
   } catch {
@@ -57,6 +74,7 @@ function extractFxFromPortalSettings(settings) {
     shimmer: ui.bgShimmer !== '0' && ui.bgShimmer !== false,
     vignette: ui.bgVignette !== '0' && ui.bgVignette !== false,
     stars: ui.bgStars !== '0' && ui.bgStars !== false,
+    bubbles: settings?.flags?.risingBubbles !== false,
     preset: settings?.scene?.preset || 'atmospheric',
   };
 }
@@ -69,13 +87,13 @@ const DEFAULT_FX = {
   shimmer: true,
   vignette: true,
   stars: true,
+  bubbles: true,
   preset: 'atmospheric',
 };
 
 /**
  * Lightweight GPU-friendly Portal background layer synced from Errl Phone FX.
- * Reads the shared `.errl.wtf` `errl_fx_v1` cookie first, falling back to cloud
- * `/api/account/portal-state` for signed-in users. Zero WebGL/RAF overhead.
+ * Includes pure-CSS compositor-only Rising Bubbles (zero JS/WebGL overhead).
  */
 export default function PortalBackdrop({ isSignedIn = false }) {
   const [fx, setFx] = useState(DEFAULT_FX);
@@ -132,6 +150,23 @@ export default function PortalBackdrop({ isSignedIn = false }) {
       <div className="forum-portal-bg__base" />
       {fx.shimmer ? <div className="forum-portal-bg__shimmer" /> : null}
       {fx.stars ? <div className="forum-portal-bg__stars" /> : null}
+      {fx.bubbles ? (
+        <div className="forum-portal-bg__bubbles">
+          {BUBBLES.map((b, idx) => (
+            <span
+              key={idx}
+              className={`forum-bubble forum-bubble--${b.tint}`}
+              style={{
+                left: b.left,
+                width: `${b.size}px`,
+                height: `${b.size}px`,
+                '--bubble-dur': b.dur,
+                '--bubble-delay': b.delay,
+              }}
+            />
+          ))}
+        </div>
+      ) : null}
       {fx.vignette ? <div className="forum-portal-bg__vignette" /> : null}
     </div>
   );
