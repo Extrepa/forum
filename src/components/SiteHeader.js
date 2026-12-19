@@ -32,6 +32,12 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
   const [instantSearchResults, setInstantSearchResults] = useState([]);
   const [instantSearchLoading, setInstantSearchLoading] = useState(false);
   const [kebabOpen, setKebabOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileSearchValue, setMobileSearchValue] = useState('');
+
+  const mobileDrawerRef = useRef(null);
+  const mobileScrollerRef = useRef(null);
+  const mobileSheetRef = useRef(null);
 
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [notifyUnreadCount, setNotifyUnreadCount] = useState(0);
@@ -97,6 +103,10 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
     setLibraryFilterOpen(false);
     setLibrarySearchValue('');
     setKebabOpen(false);
+    setMobileMenuOpen(false);
+    if (mobileDrawerRef.current?.open) {
+      try { mobileDrawerRef.current.close(); } catch (_) {}
+    }
     setNotifyOpen(false);
     setHeaderEasterOpen(false);
     setGuestFeedArmed(false);
@@ -318,6 +328,83 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
     if (notifyUnreadCount > 0) return `Messages & notifications (${notifyUnreadCount})`;
     return 'Messages & notifications';
   }, [notifyUnreadCount]);
+
+  const openMobileDrawer = useCallback(async () => {
+    const drawer = mobileDrawerRef.current;
+    const scroller = mobileScrollerRef.current;
+    if (!drawer || !scroller) return;
+    setLibraryOpen(false);
+    setNotifyOpen(false);
+    setKebabOpen(false);
+    if (!drawer.open) {
+      try { drawer.showModal(); } catch (_) { drawer.setAttribute('open', ''); }
+    }
+    setMobileMenuOpen(true);
+    if (typeof CSS === 'undefined' || !CSS.supports('scroll-initial-target', 'nearest')) {
+      scroller.scrollTo({ left: scroller.offsetWidth, behavior: 'instant' });
+      await new Promise((r) => window.requestAnimationFrame(() => window.requestAnimationFrame(r)));
+    }
+    scroller.scrollTo({ left: 0, behavior: 'auto' });
+  }, []);
+
+  const closeMobileDrawer = useCallback(() => {
+    const drawer = mobileDrawerRef.current;
+    const scroller = mobileScrollerRef.current;
+    if (!drawer?.open) return;
+    if (scroller) {
+      scroller.scrollTo({ left: scroller.offsetWidth, behavior: 'auto' });
+    } else {
+      try { drawer.close(); } catch (_) {}
+      setMobileMenuOpen(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const drawer = mobileDrawerRef.current;
+    const scroller = mobileScrollerRef.current;
+    const sheet = mobileSheetRef.current;
+    if (!drawer || !scroller || !sheet) return undefined;
+
+    const visibleThreshold = 1 / Math.max(window.innerWidth || 360, 1);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[entries.length - 1];
+        if (!entry || !drawer.open) return;
+        if (entry.intersectionRatio < visibleThreshold) {
+          try { drawer.close(); } catch (_) {}
+          setMobileMenuOpen(false);
+        } else if (entry.intersectionRatio >= 0.99) {
+          setMobileMenuOpen(true);
+        }
+      },
+      { root: drawer, threshold: [visibleThreshold, 0.99, 1] },
+    );
+    observer.observe(sheet);
+
+    const onScrollFallback = () => {
+      if (!sheet.offsetWidth) return;
+      const ratio = Math.max(0, Math.min(1, 1 - scroller.scrollLeft / sheet.offsetWidth));
+      drawer.style.setProperty('--drawer-backdrop', String(ratio));
+    };
+    const needsBackdropFallback = typeof CSS === 'undefined' || !CSS.supports('animation-timeline: scroll()');
+    if (needsBackdropFallback) {
+      scroller.addEventListener('scroll', onScrollFallback, { passive: true });
+    }
+
+    return () => {
+      observer.disconnect();
+      if (needsBackdropFallback) scroller.removeEventListener('scroll', onScrollFallback);
+    };
+  }, [isSignedIn]);
+
+  const handleMobileSearchSubmit = (event) => {
+    event.preventDefault();
+    const trimmed = mobileSearchValue.trim();
+    if (!trimmed) return;
+    closeMobileDrawer();
+    router.push(`/search?q=${encodeURIComponent(trimmed)}`);
+    setMobileSearchValue('');
+  };
 
   const handleSignOut = useCallback(async () => {
     if (signingOut) return;
@@ -723,6 +810,24 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
           )}
 
           {isSignedIn ? (
+            <button
+              type="button"
+              className="header-icon-button header-mobile-menu-btn"
+              onClick={openMobileDrawer}
+              aria-label="Open navigation menu"
+              aria-expanded={mobileMenuOpen ? 'true' : 'false'}
+              aria-controls="forum-mobile-nav-drawer"
+              title="Menu"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <line x1="3" y1="12" x2="21" y2="12" />
+                <line x1="3" y1="18" x2="21" y2="18" />
+              </svg>
+            </button>
+          ) : null}
+
+          {isSignedIn ? (
             <div className="header-kebab" ref={kebabRef}>
             <button
               type="button"
@@ -779,6 +884,125 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
       </header>
 
       <HeaderSetupBanner needsSetup={needsAccountSetup} />
+      {isSignedIn ? (
+        <dialog
+          id="forum-mobile-nav-drawer"
+          className="mobile-nav-drawer"
+          ref={mobileDrawerRef}
+          aria-label="Forum navigation menu"
+          onClick={(event) => {
+            if (mobileSheetRef.current && !mobileSheetRef.current.contains(event.target)) {
+              closeMobileDrawer();
+            }
+          }}
+          onCancel={(event) => {
+            if (event.cancelable) {
+              event.preventDefault();
+              closeMobileDrawer();
+            } else {
+              setMobileMenuOpen(false);
+            }
+          }}
+        >
+          <div className="mobile-nav-drawer__scroller" ref={mobileScrollerRef}>
+            <nav className="mobile-nav-drawer__sheet" ref={mobileSheetRef} aria-label="Mobile navigation">
+              <div className="mobile-nav-drawer__head">
+                <div className="mobile-nav-drawer__brand">
+                  <span className="mobile-nav-drawer__kicker">Errl Forum</span>
+                  <strong className="mobile-nav-drawer__title">Navigation</strong>
+                </div>
+                <button
+                  type="button"
+                  className="mobile-nav-drawer__close"
+                  onClick={closeMobileDrawer}
+                  aria-label="Close navigation menu"
+                  autoFocus
+                >
+                  ✕
+                </button>
+              </div>
+
+              <form className="mobile-nav-drawer__search" onSubmit={handleMobileSearchSubmit}>
+                <input
+                  type="search"
+                  value={mobileSearchValue}
+                  onChange={(e) => setMobileSearchValue(e.target.value)}
+                  placeholder="Search posts, rooms, people…"
+                  aria-label="Search forum"
+                />
+              </form>
+
+              <div className="mobile-nav-drawer__body">
+                <div className="mobile-nav-drawer__quick">
+                  <Link
+                    href="/?home=1"
+                    prefetch={false}
+                    className={`mobile-nav-link ${isActivePath(pathname, '/') ? 'is-active' : ''}`}
+                    onClick={() => closeMobileDrawer()}
+                  >
+                    Home
+                  </Link>
+                  <Link
+                    href="/feed"
+                    prefetch={false}
+                    className={`mobile-nav-link ${isActivePath(pathname, '/feed') ? 'is-active' : ''}`}
+                    onClick={() => closeMobileDrawer()}
+                  >
+                    Feed
+                  </Link>
+                </div>
+
+                <details className="mobile-nav-accordion" open>
+                  <summary className="mobile-nav-accordion__summary">Library &amp; Forum Rooms</summary>
+                  <div className="mobile-nav-accordion__list">
+                    {libraryLinks.map((item) => (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        prefetch={false}
+                        className={`mobile-nav-link ${isActivePath(pathname, item.href) ? 'is-active' : ''}`}
+                        onClick={() => closeMobileDrawer()}
+                      >
+                        {item.label}
+                      </Link>
+                    ))}
+                  </div>
+                </details>
+
+                <details className="mobile-nav-accordion">
+                  <summary className="mobile-nav-accordion__summary">Errl Portal</summary>
+                  <div className="mobile-nav-accordion__list">
+                    <a href="https://errl.wtf/" className="mobile-nav-link">Portal Home ↗</a>
+                    <a href="https://errl.wtf/gallery/" className="mobile-nav-link">Art Gallery ↗</a>
+                    <a href="https://errl.wtf/studio/" className="mobile-nav-link">Studio &amp; Tools ↗</a>
+                    <a href="https://errl.wtf/fx/hue-examples.html" className="mobile-nav-link">Theme Studio ↗</a>
+                    <a href="https://errl.wtf/about/" className="mobile-nav-link">About &amp; Lore ↗</a>
+                    {(isAdmin || user?.role === 'drip_nomad') ? (
+                      <a href="https://errl.wtf/assets/" className="mobile-nav-link">Element Vault ↗</a>
+                    ) : null}
+                  </div>
+                </details>
+
+                <details className="mobile-nav-accordion">
+                  <summary className="mobile-nav-accordion__summary">Account ({user?.username || 'Profile'})</summary>
+                  <div className="mobile-nav-accordion__list">
+                    <button type="button" className="mobile-nav-link" onClick={() => { closeMobileDrawer(); router.push('/account?tab=account'); }}>Account Settings</button>
+                    <button type="button" className="mobile-nav-link" onClick={() => { closeMobileDrawer(); router.push('/account?tab=profile'); }}>Edit Profile</button>
+                    <button type="button" className="mobile-nav-link" onClick={() => { closeMobileDrawer(); router.push(`/profile/${user?.username || user?.id}`); }}>View Profile</button>
+                    <button type="button" className="mobile-nav-link" onClick={() => { closeMobileDrawer(); router.push('/account?tab=profile&subtab=avatar'); }}>Edit Avatar</button>
+                    {isAdmin ? (
+                      <button type="button" className="mobile-nav-link" onClick={() => { closeMobileDrawer(); router.push('/admin'); }}>Admin Panel</button>
+                    ) : null}
+                    <button type="button" className="mobile-nav-link mobile-nav-link--danger" onClick={handleSignOut} disabled={signingOut}>
+                      {signingOut ? 'Signing out…' : 'Sign out'}
+                    </button>
+                  </div>
+                </details>
+              </div>
+            </nav>
+          </div>
+        </dialog>
+      ) : null}
       {guestFeedDragging && guestFeedGhost ? (
         <div
           className="nav-egg-drag-ghost"

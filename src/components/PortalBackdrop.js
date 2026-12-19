@@ -116,23 +116,40 @@ export default function PortalBackdrop({ isSignedIn = false }) {
   const canvasRef = useRef(null);
 
   useEffect(() => {
-    try {
-      const pref = window.localStorage.getItem(FORUM_FX_ENABLED_KEY);
-      if (pref === '0') {
-        setEnabled(false);
-        return;
+    const syncFromLocalAndCookie = () => {
+      try {
+        const pref = window.localStorage.getItem(FORUM_FX_ENABLED_KEY);
+        if (pref === '0') {
+          setEnabled(false);
+          return true;
+        }
+        setEnabled(true);
+      } catch {
+        // ignore
       }
-    } catch {
-      // ignore
-    }
+      const fromCookie = parseCompactFx(readCookie(FX_COOKIE_NAME));
+      if (fromCookie) {
+        setFx(fromCookie);
+        return true;
+      }
+      return false;
+    };
 
-    const fromCookie = parseCompactFx(readCookie(FX_COOKIE_NAME));
-    if (fromCookie) {
-      setFx(fromCookie);
-      return;
-    }
+    const onVisibility = () => {
+      if (!document.hidden) syncFromLocalAndCookie();
+    };
+    window.addEventListener('focus', syncFromLocalAndCookie, { passive: true });
+    window.addEventListener('errl:fx-changed', syncFromLocalAndCookie);
+    document.addEventListener('visibilitychange', onVisibility);
 
-    if (!isSignedIn) return;
+    const handledLocally = syncFromLocalAndCookie();
+    if (handledLocally || !isSignedIn) {
+      return () => {
+        window.removeEventListener('focus', syncFromLocalAndCookie);
+        window.removeEventListener('errl:fx-changed', syncFromLocalAndCookie);
+        document.removeEventListener('visibilitychange', onVisibility);
+      };
+    }
 
     // Cache portal-state in sessionStorage so we never burn extra Worker requests on navigation
     try {
@@ -141,7 +158,11 @@ export default function PortalBackdrop({ isSignedIn = false }) {
         const cached = JSON.parse(cachedRaw);
         if (cached && cached.fx) {
           setFx(cached.fx);
-          return;
+          return () => {
+            window.removeEventListener('focus', syncFromLocalAndCookie);
+            window.removeEventListener('errl:fx-changed', syncFromLocalAndCookie);
+            document.removeEventListener('visibilitychange', onVisibility);
+          };
         }
       }
     } catch {
@@ -166,6 +187,9 @@ export default function PortalBackdrop({ isSignedIn = false }) {
 
     return () => {
       cancelled = true;
+      window.removeEventListener('focus', syncFromLocalAndCookie);
+      window.removeEventListener('errl:fx-changed', syncFromLocalAndCookie);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [isSignedIn]);
 

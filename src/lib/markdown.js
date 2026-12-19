@@ -26,6 +26,19 @@ function describeErrlPortalUrl(rawUrl) {
   const path = parsed.pathname.toLowerCase();
   const safeHref = parsed.toString();
 
+  if (path.startsWith('/errl-designer')) {
+    const isFace = (parsed.searchParams.get('mode') || '').toLowerCase() === 'face';
+    return {
+      href: safeHref,
+      badge: 'Errl Studio',
+      title: isFace ? 'Errl Designer (Face / Avatar)' : 'Errl Designer',
+      meta: isFace
+        ? 'Customize Errl face & Forum avatar with live Full/Face toggle.'
+        : 'Unified full-body & face avatar Errl designer with enamel finishes and Forum sync.',
+      cta: 'Open Designer →',
+    };
+  }
+
   if (path.startsWith('/studio/svg-colorer')) {
     const hasPreset = /preset=[A-Za-z0-9_-]+/.test(parsed.hash || '');
     return {

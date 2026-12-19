@@ -656,6 +656,13 @@ export default function AccountSettings({ user: initialUser }) {
   const [pwDraft, setPwDraft] = useState({ oldPassword: '', newPassword: '' });
   const [notifDraft, setNotifDraft] = useState(notifPrefs);
   const [customNeonHexInput, setCustomNeonHexInput] = useState(uiBorderColor || '#34e1ff');
+  const [portalFxEnabled, setPortalFxEnabled] = useState(true);
+
+  useEffect(() => {
+    try {
+      setPortalFxEnabled(window.localStorage.getItem('errl_forum_portal_fx') !== '0');
+    } catch (_) {}
+  }, []);
 
   // Sync drafts when opening panels
   useEffect(() => {
@@ -1034,6 +1041,46 @@ export default function AccountSettings({ user: initialUser }) {
                     checked={siteUi.invertColors} 
                     onChange={(e) => handleSaveSiteUi({ invertColors: e.target.checked })}
                   />
+                }
+              />
+              <Row
+                label="Portal backdrop &amp; rising bubbles"
+                description="Mirror your Errl Portal cosmic backdrop and Fresnel bubble FX on the Forum."
+                right={
+                  <input
+                    type="checkbox"
+                    checked={portalFxEnabled}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setPortalFxEnabled(next);
+                      try {
+                        window.localStorage.setItem('errl_forum_portal_fx', next ? '1' : '0');
+                        window.dispatchEvent(new Event('errl:fx-changed'));
+                      } catch (_) {}
+                    }}
+                  />
+                }
+              />
+              <Row
+                label="Live Theme Studio"
+                description="Preview Rainbow, Mono, Custom Neon, and bubble settings live before applying."
+                right={
+                  <a
+                    href="https://errl.wtf/fx/hue-examples.html"
+                    className="secondary-button"
+                    style={{
+                      display: 'inline-block',
+                      padding: '6px 12px',
+                      borderRadius: '999px',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      textDecoration: 'none',
+                      border: '1px solid rgba(52, 225, 255, 0.45)',
+                      color: '#eaf4ff'
+                    }}
+                  >
+                    Open Studio ↗
+                  </a>
                 }
               />
             </div>
