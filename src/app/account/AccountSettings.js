@@ -1062,8 +1062,8 @@ export default function AccountSettings({ user: initialUser }) {
                 }
               />
               <Row
-                label="Live Theme Studio"
-                description="Preview Rainbow, Mono, Custom Neon, and bubble settings live before applying."
+                label="Theme Lab"
+                description="Preview Rainbow, Mono, Custom Neon, and Background FX live before applying."
                 right={
                   <a
                     href="https://errl.wtf/fx/hue-examples.html"
@@ -1079,7 +1079,7 @@ export default function AccountSettings({ user: initialUser }) {
                       color: '#eaf4ff'
                     }}
                   >
-                    Open Studio ↗
+                    Open Theme Lab ↗
                   </a>
                 }
               />
