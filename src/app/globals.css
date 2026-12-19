@@ -120,13 +120,8 @@ body {
   margin: 0;
   font-family: "Space Grotesk", "Segoe UI", sans-serif;
   color: var(--ink);
-  background-color: var(--bg);
-  background-image:
-    radial-gradient(circle at 12% 15%, rgba(52, 225, 255, 0.2), transparent 40%),
-    radial-gradient(circle at 88% 18%, rgba(255, 52, 245, 0.18), transparent 45%),
-    radial-gradient(circle at 50% 80%, rgba(245, 255, 183, 0.12), transparent 55%),
-    linear-gradient(135deg, rgba(2, 7, 10, 0.95), rgba(4, 16, 23, 0.9)),
-    repeating-linear-gradient(45deg, rgba(52, 225, 255, 0.08) 0 1px, transparent 1px 12px);
+  background-color: #04060f;
+  background-image: none;
   min-height: 100vh;
 }
 
@@ -4752,15 +4747,16 @@ button,
 .button {
   border: none;
   border-radius: 999px;
-  padding: 10px 18px;
-  min-height: 44px;
+  padding: 6px 14px;
+  min-height: 34px;
   background: linear-gradient(135deg, rgba(52, 225, 255, 0.9), rgba(255, 52, 245, 0.9));
   color: #001018;
   font-weight: 600;
-  font-size: 15px;
+  font-size: 13px;
+  line-height: 1.2;
   cursor: pointer;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-  box-shadow: 0 0 18px rgba(52, 225, 255, 0.45);
+  transition: transform 0.14s ease, opacity 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+  box-shadow: none;
   text-decoration: none;
   display: inline-flex;
   align-items: center;
@@ -10903,48 +10899,47 @@ nav.feed-sort-tabs a.feed-sort-tab.is-active,
 }
 
 .forum-portal-bg__base,
-.forum-portal-bg__shimmer,
 .forum-portal-bg__stars,
+.forum-portal-bg__rb-canvas,
 .forum-portal-bg__vignette {
   position: absolute;
   inset: 0;
 }
 
+/* Main Portal deep space cosmic base (no RGB rainbow wash or stripes) */
 .forum-portal-bg__base {
-  background:
-    radial-gradient(80% 60% at 50% 34%, rgba(168, 85, 247, 0.24), transparent 70%),
-    radial-gradient(50% 45% at 14% 18%, rgba(52, 225, 255, 0.16), transparent 62%),
-    radial-gradient(48% 45% at 86% 24%, rgba(255, 52, 245, 0.14), transparent 64%);
+  background-color: #04060f;
+  background-image:
+    radial-gradient(80% 60% at 50% 38%, rgba(124, 58, 237, 0.22), rgba(4, 6, 15, 0) 70%),
+    radial-gradient(60% 50% at 50% 100%, rgba(15, 23, 42, 0.45), transparent 72%);
 }
 
-.forum-portal-bg__shimmer {
-  background: conic-gradient(
-    from 25deg at 50% 45%,
-    rgba(255, 52, 245, 0.08),
-    rgba(52, 225, 255, 0.08),
-    rgba(245, 255, 183, 0.06),
-    rgba(0, 245, 160, 0.07),
-    rgba(255, 52, 245, 0.08)
-  );
-  mix-blend-mode: screen;
-  opacity: 0.55;
+.forum-portal-bg__rb-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
 }
 
 .forum-portal-bg__stars {
   background-image:
-    radial-gradient(1.2px 1.2px at 14% 22%, rgba(235, 248, 255, 0.55), transparent),
-    radial-gradient(1.4px 1.4px at 32% 68%, rgba(52, 225, 255, 0.5), transparent),
-    radial-gradient(1px 1px at 56% 18%, rgba(255, 255, 255, 0.5), transparent),
-    radial-gradient(1.5px 1.5px at 78% 42%, rgba(255, 52, 245, 0.45), transparent),
-    radial-gradient(1.2px 1.2px at 88% 76%, rgba(245, 255, 183, 0.45), transparent),
-    radial-gradient(1px 1px at 22% 84%, rgba(255, 255, 255, 0.45), transparent),
-    radial-gradient(1.2px 1.2px at 66% 88%, rgba(52, 225, 255, 0.4), transparent);
-  background-size: 360px 360px;
+    radial-gradient(1.1px 1.1px at 12% 20%, rgba(226, 238, 255, 0.45), transparent),
+    radial-gradient(1.2px 1.2px at 34% 66%, rgba(186, 224, 255, 0.36), transparent),
+    radial-gradient(1px 1px at 56% 18%, rgba(255, 255, 255, 0.42), transparent),
+    radial-gradient(1.3px 1.3px at 78% 42%, rgba(216, 196, 255, 0.35), transparent),
+    radial-gradient(1.1px 1.1px at 88% 76%, rgba(226, 238, 255, 0.38), transparent),
+    radial-gradient(1px 1px at 22% 84%, rgba(255, 255, 255, 0.35), transparent),
+    radial-gradient(1.1px 1.1px at 66% 88%, rgba(186, 224, 255, 0.32), transparent);
+  background-size: 380px 380px;
   opacity: 0.65;
 }
 
+/* Main Portal side & edge vignette frame */
 .forum-portal-bg__vignette {
-  background: radial-gradient(120% 85% at 50% 35%, transparent 52%, rgba(2, 6, 12, 0.45) 100%);
+  box-shadow:
+    0 40px 120px rgba(0, 0, 0, 0.92) inset,
+    0 0 80px rgba(0, 0, 0, 0.72) inset;
+  background: radial-gradient(115% 88% at 50% 42%, transparent 50%, rgba(2, 4, 10, 0.62) 100%);
 }
 
 /* Global New Post Button (Header — uniform 34px pill height & spacing) */
@@ -11075,16 +11070,18 @@ nav.feed-sort-tabs a.feed-sort-tab.is-active,
   appearance: none;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 12px;
+  gap: 5px;
+  min-height: 28px;
+  height: 28px;
+  padding: 0 10px;
   border-radius: 999px;
-  border: 1px solid rgba(52, 225, 255, 0.42);
+  border: 1px solid rgba(52, 225, 255, 0.38);
   background: rgba(6, 20, 30, 0.88);
   color: var(--ink);
-  font: 600 12.5px/1 inherit;
+  font: 600 12px/1 inherit;
   cursor: pointer;
   white-space: nowrap;
+  box-shadow: none;
   transition: border-color 0.14s ease, background-color 0.14s ease;
 }
 
@@ -11104,25 +11101,23 @@ nav.feed-sort-tabs a.feed-sort-tab.is-active,
 }
 
 .feed-sort-menu__caret {
-  font-size: 11px;
+  font-size: 10px;
   color: var(--muted);
 }
 
 .feed-sort-menu__popover {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 1200;
-  min-width: 196px;
-  max-width: calc(100vw - 24px);
-  padding: 6px;
+  position: fixed;
+  z-index: 6000;
+  min-width: 184px;
+  max-width: calc(100vw - 20px);
+  padding: 5px;
   border-radius: 12px;
   border: 1px solid rgba(52, 225, 255, 0.45);
-  background: rgba(5, 16, 26, 0.97);
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.58);
+  background: rgba(5, 14, 24, 0.98);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
 }
 
 .feed-sort-menu__item {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 
 const SORT_OPTIONS = [
@@ -11,31 +12,52 @@ const SORT_OPTIONS = [
 
 export default function FeedSortMenu({ sortMode = 'recent' }) {
   const [open, setOpen] = useState(false);
-  const wrapRef = useRef(null);
+  const [coords, setCoords] = useState(null);
+  const triggerRef = useRef(null);
+  const popoverRef = useRef(null);
 
   const active = SORT_OPTIONS.find((opt) => opt.id === sortMode) || SORT_OPTIONS[0];
 
+  const updateCoords = () => {
+    const btn = triggerRef.current;
+    if (!btn) return;
+    const rect = btn.getBoundingClientRect();
+    const menuWidth = 192;
+    const left = Math.max(10, Math.min(window.innerWidth - menuWidth - 10, rect.right - menuWidth));
+    const top = Math.min(window.innerHeight - 160, rect.bottom + 6);
+    setCoords({ top, left, width: menuWidth });
+  };
+
   useEffect(() => {
     if (!open) return undefined;
+    updateCoords();
+
     const onPointerDown = (e) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target)) {
-        setOpen(false);
-      }
+      if (triggerRef.current?.contains(e.target)) return;
+      if (popoverRef.current?.contains(e.target)) return;
+      setOpen(false);
     };
     const onKeyDown = (e) => {
       if (e.key === 'Escape') setOpen(false);
     };
+    const onScrollOrResize = () => updateCoords();
+
     document.addEventListener('mousedown', onPointerDown);
     window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('scroll', onScrollOrResize, { passive: true, capture: true });
+    window.addEventListener('resize', onScrollOrResize, { passive: true });
     return () => {
       document.removeEventListener('mousedown', onPointerDown);
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('scroll', onScrollOrResize, true);
+      window.removeEventListener('resize', onScrollOrResize);
     };
   }, [open]);
 
   return (
-    <div className={`feed-sort-menu${open ? ' is-open' : ''}`} ref={wrapRef}>
+    <div className={`feed-sort-menu${open ? ' is-open' : ''}`}>
       <button
+        ref={triggerRef}
         type="button"
         className="feed-sort-menu__trigger"
         onClick={() => setOpen((prev) => !prev)}
@@ -48,27 +70,41 @@ export default function FeedSortMenu({ sortMode = 'recent' }) {
         <span className="feed-sort-menu__caret" aria-hidden="true">{open ? '▴' : '▾'}</span>
       </button>
 
-      {open ? (
-        <div className="feed-sort-menu__popover" role="menu" aria-label="Sort feed options">
-          {SORT_OPTIONS.map((opt) => {
-            const isActive = opt.id === active.id;
-            return (
-              <Link
-                key={opt.id}
-                href={`/feed?sort=${opt.id}`}
-                prefetch={false}
-                role="menuitemradio"
-                aria-checked={isActive}
-                className={`feed-sort-menu__item${isActive ? ' is-active' : ''}`}
-                onClick={() => setOpen(false)}
-              >
-                <span className="feed-sort-menu__item-label">{opt.label}</span>
-                <span className="feed-sort-menu__item-desc">{opt.desc}</span>
-              </Link>
-            );
-          })}
-        </div>
-      ) : null}
+      {open && coords && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              ref={popoverRef}
+              className="feed-sort-menu__popover"
+              role="menu"
+              aria-label="Sort feed options"
+              style={{
+                position: 'fixed',
+                top: `${coords.top}px`,
+                left: `${coords.left}px`,
+                width: `${coords.width}px`,
+              }}
+            >
+              {SORT_OPTIONS.map((opt) => {
+                const isActive = opt.id === active.id;
+                return (
+                  <Link
+                    key={opt.id}
+                    href={`/feed?sort=${opt.id}`}
+                    prefetch={false}
+                    role="menuitemradio"
+                    aria-checked={isActive}
+                    className={`feed-sort-menu__item${isActive ? ' is-active' : ''}`}
+                    onClick={() => setOpen(false)}
+                  >
+                    <span className="feed-sort-menu__item-label">{opt.label}</span>
+                    <span className="feed-sort-menu__item-desc">{opt.desc}</span>
+                  </Link>
+                );
+              })}
+            </div>,
+            document.body
+          )
+        : null}
     </div>
   );
 }
