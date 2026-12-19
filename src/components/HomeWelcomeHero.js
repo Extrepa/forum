@@ -80,7 +80,7 @@ export default function HomeWelcomeHero({
             />
           ) : (
             <span className="home-welcome-hero__avatar-fallback" aria-hidden="true">
-              <ErrlFaceSvg className="home-welcome-hero__avatar-svg" strokeWidth={2} />
+              <ErrlFaceSvg className="home-welcome-hero__avatar-svg" strokeWidth={1.4} />
             </span>
           )}
         </Link>

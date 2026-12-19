@@ -6,7 +6,7 @@
 export default function ErrlFaceSvg({
   className = '',
   pathClassName = '',
-  strokeWidth = 2,
+  strokeWidth = 1.35,
   faceTransform = 'translate(50,-50) scale(.8)',
   ariaLabel,
   ariaHidden = true,

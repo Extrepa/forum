@@ -392,7 +392,7 @@ a {
   justify-content: center;
   cursor: pointer;
   transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease, transform 0.14s ease, opacity 0.14s ease;
-  box-shadow: 0 0 6px rgba(52, 225, 255, 0.22);
+  box-shadow: none;
 }
 
 .header-library-search-toggle svg {
@@ -404,9 +404,10 @@ a {
 
 .header-library-search-toggle:hover,
 .header-library-search-toggle.is-active {
-  border-color: rgba(52, 225, 255, 0.85);
+  border-color: rgba(52, 225, 255, 0.78);
+  background: rgba(13, 51, 68, 0.65);
   color: var(--errl-accent);
-  box-shadow: 0 0 0 1px rgba(52, 225, 255, 0.6), 0 0 10px rgba(52, 225, 255, 0.25);
+  box-shadow: none;
 }
 
 .header-library-filter {
@@ -595,8 +596,9 @@ a {
 }
 
 .header-icon-button:hover:not(:disabled) {
-  border-color: rgba(52, 225, 255, 0.85);
-  box-shadow: 0 0 0 1px rgba(52, 225, 255, 0.6), 0 0 12px rgba(52, 225, 255, 0.25);
+  border-color: rgba(52, 225, 255, 0.75);
+  background: rgba(13, 51, 68, 0.58);
+  box-shadow: none;
   color: var(--errl-accent);
 }
 
@@ -1498,9 +1500,9 @@ a {
 }
 
 .nav-menu-button:hover {
-  border-color: rgba(52, 225, 255, 0.85);
-  background: rgba(13, 51, 68, 0.55);
-  box-shadow: 0 0 0 1px rgba(52, 225, 255, 0.6), 0 0 14px rgba(52, 225, 255, 0.26);
+  border-color: rgba(52, 225, 255, 0.75);
+  background: rgba(13, 51, 68, 0.58);
+  box-shadow: none;
   color: var(--ink);
 }
 
@@ -1669,8 +1671,9 @@ a {
 }
 
 .nav-sidebar-close:hover {
-  border-color: rgba(52, 225, 255, 0.85);
-  box-shadow: 0 0 0 1px rgba(52, 225, 255, 0.6), 0 0 14px rgba(52, 225, 255, 0.26);
+  border-color: rgba(52, 225, 255, 0.78);
+  background: rgba(13, 51, 68, 0.6);
+  box-shadow: none;
   color: var(--ink);
 }
 
@@ -1752,8 +1755,9 @@ a {
 }
 
 .nav-sidebar-result-item:hover {
-  border-color: rgba(52, 225, 255, 0.78);
-  box-shadow: 0 0 0 1px rgba(52, 225, 255, 0.5), 0 0 12px rgba(52, 225, 255, 0.22);
+  border-color: rgba(52, 225, 255, 0.72);
+  background: rgba(13, 51, 68, 0.55);
+  box-shadow: none;
 }
 
 .nav-sidebar-result-title {
@@ -1792,9 +1796,9 @@ a {
   justify-content: flex-start;
   width: 100%;
   min-height: 46px;
-  border-color: rgba(52, 225, 255, 0.3);
+  border-color: rgba(52, 225, 255, 0.24);
   background: rgba(3, 11, 19, 0.72);
-  box-shadow: 0 0 12px rgba(52, 225, 255, 0.2);
+  box-shadow: none;
   font-size: 17px;
   padding: 10px 14px;
 }
@@ -1803,12 +1807,12 @@ a {
   content: "•";
   margin-right: 10px;
   color: var(--accent);
-  text-shadow: 0 0 12px rgba(52, 225, 255, 0.75);
 }
 
 .nav-sidebar-links a:hover {
-  border-color: rgba(130, 248, 49, 0.75);
-  box-shadow: 0 0 24px rgba(130, 248, 49, 0.2), 0 0 20px rgba(255, 52, 245, 0.22);
+  border-color: rgba(52, 225, 255, 0.72);
+  background: rgba(13, 51, 68, 0.58);
+  box-shadow: none;
 }
 
 .nav-neon-handle {
@@ -1915,9 +1919,9 @@ a {
 }
 
 .header-search-close:hover {
-  border-color: rgba(52, 225, 255, 0.85);
-  background: rgba(13, 51, 68, 0.55);
-  box-shadow: 0 0 0 1px rgba(52, 225, 255, 0.6), 0 0 14px rgba(52, 225, 255, 0.26);
+  border-color: rgba(52, 225, 255, 0.75);
+  background: rgba(13, 51, 68, 0.58);
+  box-shadow: none;
   color: var(--ink);
 }
 
@@ -2330,16 +2334,16 @@ nav a.nav-link-egg-hidden {
 }
 
 nav a:hover {
-  border-color: rgba(52, 225, 255, 0.85);
-  background: rgba(13, 51, 68, 0.55);
-  box-shadow: 0 0 0 1px rgba(52, 225, 255, 0.6), 0 0 14px rgba(52, 225, 255, 0.26);
+  border-color: rgba(52, 225, 255, 0.72);
+  background: rgba(13, 51, 68, 0.58);
+  box-shadow: none;
   color: var(--ink);
 }
 
 nav a.active {
-  border-color: rgba(52, 225, 255, 0.6);
-  background: rgba(13, 51, 68, 0.8);
-  box-shadow: 0 0 18px rgba(52, 225, 255, 0.3);
+  border-color: rgba(52, 225, 255, 0.62);
+  background: rgba(13, 51, 68, 0.82);
+  box-shadow: 0 0 8px rgba(52, 225, 255, 0.22);
   color: var(--errl-accent-3);
 }
 
@@ -4765,24 +4769,24 @@ button,
 
 button:hover,
 .button:hover {
-  outline: 2px solid rgba(52, 225, 255, 0.85);
-  outline-offset: 1px;
-  box-shadow: 0 0 18px rgba(52, 225, 255, 0.45);
+  filter: brightness(1.08);
+  box-shadow: none;
 }
 
 button.ghost,
 .button.ghost {
-  background: rgba(2, 7, 10, 0.4);
+  background: rgba(2, 7, 10, 0.45);
   color: var(--ink);
-  border: 1px solid rgba(52, 225, 255, 0.28);
-  box-shadow: 0 0 10px rgba(52, 225, 255, 0.12);
+  border: 1px solid rgba(52, 225, 255, 0.26);
+  box-shadow: none;
 }
 
 button.ghost:hover,
 .button.ghost:hover {
-  border-color: rgba(52, 225, 255, 0.85);
-  background: rgba(13, 51, 68, 0.55);
-  box-shadow: 0 0 0 1px rgba(52, 225, 255, 0.6), 0 0 14px rgba(52, 225, 255, 0.26);
+  filter: none;
+  border-color: rgba(52, 225, 255, 0.72);
+  background: rgba(13, 51, 68, 0.58);
+  box-shadow: none;
   color: var(--ink);
   transform: none;
 }
@@ -4793,9 +4797,9 @@ button.ghost:hover,
   min-height: 40px;
   padding: 0;
   border-radius: 999px;
-  border: 1px solid rgba(52, 225, 255, 0.28);
-  background: rgba(2, 7, 10, 0.4);
-  box-shadow: 0 0 10px rgba(52, 225, 255, 0.12);
+  border: 1px solid rgba(52, 225, 255, 0.26);
+  background: rgba(2, 7, 10, 0.45);
+  box-shadow: none;
   color: var(--ink);
   display: inline-flex;
   align-items: center;
@@ -4803,10 +4807,11 @@ button.ghost:hover,
 }
 
 .icon-button:hover {
+  filter: none;
   transform: none;
-  border-color: rgba(52, 225, 255, 0.85);
-  background: rgba(13, 51, 68, 0.55);
-  box-shadow: 0 0 0 1px rgba(52, 225, 255, 0.6), 0 0 14px rgba(52, 225, 255, 0.26);
+  border-color: rgba(52, 225, 255, 0.72);
+  background: rgba(13, 51, 68, 0.58);
+  box-shadow: none;
   color: var(--ink);
 }
 
@@ -9180,9 +9185,9 @@ header::before {
 }
 
 .forum-logo-nav:hover {
-  border-color: rgba(52, 225, 255, 0.85);
-  background: rgba(13, 51, 68, 0.55);
-  box-shadow: 0 0 0 1px rgba(52, 225, 255, 0.6), 0 0 14px rgba(52, 225, 255, 0.26);
+  border-color: rgba(52, 225, 255, 0.72);
+  background: rgba(13, 51, 68, 0.58);
+  box-shadow: none;
 }
 
 .forum-logo-nav:focus-visible {
@@ -9342,9 +9347,10 @@ header::before {
 
 .page-top-row-right button:hover:not(:disabled),
 .page-top-row-right form button:hover:not(:disabled) {
-  border-color: rgba(52, 225, 255, 0.85);
-  background: rgba(13, 51, 68, 0.55);
-  box-shadow: 0 0 0 1px rgba(52, 225, 255, 0.6), 0 0 14px rgba(52, 225, 255, 0.26);
+  filter: none;
+  border-color: rgba(52, 225, 255, 0.72);
+  background: rgba(13, 51, 68, 0.58);
+  box-shadow: none;
   color: var(--ink);
   transform: none;
 }
@@ -9533,9 +9539,10 @@ header::before {
 
 .post-action-menu__trigger:hover:not(:disabled),
 .post-action-menu__trigger:focus-visible {
-  border-color: rgba(52, 225, 255, 0.85) !important;
+  filter: none;
+  border-color: rgba(52, 225, 255, 0.72) !important;
   background: rgba(13, 51, 68, 0.58) !important;
-  box-shadow: 0 0 0 1px rgba(52, 225, 255, 0.6), 0 0 14px rgba(52, 225, 255, 0.26) !important;
+  box-shadow: none !important;
   color: var(--ink) !important;
 }
 
@@ -10178,9 +10185,10 @@ header::before {
   box-sizing: border-box;
 }
 .action-button:hover:not(:disabled) {
-  border-color: rgba(52, 225, 255, 0.85);
-  background: rgba(13, 51, 68, 0.55);
-  box-shadow: 0 0 0 1px rgba(52, 225, 255, 0.6), 0 0 14px rgba(52, 225, 255, 0.26);
+  filter: none;
+  border-color: rgba(52, 225, 255, 0.72);
+  background: rgba(13, 51, 68, 0.58);
+  box-shadow: none;
   color: var(--ink);
   transform: none;
 }
@@ -11560,7 +11568,7 @@ nav.feed-sort-tabs a.feed-sort-tab.is-active,
   }
 }
 
-/* Remove unneeded idle neon outer glow halos when NOT hovering */
+/* Keep idle & hover outer glow halos off for clean, crisp borders */
 header::after,
 .card::after,
 .list-item::after,
@@ -11568,31 +11576,33 @@ header::after,
 .profile-card::after,
 .account-edit-card::after,
 .neon-outline-card::after,
-.footer-tagline-bar::after {
-  opacity: 0;
-  transition: opacity 0.16s ease;
-}
-
+.footer-tagline-bar::after,
 .list-item:hover::after,
 .list-item:focus-visible::after,
 .footer-tagline-bar:hover::after {
-  opacity: 0.65;
+  opacity: 0 !important;
 }
 
-/* Remove idle neon box-shadows on buttons, pills, links, and media at rest; keep glow on hover/focus/active */
-.header-icon-button:not(:hover):not(:focus-visible):not(.is-active),
-.header-library-search-toggle:not(:hover):not(:focus-visible):not(.is-active),
-.header-search-toggle:not(:hover):not(:focus-visible),
-.forum-logo-nav:not(:hover):not(:focus-visible),
-nav a:not(:hover):not(:focus-visible):not(.is-active):not(.active),
-button.ghost:not(:hover):not(:focus-visible),
-.button.ghost:not(:hover):not(:focus-visible),
-.icon-button:not(:hover):not(:focus-visible),
-.action-button:not(:hover):not(:focus-visible),
-.page-top-row-right button:not(:hover):not(:focus-visible),
-.page-top-row-right form button:not(:hover):not(:focus-visible),
-.formatting-toolbar button:not(:hover):not(:focus-visible),
-.post-action-menu__trigger:not(:hover):not(:focus-visible),
+.list-item:hover,
+.list-item:focus-visible {
+  border-color: rgba(52, 225, 255, 0.48);
+}
+
+/* Remove unneeded neon box-shadows on utility buttons, pills, collapsibles, and menus */
+.header-icon-button,
+.header-library-search-toggle,
+.header-search-toggle,
+.forum-logo-nav,
+nav a:not(.is-active):not(.active),
+button.ghost,
+.button.ghost,
+.icon-button,
+.action-button,
+.page-top-row-right button,
+.page-top-row-right form button,
+.formatting-toolbar button,
+.post-action-menu__trigger,
+.home-recent-post__toggle,
 .brand .muted {
   box-shadow: none !important;
 }
