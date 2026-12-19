@@ -35,10 +35,8 @@ export default function HeaderAccountButton() {
       await refreshAuth();
     };
     run();
-    const id = setInterval(run, 30000);
     return () => {
       mounted = false;
-      clearInterval(id);
     };
   }, []);
 

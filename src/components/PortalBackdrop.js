@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 
 const FX_COOKIE_NAME = 'errl_fx_v1';
 const FORUM_FX_ENABLED_KEY = 'errl_forum_portal_fx';
+const FX_SESSION_CACHE_KEY = 'errl_portal_fx_cache_v1';
 
 function readCookie(name) {
   if (typeof document === 'undefined') return null;
@@ -38,7 +39,7 @@ function parseCompactFx(raw) {
       rbMode: mode,
       rbSpeed: Number.isFinite(Number(obj.rbs)) ? Math.max(0.25, Math.min(2.5, Number(obj.rbs))) : 1,
       rbDensity: Number.isFinite(Number(obj.rbd)) ? Math.max(0.3, Math.min(2.0, Number(obj.rbd))) : 1,
-      rbAlpha: Number.isFinite(Number(obj.rba)) ? Math.max(0.15, Math.min(1, Number(obj.rba))) : 0.78,
+      rbAlpha: Number.isFinite(Number(obj.rba)) ? Math.max(0.15, Math.min(1, Number(obj.rba))) : 0.95,
       rbWobble: Number.isFinite(Number(obj.rbw)) ? Math.max(0, Math.min(2.5, Number(obj.rbw))) : 1,
       rbAttract: obj.rbat !== 0,
       rbRipples: obj.rbrip !== 0,
@@ -72,7 +73,7 @@ function extractFxFromPortalSettings(settings) {
     rbMode: mode,
     rbSpeed: Number.isFinite(Number(rb.speed)) ? Math.max(0.25, Math.min(2.5, Number(rb.speed))) : 1,
     rbDensity: Number.isFinite(Number(rb.density)) ? Math.max(0.3, Math.min(2.0, Number(rb.density))) : 1,
-    rbAlpha: Number.isFinite(Number(rb.alpha)) ? Math.max(0.15, Math.min(1, Number(rb.alpha))) : 0.78,
+    rbAlpha: Number.isFinite(Number(rb.alpha)) ? Math.max(0.15, Math.min(1, Number(rb.alpha))) : 0.95,
     rbWobble: Number.isFinite(Number(rb.wobble)) ? Math.max(0, Math.min(2.5, Number(rb.wobble))) : 1,
     rbAttract: rb.attract !== false,
     rbRipples: rb.ripples !== false,
@@ -92,7 +93,7 @@ const DEFAULT_FX = {
   rbMode: 'ambient',
   rbSpeed: 1,
   rbDensity: 1,
-  rbAlpha: 0.78,
+  rbAlpha: 0.95,
   rbWobble: 1,
   rbAttract: true,
   rbRipples: true,
@@ -106,8 +107,8 @@ function isOverInteractiveUi(target) {
 }
 
 /**
- * Main Portal-matched cosmic backdrop + lightweight interactive Rising Bubbles canvas
- * honoring the user's Main Portal Phone RB settings (Ambient, Drag & Fling, Pop).
+ * Main Portal-matched cosmic backdrop + Fresnel soap-bubble Rising Bubbles canvas
+ * mirroring rise-bubbles-three.js visuals & Phone RB modes (Ambient, Drag & Fling, Pop).
  */
 export default function PortalBackdrop({ isSignedIn = false }) {
   const [fx, setFx] = useState(DEFAULT_FX);
@@ -133,12 +134,32 @@ export default function PortalBackdrop({ isSignedIn = false }) {
 
     if (!isSignedIn) return;
 
+    // Cache portal-state in sessionStorage so we never burn extra Worker requests on navigation
+    try {
+      const cachedRaw = window.sessionStorage.getItem(FX_SESSION_CACHE_KEY);
+      if (cachedRaw) {
+        const cached = JSON.parse(cachedRaw);
+        if (cached && cached.fx) {
+          setFx(cached.fx);
+          return;
+        }
+      }
+    } catch {
+      // ignore
+    }
+
     let cancelled = false;
     fetch('/api/account/portal-state', { method: 'GET' })
       .then((res) => (res.ok ? res.json() : null))
       .then((payload) => {
-        if (cancelled || !payload?.settings) return;
-        const extracted = extractFxFromPortalSettings(payload.settings);
+        if (cancelled) return;
+        const extracted = payload?.settings ? extractFxFromPortalSettings(payload.settings) : null;
+        const nextFx = extracted || DEFAULT_FX;
+        try {
+          window.sessionStorage.setItem(FX_SESSION_CACHE_KEY, JSON.stringify({ fx: nextFx }));
+        } catch {
+          // ignore
+        }
         if (extracted) setFx(extracted);
       })
       .catch(() => {});
@@ -148,7 +169,7 @@ export default function PortalBackdrop({ isSignedIn = false }) {
     };
   }, [isSignedIn]);
 
-  // Lightweight 2D Canvas Rising Bubbles honoring Portal Phone RB mode (ambient / classic drag-fling / pop)
+  // Lightweight 2D Canvas Fresnel Soap-Bubble Rising Bubbles matching rise-bubbles-three.js
   useEffect(() => {
     if (!enabled || !fx.rbEnabled) return undefined;
     if (typeof window === 'undefined') return undefined;
@@ -179,16 +200,19 @@ export default function PortalBackdrop({ isSignedIn = false }) {
     const count = Math.max(6, Math.min(28, Math.round(baseCount * fx.rbDensity)));
 
     const makeBubble = (randomY = false) => {
-      const r = 9 + Math.random() * 19;
+      // Matches rise-bubbles-three.js: minSize 14px..maxSize 36px + 10% jumbo (1.6x)
+      let diameter = 14 + Math.random() * 22;
+      if (Math.random() < 0.1) diameter *= 1.6;
+      const r = diameter / 2;
       return {
         x: Math.random() * w,
         y: randomY ? Math.random() * h : h + r + Math.random() * 60,
         r,
-        vx: (Math.random() - 0.5) * 0.25,
-        vy: -(0.35 + Math.random() * 0.65) * fx.rbSpeed,
+        vx: (Math.random() - 0.5) * 0.22,
+        vy: -(0.32 + Math.random() * 0.58) * fx.rbSpeed,
         phase: Math.random() * Math.PI * 2,
-        wobbleAmp: (0.25 + Math.random() * 0.5) * fx.rbWobble,
-        hue: fx.rbHue !== null ? (fx.rbHue + (Math.random() - 0.5) * 35) : (190 + Math.random() * 115),
+        wobbleAmp: (0.22 + Math.random() * 0.45) * fx.rbWobble,
+        hueSeed: Math.random() * 360,
       };
     };
 
@@ -207,7 +231,6 @@ export default function PortalBackdrop({ isSignedIn = false }) {
         grabbed.x = x;
         grabbed.y = y;
       } else if (pointer.down && fx.rbMode === 'classic') {
-        // Swipe flick nearby bubbles
         const dx = x - pointer.lastX;
         const dy = y - pointer.lastY;
         for (const b of bubbles) {
@@ -238,7 +261,7 @@ export default function PortalBackdrop({ isSignedIn = false }) {
         for (let i = bubbles.length - 1; i >= 0; i--) {
           const b = bubbles[i];
           if (Math.hypot(b.x - x, b.y - y) <= b.r + 12) {
-            ripples.push({ x: b.x, y: b.y, r: b.r * 0.6, maxR: b.r * 3.2, alpha: 0.7, hue: b.hue });
+            ripples.push({ x: b.x, y: b.y, r: b.r * 0.6, maxR: b.r * 3.2, alpha: 0.7, hue: fx.rbHue ?? b.hueSeed });
             bubbles[i] = makeBubble(false);
             return;
           }
@@ -279,14 +302,14 @@ export default function PortalBackdrop({ isSignedIn = false }) {
       }
       const dt = Math.min(32, now - lastTime) / 16.67;
       lastTime = now;
+      const tSec = now * 0.001;
 
       ctx.clearRect(0, 0, w, h);
 
       for (let i = 0; i < bubbles.length; i++) {
         const b = bubbles[i];
         if (b !== grabbed) {
-          b.phase += 0.025 * dt;
-          // Gentle pointer attraction in ambient mode
+          b.phase += 0.024 * dt;
           if (fx.rbMode === 'ambient' && fx.rbAttract && pointer.x > 0) {
             const dx = pointer.x - b.x;
             const dy = pointer.y - b.y;
@@ -297,9 +320,8 @@ export default function PortalBackdrop({ isSignedIn = false }) {
               b.vy += (dy / dist) * 0.014 * dt;
             }
           }
-          // Damp horizontal drift & ease back toward base upward velocity
           b.vx *= 0.985;
-          const targetVy = -(0.35 + (b.r / 32) * 0.45) * fx.rbSpeed;
+          const targetVy = -(0.32 + (b.r / 34) * 0.42) * fx.rbSpeed;
           b.vy += (targetVy - b.vy) * 0.015 * dt;
 
           b.x += (b.vx + Math.sin(b.phase) * b.wobbleAmp * 0.35) * dt;
@@ -313,30 +335,45 @@ export default function PortalBackdrop({ isSignedIn = false }) {
           if (b.x > w + b.r) b.x = -b.r;
         }
 
-        // Draw crisp glass bubble matching Portal Rising Bubbles aesthetic
-        const alpha = 0.28 * fx.rbAlpha;
-        const grad = ctx.createRadialGradient(
-          b.x - b.r * 0.32,
-          b.y - b.r * 0.32,
-          b.r * 0.1,
-          b.x,
-          b.y,
-          b.r
-        );
-        grad.addColorStop(0, `hsla(${b.hue}, 95%, 88%, ${alpha * 1.15})`);
-        grad.addColorStop(0.55, `hsla(${b.hue}, 85%, 62%, ${alpha * 0.32})`);
-        grad.addColorStop(1, `hsla(${(b.hue + 40) % 360}, 90%, 66%, ${alpha * 0.72})`);
+        // Exact Fresnel soap-bubble look matching rise-bubbles-three.js shader:
+        // Hollow dark-indigo center + Fresnel rainbow iridescent rim + crisp top-right specular glint
+        const baseHue = fx.rbHue !== null
+          ? (fx.rbHue + Math.sin(tSec * 0.35 + b.phase) * 18)
+          : ((b.hueSeed + tSec * 18) % 360);
+        const rimHue2 = (baseHue + 85) % 360;
+        const a = fx.rbAlpha;
+
+        // 1. Hollow Fresnel body (dark transparent center -> iridescent rainbow rim)
+        const bodyGrad = ctx.createRadialGradient(b.x, b.y, b.r * 0.15, b.x, b.y, b.r);
+        bodyGrad.addColorStop(0, `rgba(26, 26, 52, ${0.14 * a})`);
+        bodyGrad.addColorStop(0.62, `rgba(26, 26, 52, ${0.18 * a})`);
+        bodyGrad.addColorStop(0.84, `hsla(${baseHue}, 75%, 64%, ${0.34 * a})`);
+        bodyGrad.addColorStop(1, `hsla(${rimHue2}, 82%, 72%, ${0.58 * a})`);
 
         ctx.beginPath();
         ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-        ctx.fillStyle = grad;
+        ctx.fillStyle = bodyGrad;
         ctx.fill();
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = `hsla(${b.hue}, 95%, 76%, ${alpha * 0.9})`;
+
+        // 2. Thin rainbow rim stroke
+        ctx.lineWidth = 1.1;
+        ctx.strokeStyle = `hsla(${baseHue}, 82%, 74%, ${0.52 * a})`;
         ctx.stroke();
+
+        // 3. Crisp specular highlight (lightDir = (1, 1, 1) -> upper-right glint)
+        const sx = b.x + b.r * 0.36;
+        const sy = b.y - b.r * 0.36;
+        const sr = Math.max(1.8, b.r * 0.24);
+        const specGrad = ctx.createRadialGradient(sx, sy, 0, sx, sy, sr);
+        specGrad.addColorStop(0, `rgba(255, 255, 255, ${0.82 * a})`);
+        specGrad.addColorStop(0.55, `rgba(255, 255, 255, ${0.28 * a})`);
+        specGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        ctx.fillStyle = specGrad;
+        ctx.fill();
       }
 
-      // Draw pop / tap ripples
       for (let i = ripples.length - 1; i >= 0; i--) {
         const rp = ripples[i];
         rp.r += 2.2 * dt;
@@ -348,7 +385,7 @@ export default function PortalBackdrop({ isSignedIn = false }) {
         ctx.beginPath();
         ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
         ctx.lineWidth = 1.4;
-        ctx.strokeStyle = `hsla(${rp.hue}, 95%, 75%, ${rp.alpha})`;
+        ctx.strokeStyle = `hsla(${rp.hue}, 85%, 74%, ${rp.alpha})`;
         ctx.stroke();
       }
 

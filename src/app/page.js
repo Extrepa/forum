@@ -4,7 +4,6 @@ import { redirect } from 'next/navigation';
 import { getSessionUser } from '../lib/auth';
 import { getDb } from '../lib/db';
 import { isAdminUser, isDripNomad } from '../lib/admin';
-import { getStatsForUser } from '../lib/stats';
 import { assignUniqueColorsForPage, getUsernameColorIndex } from '../lib/usernameColor';
 import { getForumStrings } from '../lib/forum-texts';
 import { resolveSafeNextUrl } from '../lib/cors';
@@ -215,7 +214,34 @@ export default async function HomePage({ searchParams }) {
     ];
 
     let batchOut = null;
-    const statsPromise = getStatsForUser(db, user.id).catch(() => null);
+    // Single lightweight query for Home hero stats (replaces 29-query getStatsForUser to stay well under Worker limits)
+    const statsPromise = db.prepare(
+      `SELECT
+        (SELECT COUNT(*) FROM forum_threads WHERE author_user_id = ? AND (is_deleted = 0 OR is_deleted IS NULL))
+        + (SELECT COUNT(*) FROM posts WHERE author_user_id = ? AND (is_deleted = 0 OR is_deleted IS NULL))
+        + (SELECT COUNT(*) FROM music_posts WHERE author_user_id = ? AND (is_deleted = 0 OR is_deleted IS NULL))
+        + (SELECT COUNT(*) FROM projects WHERE author_user_id = ? AND (is_deleted = 0 OR is_deleted IS NULL))
+        + (SELECT COUNT(*) FROM events WHERE author_user_id = ? AND (is_deleted = 0 OR is_deleted IS NULL))
+        + (SELECT COUNT(*) FROM dev_logs WHERE author_user_id = ? AND (is_deleted = 0 OR is_deleted IS NULL))
+        + (SELECT COUNT(*) FROM timeline_updates WHERE author_user_id = ?) AS threadCount,
+        (SELECT COUNT(*) FROM forum_replies WHERE author_user_id = ? AND is_deleted = 0)
+        + (SELECT COUNT(*) FROM post_comments WHERE author_user_id = ? AND is_deleted = 0)
+        + (SELECT COUNT(*) FROM music_comments WHERE author_user_id = ? AND is_deleted = 0)
+        + (SELECT COUNT(*) FROM project_replies WHERE author_user_id = ? AND is_deleted = 0)
+        + (SELECT COUNT(*) FROM event_comments WHERE author_user_id = ? AND is_deleted = 0)
+        + (SELECT COUNT(*) FROM dev_log_comments WHERE author_user_id = ? AND is_deleted = 0)
+        + (SELECT COUNT(*) FROM timeline_comments WHERE author_user_id = ? AND is_deleted = 0) AS replyCount,
+        profile_views AS profileViews,
+        time_spent_minutes AS timeSpentMinutes,
+        profile_mood_text AS profileMoodText,
+        profile_mood_emoji AS profileMoodEmoji,
+        profile_headline AS profileHeadline
+       FROM users WHERE id = ?`
+    ).bind(
+      user.id, user.id, user.id, user.id, user.id, user.id, user.id,
+      user.id, user.id, user.id, user.id, user.id, user.id, user.id,
+      user.id
+    ).first().catch(() => null);
     try {
       batchOut = await db.batch(homeQueries.map((q) => db.prepare(q.sql)));
     } catch {

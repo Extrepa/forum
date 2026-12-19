@@ -91,9 +91,9 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
       await refreshNotifications();
     };
     run();
-    const id = setInterval(run, 45000);
+    const id = setInterval(run, 180000);
     const onVisibility = () => {
-      if (!document.hidden && Date.now() - lastFetchAt > 20000) {
+      if (!document.hidden && Date.now() - lastFetchAt > 60000) {
         run();
       }
     };
