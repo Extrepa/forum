@@ -251,7 +251,7 @@ export default function NotificationsMenu({
         </div>
       </div>
 
-      <div style={{ flex: '0 1 auto', overflowY: 'auto', overflowX: 'hidden', maxHeight: 'min(68vh, 560px)', marginBottom: '10px', position: 'relative', zIndex: 1 }}>
+      <div style={{ flex: '0 1 auto', overflowY: 'auto', overflowX: 'hidden', maxHeight: 'clamp(140px, calc(100dvh - 190px), 560px)', marginBottom: '10px', position: 'relative', zIndex: 1 }}>
         {!hasItems ? (
           <div className="muted" style={{ padding: '12px 10px', textAlign: 'center', overflowWrap: 'break-word', wordWrap: 'break-word', lineHeight: '1.4', fontSize: '12px' }}>No notifications yet.</div>
         ) : (
