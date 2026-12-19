@@ -1,9 +1,10 @@
 import { getDb } from '../../lib/db';
 import { getSessionUser } from '../../lib/auth';
-import { isDripNomad } from '../../lib/admin';
+import { isAdminUser, isDripNomad } from '../../lib/admin';
 import { getUsernameColorIndex, assignUniqueColorsForPage } from '../../lib/usernameColor';
 import Link from 'next/link';
 import PostMetaBar from '../../components/PostMetaBar';
+import GlobalNewPostButton from '../../components/GlobalNewPostButton';
 import { redirect } from 'next/navigation';
 import { formatEventDate, formatEventTime, isEventUpcoming, formatRelativeEventDate, formatDateTimeShort, getEventDayCompletionTimestamp } from '../../lib/dates';
 import Username from '../../components/Username';
@@ -36,7 +37,9 @@ export default async function FeedPage({ searchParams }) {
   
   const db = await getDb();
   const isSignedIn = true; // Always true after redirect check
+  const isAdmin = isAdminUser(user);
   const canViewNomads = isDripNomad(user);
+  const canCreate = Boolean(user && user.password_hash);
   const limitPerType = 10;
 
   const [announcements, threads, events, music, projects, posts, devlogs] = await Promise.all([
@@ -555,7 +558,14 @@ export default async function FeedPage({ searchParams }) {
                 : 'Recent activity across the portal.'}
             </p>
           </div>
-          <nav className="feed-sort-tabs" aria-label="Sort feed">
+          <div className="feed-header-controls">
+            <GlobalNewPostButton
+              label="New Post"
+              isAdmin={isAdmin}
+              canViewNomads={canViewNomads}
+              disabled={!canCreate}
+            />
+            <nav className="feed-sort-tabs" aria-label="Sort feed">
             <Link
               href="/feed?sort=recent"
               prefetch={false}
@@ -581,6 +591,7 @@ export default async function FeedPage({ searchParams }) {
               Top
             </Link>
           </nav>
+          </div>
         </div>
       </section>
 

@@ -7,6 +7,7 @@ import HeaderSetupBanner from './HeaderSetupBanner';
 import ForumLogo from './ForumLogo';
 import AvatarImage from './AvatarImage';
 import NotificationsMenu from './NotificationsMenu';
+import GlobalNewPostButton from './GlobalNewPostButton';
 import { useUiPrefs } from './UiPrefsProvider';
 import { getForumStrings } from '../lib/forum-texts';
 import { subscribeMediaQuery } from '../lib/mediaQueryListener';
@@ -339,7 +340,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
       <header className={`site-header ${isSignedIn ? '' : 'site-header--guest'} ${headerEasterOpen ? 'header--easter-egg' : ''}`.trim()}>
         <div className="site-header__inner">
         <div className="header-left">
-          <Link href="/" className="header-brand" ref={brandRef} aria-label="Errl Forum Home">
+          <Link href="/" prefetch={false} className="header-brand" ref={brandRef} aria-label="Errl Forum Home">
             <ForumLogo variant="header" as="span" showText={false} interactive={false} />
             <div className="header-brand-text">
               <h1 className="forum-title forum-title--header">Errl Forum</h1>
@@ -353,6 +354,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
             <nav className="header-nav" aria-label="Primary">
               <Link
                 href="/?home=1"
+                prefetch={false}
                 className={`header-nav-pill nav-pill-home ${isActivePath(pathname, '/') ? 'is-active' : ''}`}
                 aria-current={isActivePath(pathname, '/') ? 'page' : undefined}
                 title="Home"
@@ -362,6 +364,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
               </Link>
               <Link
                 href="/feed"
+                prefetch={false}
                 className={`header-nav-pill nav-pill-feed ${isActivePath(pathname, '/feed') ? 'is-active' : ''}`}
                 aria-current={isActivePath(pathname, '/feed') ? 'page' : undefined}
                 title="Feed"
@@ -586,6 +589,14 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
         <div className="header-right">
           {isSignedIn ? (
             <div className="header-avatar" ref={avatarRef}>
+              <GlobalNewPostButton
+                label="New Post"
+                compact={true}
+                isAdmin={isAdmin}
+                canViewNomads={user?.role === 'admin' || user?.role === 'drip_nomad'}
+                disabled={needsAccountSetup}
+                className="header-new-post-btn"
+              />
               <button
                 type="button"
                 className="header-icon-button header-icon-button--notifications header-icon-button--messages"

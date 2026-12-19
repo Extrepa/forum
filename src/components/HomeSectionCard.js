@@ -105,7 +105,7 @@ export default function HomeSectionCard({
               ) : (
                 <span className="section-card-empty-cta">The goo is quiet here - head in and post something.</span>
               )}
-              <Link href={href} className="home-section-card__section-link">
+              <Link href={href} prefetch={false} className="home-section-card__section-link">
                 Open section
               </Link>
             </div>
@@ -113,7 +113,7 @@ export default function HomeSectionCard({
               <ul className="home-section-card__recent-list">
                 {recentItems.slice(0, 3).map((item, idx) => (
                   <li key={`${item.href}-${idx}`} className="home-section-card__recent-item">
-                    <Link href={item.href} className="home-section-card__recent-link" suppressHydrationWarning>
+                    <Link href={item.href} prefetch={false} className="home-section-card__recent-link" suppressHydrationWarning>
                       {renderActivityDescription(item)} · <span suppressHydrationWarning>{item.timeAgo || 'just now'}</span>
                     </Link>
                   </li>
@@ -130,6 +130,7 @@ export default function HomeSectionCard({
     return (
       <Link
         href={href}
+        prefetch={false}
         className="list-item"
         style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}
       >
@@ -183,7 +184,7 @@ export default function HomeSectionCard({
           <ul className="home-section-card__recent-list">
             {recentItems.map((item, idx) => (
               <li key={`${item.href}-${idx}`} className="home-section-card__recent-item">
-                <Link href={item.href} className="home-section-card__recent-link" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} suppressHydrationWarning>
+                <Link href={item.href} prefetch={false} className="home-section-card__recent-link" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} suppressHydrationWarning>
                   {renderActivityDescription(item)} · <span suppressHydrationWarning>{item.timeAgo || 'just now'}</span>
                 </Link>
               </li>

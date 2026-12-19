@@ -11,6 +11,7 @@ import { getUsernameColorIndex } from '../lib/usernameColor';
 import { getDb } from '../lib/db';
 import ActiveTimeTracker from '../components/ActiveTimeTracker';
 import ClickTracker from '../components/ClickTracker';
+import PortalBackdrop from '../components/PortalBackdrop';
 
 export const metadata = {
   title: 'Errl Forum',
@@ -82,6 +83,7 @@ export default async function RootLayout({ children }) {
           initialInvertColors={!!user?.ui_invert_colors}
         >
           <BoomboxPrefsProvider>
+          <PortalBackdrop isSignedIn={isSignedIn} />
           <div className="site">
             <SiteHeader subtitle={strings.header.subtitle} isAdmin={isAdmin} isSignedIn={isSignedIn} user={user} needsAccountSetup={needsAccountSetup} />
             <ActiveTimeTracker enabled={isSignedIn} />

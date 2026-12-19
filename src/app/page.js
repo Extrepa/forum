@@ -3,11 +3,13 @@ import ClaimUsernameForm from '../components/ClaimUsernameForm';
 import { redirect } from 'next/navigation';
 import { getSessionUser } from '../lib/auth';
 import { getDb } from '../lib/db';
-import { isDripNomad } from '../lib/admin';
-import { assignUniqueColorsForPage } from '../lib/usernameColor';
+import { isAdminUser, isDripNomad } from '../lib/admin';
+import { getStatsForUser } from '../lib/stats';
+import { assignUniqueColorsForPage, getUsernameColorIndex } from '../lib/usernameColor';
 import { getForumStrings } from '../lib/forum-texts';
 import { resolveSafeNextUrl } from '../lib/cors';
 import HomeSectionsList from '../components/HomeSectionsList';
+import HomeWelcomeHero from '../components/HomeWelcomeHero';
 
 export const dynamic = 'force-dynamic';
 
@@ -67,6 +69,8 @@ export default async function HomePage({ searchParams }) {
   let sectionData = null;
   let sectionRecentLists = {};
   let guestPreview = null;
+  let userStats = null;
+  let latestForumPost = null;
 
   if (!hasUsername) {
     try {
@@ -211,11 +215,13 @@ export default async function HomePage({ searchParams }) {
     ];
 
     let batchOut = null;
+    const statsPromise = getStatsForUser(db, user.id).catch(() => null);
     try {
       batchOut = await db.batch(homeQueries.map((q) => db.prepare(q.sql)));
     } catch {
       batchOut = null;
     }
+    userStats = await statsPromise;
 
     let resolved;
     if (batchOut) {
@@ -1277,6 +1283,38 @@ export default async function HomePage({ searchParams }) {
   // Sort sections alphabetically by title
   sections.sort((a, b) => a.title.localeCompare(b.title));
 
+  // Derive the single most recent post across all visible sections for the collapsible Home preview
+  if (hasUsername) {
+    const candidates = [];
+    for (const sec of sections) {
+      const items = Array.isArray(sec.recentActivities) ? sec.recentActivities : [];
+      const firstPost = items.find((it) => it && it.type === 'post') || (sec.recentActivity?.type === 'post' ? sec.recentActivity : null);
+      if (firstPost && firstPost.createdAt) {
+        candidates.push({
+          section: sec.title,
+          title: firstPost.postTitle || firstPost.title || 'Untitled',
+          author: firstPost.postAuthor || firstPost.author || 'Unknown',
+          authorColorPreference: firstPost.postAuthorColorPreference ?? firstPost.authorColorPreference ?? null,
+          createdAt: Number(firstPost.createdAt) || 0,
+          timeAgo: firstPost.timeAgo || formatTimeAgo(firstPost.createdAt),
+          href: firstPost.href || sec.href,
+        });
+      }
+    }
+    candidates.sort((a, b) => b.createdAt - a.createdAt);
+    latestForumPost = candidates[0] || null;
+  }
+
+  const userColorIndex = hasUsername
+    ? getUsernameColorIndex(user.username, { preferredColorIndex: user.preferred_username_color_index })
+    : 0;
+  const latestAuthorColorIndex = latestForumPost
+    ? (usernameColorMap.get(latestForumPost.author) ?? getUsernameColorIndex(latestForumPost.author, { preferredColorIndex: latestForumPost.authorColorPreference }))
+    : 0;
+  const isAdmin = hasUsername ? isAdminUser(user) : false;
+  const canViewNomads = hasUsername ? isDripNomad(user) : false;
+  const canCreate = Boolean(user && user.password_hash);
+
   return (
     <div className="stack">
       {!hasUsername && (
@@ -1328,15 +1366,27 @@ export default async function HomePage({ searchParams }) {
       )}
 
       {hasUsername && (
-        <section className="card">
-          <h3 className="section-title" style={{ marginBottom: '10px' }}>
-            Explore Sections
-          </h3>
-          <HomeSectionsList
-            sections={sections}
-            usernameColorMap={usernameColorMap}
+        <>
+          <HomeWelcomeHero
+            user={user}
+            stats={userStats}
+            latestPost={latestForumPost}
+            usernameColorIndex={userColorIndex}
+            latestAuthorColorIndex={latestAuthorColorIndex}
+            isAdmin={isAdmin}
+            canViewNomads={canViewNomads}
+            canCreate={canCreate}
           />
-        </section>
+          <section className="card">
+            <h3 className="section-title" style={{ marginBottom: '10px' }}>
+              Explore Sections
+            </h3>
+            <HomeSectionsList
+              sections={sections}
+              usernameColorMap={usernameColorMap}
+            />
+          </section>
+        </>
       )}
     </div>
   );
