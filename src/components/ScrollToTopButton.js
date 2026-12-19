@@ -49,7 +49,8 @@ export default function ScrollToTopButton() {
           <ErrlFaceSvg
             className="scroll-to-top-face"
             pathClassName="scroll-to-top-path"
-            strokeWidth={3.2}
+            strokeWidth={1.5}
+            faceTransform="translate(50,-50) scale(.8)"
           />
           {[0, 1, 2, 3, 4].map((index) => (
             <svg

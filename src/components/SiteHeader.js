@@ -12,6 +12,20 @@ import { useUiPrefs } from './UiPrefsProvider';
 import { getForumStrings } from '../lib/forum-texts';
 import { subscribeMediaQuery } from '../lib/mediaQueryListener';
 
+const SECTION_INDEX_PATHS = new Set([
+  '/lobby',
+  '/announcements',
+  '/events',
+  '/music',
+  '/projects',
+  '/shitposts',
+  '/art-nostalgia',
+  '/bugs-rant',
+  '/devlog',
+  '/lore-memories',
+  '/nomads',
+]);
+
 function isActivePath(pathname, href) {
   if (!pathname) return false;
   if (href === '/') return pathname === '/';
@@ -569,13 +583,15 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                           >
                             <span className="header-library-item-label">About &amp; Lore ↗</span>
                           </a>
-                          <a
-                            href="https://errl.wtf/assets/"
-                            className="header-library-portal-link"
-                            title="Open Element &amp; UI Vault"
-                          >
-                            <span className="header-library-item-label">Element Vault ↗</span>
-                          </a>
+                          {(isAdmin || user?.role === 'drip_nomad') ? (
+                            <a
+                              href="https://errl.wtf/assets/"
+                              className="header-library-portal-link"
+                              title="Open Protected Element Vault (Admin &amp; Drip Nomad)"
+                            >
+                              <span className="header-library-item-label">Element Vault ↗</span>
+                            </a>
+                          ) : null}
                         </div>
                       </div>
                     </div>
@@ -589,14 +605,16 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
         <div className="header-right">
           {isSignedIn ? (
             <div className="header-avatar" ref={avatarRef}>
-              <GlobalNewPostButton
-                label="New Post"
-                compact={true}
-                isAdmin={isAdmin}
-                canViewNomads={user?.role === 'admin' || user?.role === 'drip_nomad'}
-                disabled={needsAccountSetup}
-                className="header-new-post-btn"
-              />
+              {!SECTION_INDEX_PATHS.has(pathname) ? (
+                <GlobalNewPostButton
+                  label="New Post"
+                  compact={true}
+                  isAdmin={isAdmin}
+                  canViewNomads={user?.role === 'admin' || user?.role === 'drip_nomad'}
+                  disabled={needsAccountSetup}
+                  className="header-new-post-btn"
+                />
+              ) : null}
               <button
                 type="button"
                 className="header-icon-button header-icon-button--notifications header-icon-button--messages"

@@ -87,7 +87,8 @@ export default function ForumLogo({
           <ErrlFaceSvg
             className="forum-logo-face"
             pathClassName="forum-logo-path"
-            strokeWidth={3.4}
+            strokeWidth={4}
+            faceTransform={variant === 'header' ? 'translate(38,-62) scale(.88)' : 'translate(50,-50) scale(.8)'}
             ariaHidden={false}
             ariaLabel="Errl Forum logo"
           />

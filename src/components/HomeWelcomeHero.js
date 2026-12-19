@@ -5,7 +5,6 @@ import Link from 'next/link';
 import AvatarImage from './AvatarImage';
 import ErrlFaceSvg from './ErrlFaceSvg';
 import Username from './Username';
-import GlobalNewPostButton from './GlobalNewPostButton';
 
 const RECENT_POST_OPEN_KEY = 'errl_home_recent_post_open';
 
@@ -81,7 +80,7 @@ export default function HomeWelcomeHero({
             />
           ) : (
             <span className="home-welcome-hero__avatar-fallback" aria-hidden="true">
-              <ErrlFaceSvg className="home-welcome-hero__avatar-svg" strokeWidth={3.2} />
+              <ErrlFaceSvg className="home-welcome-hero__avatar-svg" strokeWidth={2} />
             </span>
           )}
         </Link>
@@ -139,13 +138,6 @@ export default function HomeWelcomeHero({
         </div>
 
         <div className="home-welcome-hero__actions">
-          <GlobalNewPostButton
-            label="New Post"
-            isAdmin={isAdmin}
-            canViewNomads={canViewNomads}
-            disabled={!canCreate}
-            className="home-welcome-hero__new-post"
-          />
           <div className="home-welcome-hero__quick-links">
             <Link href={profileHref} prefetch={false} className="home-quick-link">Profile</Link>
             <Link href="/account?tab=profile&subtab=avatar" prefetch={false} className="home-quick-link">Avatar</Link>
