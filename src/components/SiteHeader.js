@@ -12,20 +12,6 @@ import { useUiPrefs } from './UiPrefsProvider';
 import { getForumStrings } from '../lib/forum-texts';
 import { subscribeMediaQuery } from '../lib/mediaQueryListener';
 
-const SECTION_INDEX_PATHS = new Set([
-  '/lobby',
-  '/announcements',
-  '/events',
-  '/music',
-  '/projects',
-  '/shitposts',
-  '/art-nostalgia',
-  '/bugs-rant',
-  '/devlog',
-  '/lore-memories',
-  '/nomads',
-]);
-
 function isActivePath(pathname, href) {
   if (!pathname) return false;
   if (href === '/') return pathname === '/';
@@ -605,16 +591,15 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
         <div className="header-right">
           {isSignedIn ? (
             <div className="header-avatar" ref={avatarRef}>
-              {!SECTION_INDEX_PATHS.has(pathname) ? (
-                <GlobalNewPostButton
-                  label="New Post"
-                  compact={true}
-                  isAdmin={isAdmin}
-                  canViewNomads={user?.role === 'admin' || user?.role === 'drip_nomad'}
-                  disabled={needsAccountSetup}
-                  className="header-new-post-btn"
-                />
-              ) : null}
+              <div id="site-header-page-actions" className="header-page-actions" />
+              <GlobalNewPostButton
+                label="New Post"
+                compact={true}
+                isAdmin={isAdmin}
+                canViewNomads={user?.role === 'admin' || user?.role === 'drip_nomad'}
+                disabled={needsAccountSetup}
+                className="header-new-post-btn"
+              />
               <button
                 type="button"
                 className="header-icon-button header-icon-button--notifications header-icon-button--messages"

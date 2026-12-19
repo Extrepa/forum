@@ -5,6 +5,7 @@ import { getUsernameColorIndex, assignUniqueColorsForPage } from '../../lib/user
 import Link from 'next/link';
 import PostMetaBar from '../../components/PostMetaBar';
 import FeedSortMenu from '../../components/FeedSortMenu';
+import HeaderActionSlot from '../../components/HeaderActionSlot';
 import { redirect } from 'next/navigation';
 import { formatEventDate, formatEventTime, isEventUpcoming, formatRelativeEventDate, formatDateTimeShort, getEventDayCompletionTimestamp } from '../../lib/dates';
 import Username from '../../components/Username';
@@ -544,6 +545,9 @@ export default async function FeedPage({ searchParams }) {
 
   return (
     <div className="stack">
+      <HeaderActionSlot>
+        <FeedSortMenu sortMode={sortMode} />
+      </HeaderActionSlot>
       <section className="card">
         <div className="feed-header-row section-intro">
           <div className="section-intro__meta">
@@ -555,9 +559,6 @@ export default async function FeedPage({ searchParams }) {
                 ? 'Most liked and discussed posts across the portal.'
                 : 'Recent activity across the portal.'}
             </p>
-          </div>
-          <div className="feed-header-controls">
-            <FeedSortMenu sortMode={sortMode} />
           </div>
         </div>
       </section>

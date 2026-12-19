@@ -11634,9 +11634,50 @@ main {
   gap: 6px;
 }
 
+/* Contextual page controls portaled into the top header bar */
+.header-page-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.header-page-actions:empty {
+  display: none;
+}
+
+.header-avatar:has(> .header-page-actions[data-replace-new-post="true"]:not(:empty)) > .header-new-post-btn {
+  display: none;
+}
+
+.header-page-actions .post-action-menu__trigger,
+.header-page-actions .feed-sort-menu__trigger {
+  height: 34px !important;
+  min-height: 34px !important;
+  min-width: 0 !important;
+  padding: 0 11px !important;
+  font-size: 12.5px !important;
+  border-radius: 999px !important;
+}
+
+@media (max-width: 760px) {
+  .header-page-actions .feed-sort-menu__prefix {
+    display: none;
+  }
+  .header-page-actions .post-action-menu__trigger,
+  .header-page-actions .feed-sort-menu__trigger {
+    padding: 0 9px !important;
+    font-size: 12px !important;
+  }
+}
+
 .section-intro {
   gap: 10px;
   align-items: center;
+}
+
+.section-intro__actions:empty {
+  display: none;
 }
 
 .page-top-row {

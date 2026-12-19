@@ -64,6 +64,16 @@ Completed a full performance, visual cohesion, UX, and Element Vault overhaul ac
   - Moved `.errl-portal-scroll-top` styles from `errlStaticPage.css` into `errlPortalHeader.css` (loaded on every subpage, fixing unstyled buttons on `/about/`, `/studio/`, and `/errl-designer/`) and added an iframe guard in `portal-header-scroll.mjs`.
   - Committed and deployed the unified `errl-designer/` consolidation + redirects + `archive/cleanup-20261219/` to `main` so Cloudflare Pages GitHub Auto-Deploy and local `portal:deploy` stay 100% in sync.
 
+### 7. Missing Post Detail Photos & Contextual Top-Header Controls
+- **Restored missing post photos on 6 detail pages**:
+  - Added `<Image src={/api/media/${post.image_key}} ... className="post-image" />` to `nostalgia/[id]`, `lore/[id]`, `memories/[id]`, `lore-memories/[id]`, `nomads/[id]`, and `rant/[id]` (which previously fetched `posts.image_key` and showed previews on category pages without rendering the photo on the post itself).
+  - Also wired up the missing `PostEditForm` edit modal on `rant/[id]` so rant posts and their attached images can be edited.
+- **Contextual Top-Header Action Slot (`HeaderActionSlot.js`, `SiteHeader.js`, `NewPostModalButton.js`, `PageTopRow.js`, `feed/page.js`, `globals.css`)**:
+  - Added a `#site-header-page-actions` portal slot in `SiteHeader` and removed the hardcoded `SECTION_INDEX_PATHS` exclusion.
+  - **Category pages**: Each category's `NewPostModalButton` now mounts into the top header slot (replacing the generic `+ New Post` button without duplicating it) while preserving each section's exact composer.
+  - **Post detail pages**: `PageTopRow` portals `Edit Post` (`PostActionMenu`) into the top header slot whenever the user can edit/moderate, giving the breadcrumb bar full width while keeping `+ New Post` for regular viewers.
+  - **Feed page**: Portaled `FeedSortMenu` into the top header slot alongside `+ New Post`, keeping the Feed intro card compact.
+
 ---
 
 ## Commits & Live Deployments

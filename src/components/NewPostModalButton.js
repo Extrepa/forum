@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import CreatePostModal from './CreatePostModal';
+import HeaderActionSlot from './HeaderActionSlot';
 
 export default function NewPostModalButton({
   label = 'New Post',
@@ -11,15 +12,34 @@ export default function NewPostModalButton({
   className = 'create-post-modal',
   maxWidth,
   maxHeight,
+  inHeader = true,
   children
 }) {
   const [open, setOpen] = useState(false);
 
+  const trigger = inHeader ? (
+    <HeaderActionSlot replaceNewPost>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        disabled={disabled}
+        className="global-new-post-btn global-new-post-btn--compact header-new-post-btn"
+        title={disabled ? 'Complete account setup to create posts' : label}
+        aria-label={label}
+      >
+        <span className="global-new-post-btn__plus" aria-hidden="true">+</span>
+        <span className="global-new-post-btn__label">{label}</span>
+      </button>
+    </HeaderActionSlot>
+  ) : (
+    <button type="button" onClick={() => setOpen(true)} disabled={disabled}>
+      {label}
+    </button>
+  );
+
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} disabled={disabled}>
-        {label}
-      </button>
+      {trigger}
       <CreatePostModal
         isOpen={open}
         onClose={() => setOpen(false)}

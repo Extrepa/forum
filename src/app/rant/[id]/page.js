@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import { getDb } from '../../../lib/db';
 import { getSessionUser } from '../../../lib/auth';
 import { isAdminUser, isDripNomad } from '../../../lib/admin';
@@ -207,6 +208,24 @@ export default async function RantDetailPage({ params, searchParams }) {
           (isAdmin || canEdit) ? (
             <PostActionMenu
               buttonLabel="Edit Post"
+              editModal={
+                <section className="card">
+                  <h3 className="section-title">Edit Post</h3>
+                  {editNotice ? <div className="notice">{editNotice}</div> : null}
+                  <PostEditForm
+                    action={`/api/posts/${id}`}
+                    initialData={{
+                      title: String(post.title || ''),
+                      body: String(post.body || ''),
+                      is_private: post.is_private ? 1 : 0,
+                      image_key: post.image_key ? String(post.image_key) : null
+                    }}
+                    titleLabel="Title"
+                    bodyLabel="Body"
+                    showImage={true}
+                  />
+                </section>
+              }
               rightChildren={canDelete ? (
                 <DeletePostButton
                   postId={post.id}
@@ -279,6 +298,18 @@ export default async function RantDetailPage({ params, searchParams }) {
           <span className="muted" style={{ fontSize: '12px', marginTop: '8px', display: 'block' }}>
             Comments locked
           </span>
+        ) : null}
+        {post.image_key ? (
+          <Image
+            src={`/api/media/${post.image_key}`}
+            alt=""
+            className="post-image"
+            width={1200}
+            height={800}
+            loading="lazy"
+            unoptimized
+            style={{ marginTop: '8px' }}
+          />
         ) : null}
         {post.body ? <div className="post-body" style={{ marginTop: '8px' }} dangerouslySetInnerHTML={{ __html: renderMarkdown(post.body) }} /> : null}
         {post.views !== undefined && post.views !== null && (

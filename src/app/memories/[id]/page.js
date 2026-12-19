@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import { getDb } from '../../../lib/db';
 import { getSessionUser } from '../../../lib/auth';
 import { renderMarkdown } from '../../../lib/markdown';
@@ -297,6 +298,18 @@ export default async function MemoriesDetailPage({ params, searchParams }) {
           <span className="muted" style={{ fontSize: '12px', marginTop: '8px', display: 'block' }}>
             Comments locked
           </span>
+        ) : null}
+        {post.image_key ? (
+          <Image
+            src={`/api/media/${post.image_key}`}
+            alt=""
+            className="post-image"
+            width={1200}
+            height={800}
+            loading="lazy"
+            unoptimized
+            style={{ marginTop: '8px' }}
+          />
         ) : null}
         {post.body ? <div className="post-body" style={{ marginTop: '8px' }} dangerouslySetInnerHTML={{ __html: renderMarkdown(post.body) }} /> : null}
         {post.views !== undefined && post.views !== null && (
