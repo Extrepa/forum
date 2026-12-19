@@ -50,6 +50,20 @@ Completed a full performance, visual cohesion, UX, and Element Vault overhaul ac
 - Archived all 24 generic CSS UI primitives (`ui-elements/example-01..24`) to `archive/assets-ui-elements/` and pruned redundant Remix/Minimal duplicates — leaving a curated **16-element Errl Vault**.
 - Gated `/assets/` to **Admin & Drip Nomad accounts** via live `getSession({ forceRefresh: true })` + `errl:session-changed` reactivity (removed the Cloudflare Pages Function that triggered same-zone Error 1042) and hid the `Element Vault ↗` link in the Forum Library menu for non-Admin/non-Nomad users.
 
+### 6. Cross-Site Ecosystem Uniformity, Glow Cleanup, Crisp Errl SVGs & Portal Subpage Backdrop
+- **Shared Portal Subpage Phone FX & Rising Bubbles Backdrop (`errl-portal/src/shared/scripts/portal-subpage-backdrop.mjs`, `portal-nav-visibility.mjs`, `errlStaticPage.css`, `errlDesignSystem.css`)**:
+  - Removed the diagonal stripes and loud per-section RGB washes across Portal subpages, unifying them onto the Main Portal's `#04060f` deep cosmic canvas + purple oil nebula + fine starfield + inset vignette.
+  - Auto-mounted the synced Phone FX + Fresnel soap-bubble Rising Bubbles layer on all Portal subpages (`/about/`, `/gallery/`, `/studio/`, `/assets/`, `/design/`, `/forum/`, `/errl-designer/`), skipping Portal Home (`#errlPanel`) and preview iframes.
+  - Added passive, non-interruptive pointer guards (ignoring `.box`, cards, canvases, SVGs, inputs, buttons, headers, drawers, and dialogs) so creative tools and menus work uninterrupted while open margin space remains interactive.
+- **Crisp Errl Face SVG Stroke Refinement (Both Repos)**:
+  - Standardized non-scaling stroke widths to **`1.25`** (`24–32px`: `ForumLogo.js` down from `4`, `ScrollToTopButton.js`, Portal Customize orb `index.html`, subpage Return-to-Top orb `portal-header-scroll.mjs`, Element Vault previews) and **`1.35`–`1.4`** (`ErrlFaceSvg.js` default, `HomeWelcomeHero.js`).
+  - Removed the blurring `drop-shadow(0 0 6px ...)` on `.errl-home-face` in `errlPortalHeader.css`.
+- **Cross-Site Glow Cleanup (`globals.css`, `errlPortalHeader.css`, `errlStaticPage.css`)**:
+  - Removed permanent idle neon halos on Portal `.errl-browse-trigger`, `.errl-account-trigger`, and `.errl-static-card`, and stripped muddy `14–24px` hover/collapsible blur clouds and double-ring shadows across Forum buttons, header icons, nav/sidebar links, action menus, list rows, and footer links.
+- **Return-to-Top Orb CSS & Unified Errl Designer Deployment**:
+  - Moved `.errl-portal-scroll-top` styles from `errlStaticPage.css` into `errlPortalHeader.css` (loaded on every subpage, fixing unstyled buttons on `/about/`, `/studio/`, and `/errl-designer/`) and added an iframe guard in `portal-header-scroll.mjs`.
+  - Committed and deployed the unified `errl-designer/` consolidation + redirects + `archive/cleanup-20261219/` to `main` so Cloudflare Pages GitHub Auto-Deploy and local `portal:deploy` stay 100% in sync.
+
 ---
 
 ## Commits & Live Deployments
@@ -60,17 +74,21 @@ Completed a full performance, visual cohesion, UX, and Element Vault overhaul ac
 - `b724af9` — `perf: cap AvatarCustomizer canvas & SVG filters, remove idle neon glows, tighten spacing, and add CSS rising bubbles`
 - `ae190e2` — `feat: uniform button sizes, portaled compact Sort menu, Main Portal backdrop, and interactive synced Rising Bubbles`
 - `b1a625a` — `perf: cut Home stats from 29 queries to 1, slash Worker polling, and match Main Portal Fresnel Rising Bubbles`
-- **Live Worker Version**: `04c2b2cc-a6cd-4c3a-abec-55a92916e8b8` (13 ms startup)
+- `1d3b939` — `docs: add 2026-12-19 Forum & Portal performance and UX wrap-up log`
+- `1c93610` — `chore: refine Errl Face SVG strokes and clean muddy hover glows`
+- **Live Worker Version**: `6946444c-ffd9-41b1-8dfd-46488d052247` (21 ms startup)
 
 ### Errl Portal (`errl-portal` → `https://errl.wtf/`)
 - `da8ee6d` — `feat: sync phone FX to forum, port arrowless Errl orb to customize & subpages, and add forum elements to vault`
 - `d1ec785` — `feat: restore authentic Errl face SVGs, archive generic UI primitives, and gate Element Vault to Admin/Nomad`
 - `9f48194` — `fix: recognize Admin/Nomad session on Element Vault by removing Cloudflare same-zone 1042 Pages Function`
 - `7c748bc` — `feat: sync Rising Bubbles mode and physics settings to Forum via errl_fx_v1 cookie`
-- **Live Pages Deployment**: `https://dcdbb5e5.errl-portal.pages.dev`
+- `9a21abd` — `feat: unify Portal subpage Phone FX backdrop, clean glows, and crisp Errl SVGs`
+- `bab9d51` — `fix: move Return-to-Top orb CSS to shared header and commit unified Errl Designer`
+- **Live Pages Deployment**: `https://15b00ac6.errl-portal.pages.dev` (plus matching GitHub Auto-Deploy on `main`)
 
 ---
 
 ## Optional Future Follow-Ups
 - **True edge-level Vault file blocking**: If you ever want direct URLs under `/assets/` blocked at the Cloudflare edge (not just the Vault UI), add a Cloudflare **Service Binding** from `errl-portal` Pages to the `errl-portal-forum` Worker so the Pages Function can call `/api/auth/me` without hitting Cloudflare's same-zone Error 1042.
-- **Uncommitted working-tree items noticed from parallel work**: `src/lib/markdown.js` + `05-Logs/Development/2026-12-10-development-post-14.md` in Forum, and `src/apps/static/pages/errl-designer/` + `archive/cleanup-20261219/` in Portal were left untouched.
+- **Uncommitted working-tree items noticed from parallel work**: `src/lib/markdown.js` + `05-Logs/Development/2026-12-10-development-post-14.md` in Forum remain untouched.
