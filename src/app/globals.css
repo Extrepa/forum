@@ -12277,7 +12277,7 @@ html[data-ui-color-mode='2'] .mobile-nav-drawer__sheet::before {
 .auth-form-container {
   display: flex;
   gap: 28px;
-  align-items: flex-start;
+  align-items: stretch;
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
@@ -12286,8 +12286,11 @@ html[data-ui-color-mode='2'] .mobile-nav-drawer__sheet::before {
 .guest-auth-intro {
   flex: 1 1 48%;
   min-width: 0;
-  padding-right: 26px;
+  padding-right: 28px;
   border-right: 1px solid rgba(52, 225, 255, 0.16);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .guest-auth-intro__sticky {
@@ -12311,8 +12314,10 @@ html[data-ui-color-mode='2'] .mobile-nav-drawer__sheet::before {
 }
 
 .guest-auth-intro__title {
-  margin-bottom: 12px;
-  font-size: 20px;
+  margin-bottom: clamp(12px, 1.4vw, 18px);
+  font-size: clamp(1.2rem, 1rem + 1.15vw, 1.85rem);
+  line-height: 1.15;
+  letter-spacing: -0.015em;
   border-bottom: none;
   padding-bottom: 0;
 }
@@ -12320,9 +12325,9 @@ html[data-ui-color-mode='2'] .mobile-nav-drawer__sheet::before {
 .guest-auth-intro__copy {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  line-height: 1.62;
-  font-size: 14px;
+  gap: clamp(11px, 1.3vw, 18px);
+  line-height: 1.68;
+  font-size: clamp(0.875rem, 0.78rem + 0.48vw, 1.08rem);
 }
 
 .guest-auth-intro__copy p {
@@ -12333,10 +12338,10 @@ html[data-ui-color-mode='2'] .mobile-nav-drawer__sheet::before {
   margin: 4px 0 0;
   padding-left: 18px;
   display: grid;
-  gap: 8px;
+  gap: clamp(8px, 1vw, 12px);
   color: rgba(214, 236, 252, 0.9);
-  font-size: 13.5px;
-  line-height: 1.45;
+  font-size: clamp(0.84rem, 0.77rem + 0.36vw, 1rem);
+  line-height: 1.5;
 }
 
 .guest-auth-panel {
