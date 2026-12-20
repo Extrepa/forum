@@ -12242,6 +12242,7 @@ html[data-ui-color-mode='2'] .mobile-nav-drawer__sheet::before {
   padding: 7px 10px;
   width: 100%;
   text-align: left;
+  white-space: nowrap;
   border-radius: 10px;
   border: 1px dashed rgba(52, 225, 255, 0.28);
   background: rgba(52, 225, 255, 0.06);

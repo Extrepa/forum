@@ -679,7 +679,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                           className="header-library-guest-note"
                           onClick={() => triggerGuestAuthMode('login')}
                         >
-                          Sign in for Feed, Lobby &amp; Events →
+                          Sign in for Feed &amp; Lobby →
                         </button>
                       ) : null}
                     </div>
