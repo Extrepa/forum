@@ -8,6 +8,7 @@ import ForumLogo from './ForumLogo';
 import AvatarImage from './AvatarImage';
 import NotificationsMenu from './NotificationsMenu';
 import GlobalNewPostButton from './GlobalNewPostButton';
+import Username from './Username';
 import { useUiPrefs } from './UiPrefsProvider';
 import { getForumStrings } from '../lib/forum-texts';
 import { subscribeMediaQuery } from '../lib/mediaQueryListener';
@@ -60,10 +61,13 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
   const [kebabOpen, setKebabOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileSearchValue, setMobileSearchValue] = useState('');
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
 
   const mobileDrawerRef = useRef(null);
   const mobileScrollerRef = useRef(null);
   const mobileSheetRef = useRef(null);
+  const mobileSearchInputRef = useRef(null);
+  const mobileStudioRef = useRef(null);
 
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [notifyUnreadCount, setNotifyUnreadCount] = useState(0);
@@ -130,6 +134,8 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
     setLibrarySearchValue('');
     setKebabOpen(false);
     setMobileMenuOpen(false);
+    setMobileSearchOpen(false);
+    setMobileStudioOpen(false);
     if (mobileDrawerRef.current?.open) {
       try { mobileDrawerRef.current.close(); } catch (_) {}
     }
@@ -382,6 +388,8 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
     } else {
       try { drawer.close(); } catch (_) {}
       setMobileMenuOpen(false);
+    setMobileSearchOpen(false);
+    setMobileStudioOpen(false);
     }
   }, []);
 
@@ -399,6 +407,8 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
         if (entry.intersectionRatio < visibleThreshold) {
           try { drawer.close(); } catch (_) {}
           setMobileMenuOpen(false);
+    setMobileSearchOpen(false);
+    setMobileStudioOpen(false);
         } else if (entry.intersectionRatio >= 0.99) {
           setMobileMenuOpen(true);
         }
@@ -423,6 +433,29 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
     };
   }, [isSignedIn]);
 
+  const scrollFoldIntoView = useCallback((el) => {
+    if (!el || typeof window === 'undefined') return;
+    window.requestAnimationFrame(() => {
+      try {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch (_) {}
+    });
+  }, []);
+
+  const handleMobileSearchToggle = useCallback(() => {
+    setMobileSearchOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        window.requestAnimationFrame(() => {
+          mobileSearchInputRef.current?.focus();
+        });
+      } else {
+        setMobileSearchValue('');
+      }
+      return next;
+    });
+  }, []);
+
   const handleMobileSearchSubmit = (event) => {
     event.preventDefault();
     const trimmed = mobileSearchValue.trim();
@@ -430,6 +463,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
     closeMobileDrawer();
     router.push(`/search?q=${encodeURIComponent(trimmed)}`);
     setMobileSearchValue('');
+    setMobileSearchOpen(false);
   };
 
   const handleSignOut = useCallback(async () => {
@@ -927,6 +961,8 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
               closeMobileDrawer();
             } else {
               setMobileMenuOpen(false);
+    setMobileSearchOpen(false);
+    setMobileStudioOpen(false);
             }
           }}
         >
@@ -937,27 +973,45 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                   <span className="mobile-nav-drawer__kicker">Errl Ecosystem</span>
                   <strong className="mobile-nav-drawer__title">Browse Portal &amp; Forum</strong>
                 </div>
-                <button
-                  type="button"
-                  className="mobile-nav-drawer__close"
-                  onClick={closeMobileDrawer}
-                  aria-label="Close browse menu"
-                  autoFocus
-                >
-                  ✕
-                </button>
+                <div className="mobile-nav-drawer__head-actions">
+                  <button
+                    type="button"
+                    className={`mobile-nav-drawer__icon-btn ${mobileSearchOpen ? 'is-active' : ''}`}
+                    onClick={handleMobileSearchToggle}
+                    aria-label={mobileSearchOpen ? 'Hide search' : 'Search forum'}
+                    aria-expanded={mobileSearchOpen ? 'true' : 'false'}
+                    title="Search"
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <circle cx="11" cy="11" r="8" />
+                      <path d="m21 21-4.35-4.35" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    className="mobile-nav-drawer__close"
+                    onClick={closeMobileDrawer}
+                    aria-label="Close browse menu"
+                    autoFocus
+                  >
+                    ✕
+                  </button>
+                </div>
               </div>
 
               <div className="mobile-nav-drawer__search-wrap">
-                <form className="mobile-nav-drawer__search" onSubmit={handleMobileSearchSubmit}>
-                  <input
-                    type="search"
-                    value={mobileSearchValue}
-                    onChange={(e) => setMobileSearchValue(e.target.value)}
-                    placeholder="Search posts, rooms, people…"
-                    aria-label="Search forum"
-                  />
-                </form>
+                {mobileSearchOpen ? (
+                  <form className="mobile-nav-drawer__search" onSubmit={handleMobileSearchSubmit}>
+                    <input
+                      ref={mobileSearchInputRef}
+                      type="search"
+                      value={mobileSearchValue}
+                      onChange={(e) => setMobileSearchValue(e.target.value)}
+                      placeholder="Search posts, rooms, people…"
+                      aria-label="Search forum"
+                    />
+                  </form>
+                ) : null}
 
                 {user?.username ? (
                   <div className="mobile-nav-mini">
@@ -979,7 +1033,12 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                     )}
                     <div className="mobile-nav-mini__body">
                       <span className="mobile-nav-mini__hi">
-                        Hi, <strong className="mobile-nav-mini__name">@{user.username}</strong>
+                        Hi,{' '}
+                        <Username
+                          name={user.username}
+                          preferredColorIndex={user.preferred_username_color_index}
+                          className="mobile-nav-mini__name"
+                        />
                       </span>
                       <div className="mobile-nav-mini__links">
                         <Link
@@ -1032,7 +1091,15 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                       type="button"
                       className={`mobile-nav-card mobile-nav-card--expand ${mobileStudioOpen ? 'is-open' : ''}`}
                       aria-expanded={mobileStudioOpen ? 'true' : 'false'}
-                      onClick={() => setMobileStudioOpen((prev) => !prev)}
+                      onClick={() => {
+                        setMobileStudioOpen((prev) => {
+                          const next = !prev;
+                          if (next) {
+                            window.requestAnimationFrame(() => scrollFoldIntoView(mobileStudioRef.current));
+                          }
+                          return next;
+                        });
+                      }}
                     >
                       <span className="mobile-nav-card__row">
                         <span className="mobile-nav-card__title">Studio</span>
@@ -1049,7 +1116,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                     </a>
                   </div>
                   {mobileStudioOpen ? (
-                    <div className="mobile-nav-studio-inline">
+                    <div className="mobile-nav-studio-inline" ref={mobileStudioRef}>
                       <a href="https://errl.wtf/studio/" className="mobile-nav-pill-link">Studio Hub ↗</a>
                       <a href="https://errl.wtf/errl-designer/" className="mobile-nav-pill-link">Errl Designer ↗</a>
                       <a href="https://errl.wtf/studio/limewire-simulator/" className="mobile-nav-pill-link">LimeWire ↗</a>
@@ -1078,7 +1145,12 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                     </Link>
                   </div>
 
-                  <details className="mobile-nav-fold" open>
+                  <details
+                    className="mobile-nav-fold"
+                    onToggle={(e) => {
+                      if (e.currentTarget.open) scrollFoldIntoView(e.currentTarget);
+                    }}
+                  >
                     <summary className="mobile-nav-fold__summary">
                       <span className="mobile-nav-fold__label">Forum Rooms</span>
                       <span className="mobile-nav-fold__count">{libraryLinks.length}</span>
@@ -1098,7 +1170,12 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                     </div>
                   </details>
 
-                  <details className="mobile-nav-fold">
+                  <details
+                    className="mobile-nav-fold"
+                    onToggle={(e) => {
+                      if (e.currentTarget.open) scrollFoldIntoView(e.currentTarget);
+                    }}
+                  >
                     <summary className="mobile-nav-fold__summary">
                       <span className="mobile-nav-fold__label">Account &amp; Messages</span>
                     </summary>

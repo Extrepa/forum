@@ -175,21 +175,22 @@ export default function GlobalNewPostButton({
           title="Create New Post"
           variant="wide"
         >
-          <div className="quick-post-section-picker" role="group" aria-label="Choose a section">
-            <span className="quick-post-section-picker__label">Post in:</span>
-            <div className="quick-post-section-picker__pills">
+          <div className="quick-post-section-picker">
+            <label htmlFor="quick-post-section-select" className="quick-post-section-picker__label">
+              Post in
+            </label>
+            <select
+              id="quick-post-section-select"
+              className="quick-post-section-select"
+              value={activeSection}
+              onChange={(e) => setSection(e.target.value)}
+            >
               {sections.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setSection(item.id)}
-                  className={`quick-post-section-pill${activeSection === item.id ? ' is-active' : ''}`}
-                  aria-pressed={activeSection === item.id}
-                >
+                <option key={item.id} value={item.id}>
                   {item.label}
-                </button>
+                </option>
               ))}
-            </div>
+            </select>
           </div>
           <div className="quick-post-composer-body" key={activeSection}>
             {renderComposer()}

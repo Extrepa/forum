@@ -234,7 +234,7 @@ export default function CreatePostModal({
           minHeight: 0,
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexShrink: 0 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: isMobile ? '12px' : '16px', flexShrink: 0 }}>
           {title && <h2 className="section-title" style={{ margin: 0 }}>{title}</h2>}
           <button
             onClick={requestClose}

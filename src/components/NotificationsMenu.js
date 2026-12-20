@@ -3,6 +3,25 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { postTypeLabel, postTypePath, contentTypeLabel, contentTypeViewPath } from '../lib/contentTypes';
+import { getUsernameColorIndex } from '../lib/usernameColor';
+
+function renderLabelWithColoredActor(label, actorUsername) {
+  if (!actorUsername || !label || !label.includes(actorUsername)) return label;
+  const idx = getUsernameColorIndex(actorUsername);
+  const parts = label.split(actorUsername);
+  return (
+    <>
+      {parts.map((part, i) => (
+        <span key={i}>
+          {part}
+          {i < parts.length - 1 ? (
+            <span className={`username username--${idx}`}>{actorUsername}</span>
+          ) : null}
+        </span>
+      ))}
+    </>
+  );
+}
 function formatTimeAgo(timestamp) {
   const now = Date.now();
   const diff = Math.max(0, now - Number(timestamp || 0));
@@ -406,7 +425,9 @@ export default function NotificationsMenu({
                 >
                   <div style={{ padding: '10px 2px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center', position: 'relative' }}>
-                      <span style={{ flex: 1, fontSize: '13px', lineHeight: '1.35', overflowWrap: 'break-word', wordWrap: 'break-word', minWidth: 0 }}>{label}</span>
+                      <span style={{ flex: 1, fontSize: '13px', lineHeight: '1.35', overflowWrap: 'break-word', wordWrap: 'break-word', minWidth: 0 }}>
+                        {renderLabelWithColoredActor(label, n.actor_username)}
+                      </span>
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
                         <span style={{ whiteSpace: 'nowrap', fontSize: '11px', color: 'var(--muted)', fontWeight: 500, background: 'transparent', border: 'none', padding: 0, margin: 0, borderRadius: 0, boxShadow: 'none', pointerEvents: 'none' }} suppressHydrationWarning>
                           {formatTimeAgo(n.created_at)}
