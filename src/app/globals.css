@@ -11045,6 +11045,9 @@ nav.feed-sort-tabs a.feed-sort-tab.is-active,
 }
 
 .quick-post-section-picker__label {
+  display: inline-flex !important;
+  width: auto !important;
+  margin: 0 !important;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -11056,6 +11059,7 @@ nav.feed-sort-tabs a.feed-sort-tab.is-active,
 
 .quick-post-section-select {
   flex: 1 1 auto;
+  width: 100%;
   min-width: 0;
   height: 36px;
   padding: 0 32px 0 12px;
@@ -11956,8 +11960,11 @@ html[data-ui-color-mode='2'] .mobile-nav-drawer__sheet::before {
 
 .mobile-nav-drawer__icon-btn,
 .mobile-nav-drawer__close {
-  width: 1.85rem;
-  height: 1.85rem;
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 0 !important;
+  padding: 0 !important;
   border-radius: 999px;
   border: 1px solid rgba(126, 200, 255, 0.25);
   background: rgba(18, 30, 56, 0.72);
@@ -11968,6 +11975,11 @@ html[data-ui-color-mode='2'] .mobile-nav-drawer__sheet::before {
   align-items: center;
   justify-content: center;
   transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.mobile-nav-drawer__icon-btn svg {
+  display: block;
+  flex-shrink: 0;
 }
 
 .mobile-nav-drawer__icon-btn:hover,
@@ -12063,22 +12075,30 @@ html[data-ui-color-mode='2'] .mobile-nav-drawer__sheet::before {
 }
 
 .mobile-nav-mini__links {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 0.3rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.28rem;
   width: 100%;
+  min-width: 0;
 }
 
 .mobile-nav-mini__chip {
-  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0 !important;
+  width: 100% !important;
   text-align: center;
   white-space: nowrap;
-  padding: 0.28rem 0.4rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0.28rem 0.3rem !important;
+  min-height: 26px !important;
   border-radius: 8px;
   border: 1px solid transparent;
   background: rgba(255, 255, 255, 0.07);
   color: rgba(238, 246, 255, 0.94);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 600;
   text-decoration: none;
   transition: background 0.2s ease, border-color 0.2s ease;

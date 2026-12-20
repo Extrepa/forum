@@ -1233,14 +1233,12 @@ export default function ClaimUsernameForm({ noCardWrapper = false }) {
                   setMode('signup');
                 }}
                 disabled={status.type === 'loading'}
+                className="ghost"
                 style={{
                   marginTop: '12px',
                   width: '100%',
-                  background: 'linear-gradient(135deg, rgba(255, 52, 245, 0.9), rgba(52, 225, 255, 0.9))',
-                  color: '#001018',
                   fontWeight: 600,
                   fontSize: '15px',
-                  boxShadow: '0 0 18px rgba(255, 52, 245, 0.45)'
                 }}
               >
                 Create an account
@@ -1498,14 +1496,12 @@ export default function ClaimUsernameForm({ noCardWrapper = false }) {
                   setMode('login');
                 }}
                 disabled={status.type === 'loading'}
+                className="ghost"
                 style={{
                   marginTop: '12px',
                   width: '100%',
-                  background: 'linear-gradient(135deg, rgba(255, 52, 245, 0.9), rgba(52, 225, 255, 0.9))',
-                  color: '#001018',
                   fontWeight: 600,
                   fontSize: '15px',
-                  boxShadow: '0 0 18px rgba(255, 52, 245, 0.45)'
                 }}
               >
                 Sign in instead
