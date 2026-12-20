@@ -4748,12 +4748,12 @@ textarea {
 
 button,
 .button {
-  border: none;
+  border: 1px solid color-mix(in srgb, var(--errl-accent, #34e1ff) 58%, transparent);
   border-radius: 999px;
   padding: 6px 14px;
   min-height: 34px;
-  background: linear-gradient(135deg, rgba(52, 225, 255, 0.9), rgba(255, 52, 245, 0.9));
-  color: #001018;
+  background: color-mix(in srgb, var(--errl-accent, #34e1ff) 18%, rgba(6, 18, 30, 0.92));
+  color: #f4faff;
   font-weight: 600;
   font-size: 13px;
   line-height: 1.2;
@@ -4768,7 +4768,9 @@ button,
 
 button:hover,
 .button:hover {
-  filter: brightness(1.08);
+  border-color: var(--errl-accent, #34e1ff);
+  background: color-mix(in srgb, var(--errl-accent, #34e1ff) 28%, rgba(6, 18, 30, 0.95));
+  color: #ffffff;
   box-shadow: none;
 }
 
@@ -10993,8 +10995,8 @@ nav.feed-sort-tabs a.feed-sort-tab.is-active,
 }
 
 .global-new-post-btn:hover:not(:disabled) {
-  border-color: rgba(52, 225, 255, 0.98);
-  background: linear-gradient(135deg, rgba(16, 64, 86, 0.96), rgba(46, 22, 72, 0.96));
+  border-color: var(--errl-accent, #34e1ff);
+  background: color-mix(in srgb, var(--errl-accent, #34e1ff) 24%, rgba(6, 18, 30, 0.95));
   transform: translateY(-1px);
 }
 
@@ -11724,15 +11726,25 @@ main {
 }
 
 @media (max-width: 860px) {
-  .site-header:not(.site-header--guest) {
+  .site-header {
     align-items: stretch !important;
   }
-  .site-header:not(.site-header--guest) .site-header__inner {
+  .site-header .site-header__inner {
     display: flex !important;
     width: 100% !important;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+  }
+  .site-header .header-brand .forum-logo-header {
+    display: inline-flex !important;
+    flex-shrink: 0;
+    min-width: 32px;
+    padding: 0;
+  }
+  .site-header .forum-logo-header .forum-logo-face-wrapper {
+    width: 32px;
+    height: 32px;
   }
   .site-header:not(.site-header--guest) .header-center {
     display: none !important;
