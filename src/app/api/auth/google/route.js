@@ -16,6 +16,7 @@ export async function GET(request) {
 
   const reqUrl = new URL(request.url);
   const safeNext = resolveSafeNextUrl(reqUrl.searchParams.get('next')) || '';
+  const intent = reqUrl.searchParams.get('intent') === 'link' ? 'link' : 'login';
 
   const state = generateRandomToken(24);
   const verifier = generateRandomToken(32);
@@ -36,7 +37,7 @@ export async function GET(request) {
   const response = NextResponse.redirect(googleAuthUrl.toString());
   response.cookies.set({
     name: OAUTH_COOKIE,
-    value: JSON.stringify({ state, verifier, next: safeNext }),
+    value: JSON.stringify({ state, verifier, next: safeNext, intent }),
     httpOnly: true,
     sameSite: 'lax',
     secure: isHttps,

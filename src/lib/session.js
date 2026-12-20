@@ -18,45 +18,68 @@ function resolveCookieDomain(request) {
   return undefined;
 }
 
-export async function getSessionToken() {
+export async function getSessionTokens() {
   const cookieStore = await cookies();
-  return cookieStore.get(COOKIE_NAME)?.value ?? null;
+  const all = typeof cookieStore.getAll === 'function' ? cookieStore.getAll(COOKIE_NAME) : [];
+  const seen = new Set();
+  const tokens = [];
+  for (const item of all) {
+    const val = String(item?.value || '').trim();
+    if (val && !seen.has(val)) {
+      seen.add(val);
+      tokens.push(val);
+    }
+  }
+  if (tokens.length === 0) {
+    const single = cookieStore.get(COOKIE_NAME)?.value;
+    if (single) tokens.push(single);
+  }
+  return tokens;
+}
+
+export async function getSessionToken() {
+  const tokens = await getSessionTokens();
+  return tokens[0] ?? null;
 }
 
 export function setSessionCookie(response, token, request = null) {
   const domain = resolveCookieDomain(request);
+  const maxAge = 60 * 60 * 24 * 365;
+
+  if (domain) {
+    // Expire any legacy host-only errl_forum_session cookie so it cannot shadow the .errl.wtf cookie
+    response.headers.append(
+      'Set-Cookie',
+      `${COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure`
+    );
+    response.headers.append(
+      'Set-Cookie',
+      `${COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; Domain=${domain}; Max-Age=${maxAge}; HttpOnly; SameSite=Lax; Secure`
+    );
+    return;
+  }
+
   response.cookies.set({
     name: COOKIE_NAME,
     value: token,
     httpOnly: true,
     sameSite: 'lax',
-    secure: Boolean(domain),
-    ...(domain ? { domain } : {}),
+    secure: false,
     path: '/',
-    maxAge: 60 * 60 * 24 * 365
+    maxAge
   });
 }
 
 export function clearSessionCookie(response, request = null) {
   const domain = resolveCookieDomain(request);
-  response.cookies.set({
-    name: COOKIE_NAME,
-    value: '',
-    httpOnly: true,
-    sameSite: 'lax',
-    path: '/',
-    maxAge: 0
-  });
+  response.headers.append(
+    'Set-Cookie',
+    `${COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax${domain ? '; Secure' : ''}`
+  );
   if (domain) {
-    response.cookies.set({
-      name: COOKIE_NAME,
-      value: '',
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: true,
-      domain,
-      path: '/',
-      maxAge: 0
-    });
+    response.headers.append(
+      'Set-Cookie',
+      `${COOKIE_NAME}=; Path=/; Domain=${domain}; Max-Age=0; HttpOnly; SameSite=Lax; Secure`
+    );
   }
 }

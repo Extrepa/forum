@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { getDb } from '../../../../../lib/db';
+import { getSessionUser } from '../../../../../lib/auth';
 import { createToken } from '../../../../../lib/tokens';
 import { setSessionCookie } from '../../../../../lib/session';
 import { normalizeEmail } from '../../../../../lib/passwords';
@@ -91,6 +92,29 @@ export async function GET(request) {
     }
 
     const db = await getDb();
+
+    // Explicit account linking flow from Account Settings (/api/auth/google?intent=link)
+    if (saved.intent === 'link') {
+      const currentUser = await getSessionUser();
+      if (!currentUser) {
+        return failRedirect('google_link_requires_login');
+      }
+      const existingOwner = await db
+        .prepare('SELECT id FROM users WHERE google_sub = ? AND id != ?')
+        .bind(googleSub, currentUser.id)
+        .first()
+        .catch(() => null);
+      if (existingOwner) {
+        const res = NextResponse.redirect(`${baseUrl}/account?tab=account&google_link_error=already_linked`);
+        res.cookies.set({ name: OAUTH_COOKIE, value: '', path: '/', maxAge: 0 });
+        return res;
+      }
+      await db.prepare('UPDATE users SET google_sub = ? WHERE id = ?').bind(googleSub, currentUser.id).run();
+      const res = NextResponse.redirect(`${baseUrl}/account?tab=account&google_linked=1`);
+      res.cookies.set({ name: OAUTH_COOKIE, value: '', path: '/', maxAge: 0 });
+      return res;
+    }
+
     let user = null;
 
     // 1. Match by google_sub first

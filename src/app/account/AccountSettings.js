@@ -565,6 +565,46 @@ export default function AccountSettings({ user: initialUser }) {
   const [user, setUser] = useState(initialUser);
   const [openPanel, setOpenPanel] = useState('none');
   const [saving, setSaving] = useState(false);
+  const [googleOAuthEnabled, setGoogleOAuthEnabled] = useState(false);
+  const [googleLinked, setGoogleLinked] = useState(Boolean(user?.google_sub));
+  const [hasLocalPassword, setHasLocalPassword] = useState(
+    Boolean(user?.password_hash && user.password_hash !== 'oauth_google_only')
+  );
+
+  useEffect(() => {
+    fetch('/api/auth/google/status', { method: 'GET', cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data) setGoogleOAuthEnabled(Boolean(data.enabled));
+      })
+      .catch(() => {});
+
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('google_linked') === '1') {
+        setGoogleLinked(true);
+        setStatus({ type: 'success', message: 'Google account connected! You can now sign in with Google anytime.', context: 'global' });
+      } else if (params.get('google_link_error') === 'already_linked') {
+        setStatus({ type: 'error', message: 'That Google account is already linked to another Errl Forum user.', context: 'global' });
+      }
+    }
+  }, []);
+
+  const handleDisconnectGoogle = async () => {
+    setSaving(true);
+    setStatus({ type: 'idle', message: null, context: 'global' });
+    try {
+      const res = await fetch('/api/auth/google/unlink', { method: 'POST' });
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error || 'Unable to disconnect Google.');
+      setGoogleLinked(false);
+      setStatus({ type: 'success', message: 'Google account disconnected.', context: 'global' });
+    } catch (err) {
+      setStatus({ type: 'error', message: err.message, context: 'global' });
+    } finally {
+      setSaving(false);
+    }
+  };
   const [status, setStatus] = useState({ type: 'idle', message: null, context: 'global' });
 
   // Use useEffect to update user if initialUser changes (e.g. parent refetch)
@@ -742,6 +782,7 @@ export default function AccountSettings({ user: initialUser }) {
         const data = await res.json();
         throw new Error(data.error || 'Failed to change password');
       }
+      setHasLocalPassword(true);
       setOpenPanel('none');
       setStatus({ type: 'success', message: 'Password updated.', context: 'global' });
     } catch (err) {
@@ -892,6 +933,55 @@ export default function AccountSettings({ user: initialUser }) {
               <Row label="Signed in as" right={<Username name={user.username} colorIndex={colorIndex} />} />
               <Row label="Email" right={<span className="muted">{user.email}</span>} />
               <Row label="Phone" right={<span className="muted">{user.phone || 'Not added'}</span>} />
+              {(googleOAuthEnabled || googleLinked) && (
+                <Row
+                  label="Google Sign-In"
+                  right={
+                    googleLinked ? (
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                        <span style={{ color: '#7fffd4', fontSize: '12px', fontWeight: 600 }}>Connected</span>
+                        {hasLocalPassword ? (
+                          <button
+                            type="button"
+                            onClick={handleDisconnectGoogle}
+                            disabled={saving}
+                            style={{
+                              fontSize: '11.5px',
+                              padding: '3px 8px',
+                              borderRadius: '999px',
+                              border: '1px solid rgba(255, 130, 150, 0.35)',
+                              background: 'rgba(255, 90, 120, 0.1)',
+                              color: '#ffb4c2',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            Disconnect
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : (
+                      <a
+                        href="/api/auth/google?intent=link&next=/account?tab=account"
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          fontSize: '12px',
+                          fontWeight: 600,
+                          padding: '4px 10px',
+                          borderRadius: '999px',
+                          border: '1px solid rgba(52, 225, 255, 0.45)',
+                          background: 'rgba(52, 225, 255, 0.12)',
+                          color: '#eef9ff',
+                          textDecoration: 'none',
+                        }}
+                      >
+                        Connect Google
+                      </a>
+                    )
+                  }
+                />
+              )}
             </div>
             <Divider />
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>

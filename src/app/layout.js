@@ -73,6 +73,18 @@ export default async function RootLayout({ children }) {
     });
   }
 
+  const headerUser = user
+    ? {
+        id: user.id,
+        username: user.username,
+        role: user.role,
+        avatar_key: user.avatar_key ?? null,
+        preferred_username_color_index: user.preferred_username_color_index ?? null,
+        profile_mood_text: user.profile_mood_text ?? '',
+        profile_mood_emoji: user.profile_mood_emoji ?? '',
+      }
+    : null;
+
   return (
     <html lang="en">
       <body>
@@ -85,7 +97,7 @@ export default async function RootLayout({ children }) {
           <BoomboxPrefsProvider>
           <PortalBackdrop isSignedIn={isSignedIn} />
           <div className="site">
-            <SiteHeader subtitle={strings.header.subtitle} isAdmin={isAdmin} isSignedIn={isSignedIn} user={user} needsAccountSetup={needsAccountSetup} />
+            <SiteHeader subtitle={strings.header.subtitle} isAdmin={isAdmin} isSignedIn={isSignedIn} user={headerUser} needsAccountSetup={needsAccountSetup} />
             <ActiveTimeTracker enabled={isSignedIn} />
             <ClickTracker />
             <main>{children}</main>

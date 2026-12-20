@@ -1,15 +1,10 @@
 import { cache } from 'react';
 import { getDb } from './db';
-import { getSessionToken } from './session';
+import { getSessionTokens } from './session';
 
 const memoize = typeof cache === 'function' ? cache : (fn) => fn;
 
-export const getSessionUser = memoize(async function getSessionUser() {
-  const token = await getSessionToken();
-  if (!token) {
-    return null;
-  }
-  const db = await getDb();
+async function lookupSessionUserByToken(db, token) {
   try {
     // Try with all columns including preferred_username_color_index and last_seen
     const user = await db
@@ -159,6 +154,19 @@ export const getSessionUser = memoize(async function getSessionUser() {
       }
     }
   }
+}
+
+export const getSessionUser = memoize(async function getSessionUser() {
+  const tokens = await getSessionTokens();
+  if (!tokens.length) {
+    return null;
+  }
+  const db = await getDb();
+  for (const token of tokens) {
+    const found = await lookupSessionUserByToken(db, token);
+    if (found) return found;
+  }
+  return null;
 });
 
 /**
