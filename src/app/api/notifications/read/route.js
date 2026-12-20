@@ -1,18 +1,29 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '../../../../lib/db';
 import { getSessionUser } from '../../../../lib/auth';
+import { corsPreflight, getCorsHeaders, rejectDisallowedOrigin } from '../../../../lib/cors';
+
+const CORS_OPTS = { methods: 'POST, OPTIONS', credentials: true };
+
+export async function OPTIONS(request) {
+  return corsPreflight(request, CORS_OPTS);
+}
 
 export async function POST(request) {
+  const originError = rejectDisallowedOrigin(request, CORS_OPTS);
+  if (originError) return originError;
+  const headers = getCorsHeaders(request, CORS_OPTS);
+
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers });
   }
 
   let payload = {};
   try {
     payload = await request.json();
   } catch (error) {
-    return NextResponse.json({ error: 'Invalid request.' }, { status: 400 });
+    return NextResponse.json({ error: 'Invalid request.' }, { status: 400, headers });
   }
 
   const db = await getDb();
@@ -34,7 +45,7 @@ export async function POST(request) {
   } else {
     const id = String(payload.id || '').trim();
     if (!id) {
-      return NextResponse.json({ error: 'Missing notification id.' }, { status: 400 });
+      return NextResponse.json({ error: 'Missing notification id.' }, { status: 400, headers });
     }
     try {
       await db
@@ -55,6 +66,6 @@ export async function POST(request) {
     .bind(user.id)
     .first();
 
-  return NextResponse.json({ ok: true, unreadCount: unread?.count || 0 });
+  return NextResponse.json({ ok: true, unreadCount: unread?.count || 0 }, { headers });
 }
 

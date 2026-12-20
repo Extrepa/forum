@@ -166,9 +166,6 @@ export default function NotificationsMenu({
     <div
       className="neon-outline-card notifications-popover notifications-popover-errl"
       style={{
-        position: 'absolute',
-        right: 0,
-        top: 'calc(100% + 8px)',
         zIndex: 1100,
         padding: '12px 14px',
         height: 'auto',
