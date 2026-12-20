@@ -98,13 +98,26 @@ export default async function HomePage({ searchParams }) {
         `SELECT projects.id, projects.title, projects.created_at, users.username AS author, users.preferred_username_color_index AS author_color_preference FROM projects JOIN users ON users.id = projects.author_user_id WHERE projects.moved_to_id IS NULL AND (projects.is_hidden = 0 OR projects.is_hidden IS NULL) AND (projects.is_deleted = 0 OR projects.is_deleted IS NULL) ORDER BY projects.created_at DESC LIMIT 3`,
         `SELECT posts.id, posts.type, posts.title, posts.created_at, users.username AS author, users.preferred_username_color_index AS author_color_preference FROM posts JOIN users ON users.id = posts.author_user_id WHERE posts.type IN ('art','nostalgia','lore','memories') AND (posts.is_private = 0 OR posts.is_private IS NULL) AND (posts.visibility_scope IS NULL OR posts.visibility_scope = 'members') AND (posts.is_hidden = 0 OR posts.is_hidden IS NULL) AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL) ORDER BY posts.created_at DESC LIMIT 4`,
         `SELECT dev_logs.id, dev_logs.title, dev_logs.created_at, users.username AS author, users.preferred_username_color_index AS author_color_preference FROM dev_logs JOIN users ON users.id = dev_logs.author_user_id WHERE (dev_logs.is_hidden = 0 OR dev_logs.is_hidden IS NULL) AND (dev_logs.is_deleted = 0 OR dev_logs.is_deleted IS NULL) ORDER BY dev_logs.created_at DESC LIMIT 2`,
+        `SELECT username, preferred_username_color_index, last_seen, profile_mood_emoji, profile_mood_text FROM users WHERE (is_deleted = 0 OR is_deleted IS NULL) AND last_seen IS NOT NULL ORDER BY last_seen DESC LIMIT 3`,
+        `SELECT username, preferred_username_color_index, created_at FROM users WHERE (is_deleted = 0 OR is_deleted IS NULL) ORDER BY created_at DESC LIMIT 1`,
+        `SELECT
+          (SELECT COUNT(*) FROM timeline_updates WHERE is_deleted = 0 OR is_deleted IS NULL)
+          + (SELECT COUNT(*) FROM forum_threads WHERE is_deleted = 0 OR is_deleted IS NULL)
+          + (SELECT COUNT(*) FROM events WHERE is_deleted = 0 OR is_deleted IS NULL)
+          + (SELECT COUNT(*) FROM music_posts WHERE is_deleted = 0 OR is_deleted IS NULL)
+          + (SELECT COUNT(*) FROM projects WHERE is_deleted = 0 OR is_deleted IS NULL)
+          + (SELECT COUNT(*) FROM posts WHERE is_deleted = 0 OR is_deleted IS NULL)
+          + (SELECT COUNT(*) FROM dev_logs WHERE is_deleted = 0 OR is_deleted IS NULL) AS count`,
       ];
       let memberCount = 0;
+      let totalPostsCount = 0;
       let recentAnn = [];
       let recentMusic = [];
       let recentProjects = [];
       let recentArt = [];
       let recentDev = [];
+      let activeUsers = [];
+      let newestMember = null;
       try {
         const gBatch = await db.batch(guestSql.map((s) => db.prepare(s)));
         memberCount = Number(gBatch[0]?.results?.[0]?.count || 0);
@@ -113,15 +126,23 @@ export default async function HomePage({ searchParams }) {
         recentProjects = gBatch[3]?.results || [];
         recentArt = gBatch[4]?.results || [];
         recentDev = gBatch[5]?.results || [];
+        activeUsers = gBatch[6]?.results || [];
+        newestMember = gBatch[7]?.results?.[0] || null;
+        totalPostsCount = Number(gBatch[8]?.results?.[0]?.count || 0);
       } catch {
-        [memberCount, recentAnn, recentMusic, recentProjects, recentArt, recentDev] = await Promise.all([
+        let newestRows = [];
+        [memberCount, recentAnn, recentMusic, recentProjects, recentArt, recentDev, activeUsers, newestRows, totalPostsCount] = await Promise.all([
           safeCountGuest(guestSql[0]),
           safeAllGuest(guestSql[1]),
           safeAllGuest(guestSql[2]),
           safeAllGuest(guestSql[3]),
           safeAllGuest(guestSql[4]),
           safeAllGuest(guestSql[5]),
+          safeAllGuest(guestSql[6]),
+          safeAllGuest(guestSql[7]),
+          safeCountGuest(guestSql[8]),
         ]);
+        newestMember = newestRows[0] || null;
       }
       const recentItems = [
         ...recentAnn.map((r) => ({ section: 'Announcement', title: r.title || 'Update', author: r.author, authorColorPreference: r.author_color_preference ?? null, createdAt: r.created_at, href: `/announcements/${r.id}` })),
@@ -133,7 +154,7 @@ export default async function HomePage({ searchParams }) {
         .filter((x) => x.createdAt)
         .sort((a, b) => Number(b.createdAt) - Number(a.createdAt))
         .slice(0, 6);
-      guestPreview = { memberCount, recentItems };
+      guestPreview = { memberCount, totalPostsCount, activeUsers, newestMember, recentItems };
     } catch {
       guestPreview = null;
     }
@@ -1355,18 +1376,57 @@ export default async function HomePage({ searchParams }) {
                     Live inside the Errl Forum
                   </h3>
                   <p className="muted" style={{ margin: 0, fontSize: '13px' }}>
-                    {guestPreview.memberCount > 0 ? `${guestPreview.memberCount} members` : 'Active community'} · Custom Errl avatars, Boombox music threads, events &amp; RSVPs, lore, and devlogs.
+                    Click any post below to peek inside, or sign in to join the conversation.
                   </p>
                 </div>
                 <a href="#auth-panel" className="guest-pulse-pill">Sign in to jump in ↑</a>
               </div>
-              <div className="guest-public-rooms" aria-label="Browse public sections">
-                <Link href="/announcements" className="feed-sort-tab">Announcements</Link>
-                <Link href="/art-nostalgia" className="feed-sort-tab">Art &amp; Nostalgia</Link>
-                <Link href="/music" className="feed-sort-tab">Music</Link>
-                <Link href="/projects" className="feed-sort-tab">Projects</Link>
-                <Link href="/lore-memories" className="feed-sort-tab">Lore &amp; Memories</Link>
-                <Link href="/devlog" className="feed-sort-tab">Development</Link>
+              <div className="guest-pulse-vitals" aria-label="Live community activity">
+                {guestPreview.activeUsers?.length > 0 ? (
+                  <div className="guest-pulse-vital-chip guest-pulse-vital-chip--live">
+                    <span className="guest-pulse-dot" aria-hidden="true" />
+                    <span>
+                      <Username
+                        name={guestPreview.activeUsers[0].username}
+                        preferredColorIndex={guestPreview.activeUsers[0].preferred_username_color_index ?? null}
+                      />{' '}
+                      active {formatTimeAgo(guestPreview.activeUsers[0].last_seen)}
+                    </span>
+                  </div>
+                ) : null}
+                {guestPreview.activeUsers?.find((u) => u.profile_mood_text || u.profile_mood_emoji) ? (() => {
+                  const moodUser = guestPreview.activeUsers.find((u) => u.profile_mood_text || u.profile_mood_emoji);
+                  return (
+                    <div className="guest-pulse-vital-chip">
+                      <span>
+                        <Username
+                          name={moodUser.username}
+                          preferredColorIndex={moodUser.preferred_username_color_index ?? null}
+                        />
+                        {': '}
+                        {moodUser.profile_mood_emoji ? `${moodUser.profile_mood_emoji} ` : ''}
+                        {moodUser.profile_mood_text || ''}
+                      </span>
+                    </div>
+                  );
+                })() : null}
+                {guestPreview.newestMember?.username ? (
+                  <div className="guest-pulse-vital-chip">
+                    <span className="muted">Newest member:</span>{' '}
+                    <Username
+                      name={guestPreview.newestMember.username}
+                      preferredColorIndex={guestPreview.newestMember.preferred_username_color_index ?? null}
+                    />
+                  </div>
+                ) : null}
+                <div className="guest-pulse-vital-chip">
+                  <span>
+                    <strong>{guestPreview.memberCount}</strong> members
+                    {guestPreview.totalPostsCount > 0 ? (
+                      <> · <strong>{guestPreview.totalPostsCount}</strong> posts</>
+                    ) : null}
+                  </span>
+                </div>
               </div>
               <div className="list list--tight">
                 {guestPreview.recentItems.map((item, idx) => (

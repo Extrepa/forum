@@ -1358,7 +1358,6 @@ export default function ClaimUsernameForm({ noCardWrapper = false }) {
       <div className="auth-form-container">
         <div className="guest-auth-intro">
           <div className="guest-auth-intro__sticky">
-            <span className="guest-auth-eyebrow">Errl Community</span>
             <h2 className="section-title guest-auth-intro__title">Welcome to the Errl Forum</h2>
             {mode === 'login' ? (
               <div className="guest-auth-intro__copy muted">

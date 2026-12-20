@@ -12399,8 +12399,19 @@ html[data-ui-color-mode='2'] .mobile-nav-drawer__sheet::before {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
+  gap: 12px;
+  flex-wrap: nowrap;
+  width: 100%;
+}
+
+.auth-field__label-row label,
+.auth-field__label-row .auth-inline-link {
+  width: auto !important;
+  display: inline-flex !important;
+  align-items: center;
+  margin: 0;
+  white-space: nowrap;
+  flex: 0 0 auto;
 }
 
 .auth-field label,
@@ -12589,6 +12600,41 @@ a.guest-pulse-pill:hover {
 .guest-pulse-meta {
   font-size: 12px;
   margin-top: 4px;
+}
+
+.guest-pulse-vitals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.guest-pulse-vital-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(52, 225, 255, 0.2);
+  background: rgba(5, 18, 28, 0.72);
+  font-size: 12px;
+  line-height: 1.25;
+  color: rgba(226, 242, 255, 0.9);
+}
+
+.guest-pulse-vital-chip--live {
+  border-color: rgba(66, 245, 167, 0.34);
+  background: rgba(16, 44, 38, 0.55);
+}
+
+.guest-pulse-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #42f5a7;
+  box-shadow: 0 0 8px rgba(66, 245, 167, 0.8);
+  flex: 0 0 auto;
 }
 
 .auth-oauth-block {
