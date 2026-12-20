@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '../../../../lib/db';
 import { corsPreflight, getCorsHeaders } from '../../../../lib/cors';
+import { getAvatarUrl } from '../../../../lib/media';
 
 export const dynamic = 'force-dynamic';
 
@@ -56,7 +57,13 @@ export async function GET(request) {
       safeAll(
         db,
         `SELECT timeline_updates.id, timeline_updates.title, timeline_updates.created_at,
-                users.username AS author
+                users.username AS author,
+                users.preferred_username_color_index AS author_color_index,
+                users.role AS author_role,
+                users.avatar_key AS author_avatar_key,
+                users.profile_mood_text AS author_mood_text,
+                users.profile_mood_emoji AS author_mood_emoji,
+                users.profile_show_role AS author_show_role
          FROM timeline_updates
          JOIN users ON users.id = timeline_updates.author_user_id
          WHERE timeline_updates.moved_to_id IS NULL
@@ -68,7 +75,13 @@ export async function GET(request) {
       safeAll(
         db,
         `SELECT music_posts.id, music_posts.title, music_posts.created_at,
-                users.username AS author
+                users.username AS author,
+                users.preferred_username_color_index AS author_color_index,
+                users.role AS author_role,
+                users.avatar_key AS author_avatar_key,
+                users.profile_mood_text AS author_mood_text,
+                users.profile_mood_emoji AS author_mood_emoji,
+                users.profile_show_role AS author_show_role
          FROM music_posts
          JOIN users ON users.id = music_posts.author_user_id
          WHERE music_posts.moved_to_id IS NULL
@@ -80,7 +93,13 @@ export async function GET(request) {
       safeAll(
         db,
         `SELECT projects.id, projects.title, projects.created_at,
-                users.username AS author
+                users.username AS author,
+                users.preferred_username_color_index AS author_color_index,
+                users.role AS author_role,
+                users.avatar_key AS author_avatar_key,
+                users.profile_mood_text AS author_mood_text,
+                users.profile_mood_emoji AS author_mood_emoji,
+                users.profile_show_role AS author_show_role
          FROM projects
          JOIN users ON users.id = projects.author_user_id
          WHERE projects.moved_to_id IS NULL
@@ -92,7 +111,13 @@ export async function GET(request) {
       safeAll(
         db,
         `SELECT dev_logs.id, dev_logs.title, dev_logs.created_at,
-                users.username AS author
+                users.username AS author,
+                users.preferred_username_color_index AS author_color_index,
+                users.role AS author_role,
+                users.avatar_key AS author_avatar_key,
+                users.profile_mood_text AS author_mood_text,
+                users.profile_mood_emoji AS author_mood_emoji,
+                users.profile_show_role AS author_show_role
          FROM dev_logs
          JOIN users ON users.id = dev_logs.author_user_id
          WHERE (dev_logs.is_hidden = 0 OR dev_logs.is_hidden IS NULL)
@@ -103,7 +128,13 @@ export async function GET(request) {
       safeAll(
         db,
         `SELECT posts.id, posts.type, posts.title, posts.created_at,
-                users.username AS author
+                users.username AS author,
+                users.preferred_username_color_index AS author_color_index,
+                users.role AS author_role,
+                users.avatar_key AS author_avatar_key,
+                users.profile_mood_text AS author_mood_text,
+                users.profile_mood_emoji AS author_mood_emoji,
+                users.profile_show_role AS author_show_role
          FROM posts
          JOIN users ON users.id = posts.author_user_id
          WHERE posts.type IN ('art', 'nostalgia', 'lore', 'memories')
@@ -133,39 +164,52 @@ export async function GET(request) {
     const typeLabel = (t) =>
       ({ art: 'Art', nostalgia: 'Nostalgia', lore: 'Lore', memories: 'Memories' }[t] || t);
 
+    const mapAuthor = (r) => ({
+      author: r.author,
+      authorColorIndex:
+        r.author_color_index !== null && r.author_color_index !== undefined
+          ? Number(r.author_color_index)
+          : null,
+      authorRole: r.author_role || 'user',
+      authorAvatarUrl: r.author_avatar_key ? getAvatarUrl(r.author_avatar_key) : null,
+      authorMoodText: r.author_mood_text || null,
+      authorMoodEmoji: r.author_mood_emoji || null,
+      authorShowRole: r.author_show_role === null || r.author_show_role === undefined ? true : Boolean(r.author_show_role),
+    });
+
     const latest = [
       ...announcements.map((r) => ({
         section: 'Announcement',
         title: r.title || 'Update',
-        author: r.author,
+        ...mapAuthor(r),
         createdAt: r.created_at,
         url: `https://forum.errl.wtf/announcements/${r.id}`,
       })),
       ...music.map((r) => ({
         section: 'Music',
         title: r.title,
-        author: r.author,
+        ...mapAuthor(r),
         createdAt: r.created_at,
         url: `https://forum.errl.wtf/music/${r.id}`,
       })),
       ...projects.map((r) => ({
         section: 'Project',
         title: r.title,
-        author: r.author,
+        ...mapAuthor(r),
         createdAt: r.created_at,
         url: `https://forum.errl.wtf/projects/${r.id}`,
       })),
       ...devlogs.map((r) => ({
         section: 'Development',
         title: r.title || 'Devlog',
-        author: r.author,
+        ...mapAuthor(r),
         createdAt: r.created_at,
         url: `https://forum.errl.wtf/devlog/${r.id}`,
       })),
       ...sharedPosts.map((r) => ({
         section: typeLabel(r.type),
         title: r.title || 'Untitled',
-        author: r.author,
+        ...mapAuthor(r),
         createdAt: r.created_at,
         url:
           r.type === 'lore' || r.type === 'memories'
