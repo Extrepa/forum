@@ -3468,6 +3468,42 @@ textarea {
   word-break: break-word;
 }
 
+/* Keep all stack/list grid children constrained to viewport width (prevents wide code/pre/wrappers from overflowing) */
+.stack > *,
+.list > * {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.post-body {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  box-sizing: border-box;
+}
+
+.post-body pre {
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: auto;
+}
+
+.post-body table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  box-sizing: border-box;
+}
+
+.post-body img,
+.post-body video,
+.post-body iframe {
+  max-width: 100%;
+  height: auto;
+}
+
 /* Keep post body inside list items within viewport; ensure markdown wraps (no mid-word clip) */
 .list-item .post-body,
 .list-item .post-body-scrollable {
@@ -3475,7 +3511,7 @@ textarea {
   max-width: 100%;
   width: 100%;
   box-sizing: border-box;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
   word-break: break-word;
 }
 
@@ -4967,6 +5003,10 @@ button.ghost:hover,
   }
   .list .list-item .post-image {
     max-height: clamp(160px, 28vh, 220px);
+  }
+  .post-body ul,
+  .post-body ol {
+    padding-left: 18px;
   }
 }
 

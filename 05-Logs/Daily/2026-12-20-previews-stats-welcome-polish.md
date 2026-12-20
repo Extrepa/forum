@@ -45,3 +45,30 @@
 - **Deploy workflow (`deploy.sh`)**:
   - Current branch: `main` (clean except our 15 modified files + this log + pre-existing untracked `05-Logs/Development/2026-12-10-development-post-14.md`).
   - Production deploy command: `./deploy.sh --production "feat(forum): scrollable category previews, accurate active time & self-view fixes, refreshed welcome hero"` (or stage selectively, commit, push, `npm run build:cf`, and `npm run deploy`).
+
+---
+
+## Follow-Up Pass (Phase 1 — Forum Viewport Containment & Errl Portal Studio / Phone Polish)
+
+### 1. Errl Forum (`errl-portal-forum-docs`)
+- **`src/app/globals.css`**:
+  - Added `.stack > *, .list > * { min-width: 0; max-width: 100%; box-sizing: border-box; }` so grid wrappers (including `<div ref={latestPostRef}>` in `Development`, `Lore`, and `Memories`) never expand past the viewport width.
+  - Hardened `.post-body` (`pre`, `table`, `img`, `video`, `iframe`, and mobile list indentation) so long code lines and markdown blocks stay cleanly inside the viewport on mobile and desktop (signed-in and signed-out).
+
+### 2. Errl Portal (`errl-portal`)
+- **Removed decorative pills on Studio Hub & tools**:
+  - Removed the `ERRL STUDIO` top pill and Bubble Blitz card tag chips in `src/apps/static/content/studio-projects-content.mjs`.
+  - Removed `ERRL STUDIO TOY` and `FORMER FORUM EASTER EGG` pills from `src/apps/static/pages/studio/bubble-blitz/index.html`.
+- **Updated Bubble Blitz preview artwork**:
+  - Replaced `src/shared/assets/studio/bubble-blitz-preview.svg` with a clean, arrowless Errl orb surrounded by iridescent neon bubbles (removed top HUD/Easter-egg pills and slingshot trajectory arrows).
+- **Subtle "Back to Studio" navigation on all Studio tools**:
+  - Added a subtle floating top-right `◀ Studio` link to **LimeWire Simulator** (`src/apps/static/pages/studio/limewire-simulator/index.html`).
+  - Added `◀ Back to Studio` to **Errl Designer** (`src/apps/static/pages/errl-designer/index.html`) next to `⛶ Fullscreen`.
+  - Aligned `◀ Back to Studio` cleanly in **Element Vault** (`src/apps/static/pages/assets/index.html`) and hid the top role pill row.
+- **Portal Phone top Errl SVG & Google OAuth sign-in rework**:
+  - Added `getForumGoogleAuthUrl()` and `mode=forgot` support to `src/shared/scripts/errl-session.mjs`.
+  - Replaced the small guest dot in `src/apps/landing/scripts/phone-account-bridge.mjs` with a crisp Errl face SVG, widened `.phone-profile__bar` horizontal padding in `src/apps/landing/styles/styles.css` to clear `#phone-expand-button`, and added **Continue with Google**, **Create account ↗**, and **Forgot?** to the Phone sign-in tray.
+
+### Roadmap (Phase 2 — Next Pass)
+- Simplify the Portal Phone (`#errlPanel`) with a welcoming **Home** tab showing intro copy + core everyday controls first, moving deeper controls behind clearer progressive-disclosure tabs/sections.
+
