@@ -5,6 +5,7 @@ import Link from 'next/link';
 import AvatarImage from './AvatarImage';
 import ErrlFaceSvg from './ErrlFaceSvg';
 import Username from './Username';
+import GlobalNewPostButton from './GlobalNewPostButton';
 
 const RECENT_POST_OPEN_KEY = 'errl_home_recent_post_open';
 
@@ -119,31 +120,58 @@ export default function HomeWelcomeHero({
             </p>
           ) : (
             <p className="home-welcome-hero__subline muted">
-              Good to see you back in the drip. Jump into the latest or drop a new post.
+              Good to see you back in the drip.{' '}
+              <Link href="/account?tab=profile" prefetch={false} className="home-welcome-hero__inline-link">
+                Set a mood
+              </Link>
             </p>
           )}
-
-          <div className="home-welcome-hero__stats" aria-label="Your profile stats">
-            <span className="home-stat-pill">
-              <strong>{Number(stats?.threadCount || 0)}</strong> posts
-            </span>
-            <span className="home-stat-pill">
-              <strong>{Number(stats?.replyCount || 0)}</strong> replies
-            </span>
-            <span className="home-stat-pill">
-              <strong>{Number(stats?.profileViews || 0)}</strong> views
-            </span>
-            <span className="home-stat-pill">
-              <strong>{formatActiveTime(stats?.timeSpentMinutes)}</strong> active
-            </span>
-          </div>
         </div>
 
         <div className="home-welcome-hero__actions">
           <div className="home-welcome-hero__quick-links">
             <Link href={profileHref} prefetch={false} className="home-quick-link">Profile</Link>
             <Link href="/account?tab=profile&subtab=avatar" prefetch={false} className="home-quick-link">Avatar</Link>
-            <Link href="/feed" prefetch={false} className="home-quick-link">Feed</Link>
+            <Link href="/account?tab=profile" prefetch={false} className="home-quick-link">Mood</Link>
+          </div>
+        </div>
+      </div>
+
+      <div className="home-welcome-hero__middle">
+        <div className="home-welcome-prompt">
+          <div className="home-welcome-prompt__copy">
+            <span className="home-welcome-prompt__eyebrow">Jump in</span>
+            <span className="home-welcome-prompt__text">
+              Got something to share? Drop a thought, art, track, or update.
+            </span>
+          </div>
+          <div className="home-welcome-prompt__cta">
+            <GlobalNewPostButton
+              label="Start a Post"
+              isAdmin={isAdmin}
+              canViewNomads={canViewNomads}
+              disabled={!canCreate}
+              className="home-welcome-prompt__btn"
+            />
+          </div>
+        </div>
+
+        <div className="home-welcome-hero__stats-grid" aria-label="Your forum stats">
+          <div className="home-stat-tile">
+            <span className="home-stat-tile__value">{Number(stats?.threadCount || 0)}</span>
+            <span className="home-stat-tile__label">Posts</span>
+          </div>
+          <div className="home-stat-tile">
+            <span className="home-stat-tile__value">{Number(stats?.replyCount || 0)}</span>
+            <span className="home-stat-tile__label">Replies</span>
+          </div>
+          <div className="home-stat-tile">
+            <span className="home-stat-tile__value">{Number(stats?.profileViews || 0)}</span>
+            <span className="home-stat-tile__label">Profile views</span>
+          </div>
+          <div className="home-stat-tile">
+            <span className="home-stat-tile__value">{formatActiveTime(stats?.timeSpentMinutes)}</span>
+            <span className="home-stat-tile__label">Active time</span>
           </div>
         </div>
       </div>

@@ -78,7 +78,7 @@ export default async function ProfilePage({ params }) {
     );
   }
 
-  const isOwnProfile = currentUser?.id === profileUser.id;
+  const isOwnProfile = Boolean(currentUser && String(currentUser.id) === String(profileUser.id));
 
   const colorIndex = getUsernameColorIndex(profileUser.username, { preferredColorIndex: profileUser.preferred_username_color_index });
   const USERNAME_COLORS = [
@@ -100,14 +100,16 @@ export default async function ProfilePage({ params }) {
       ? 'var(--role-mod)'
       : 'var(--role-user)';
 
-  // Increment profile views
-  try {
-    await db
-      .prepare('UPDATE users SET profile_views = COALESCE(profile_views, 0) + 1 WHERE id = ?')
-      .bind(profileUser.id)
-      .run();
-  } catch (e) {
-    console.error('Failed to increment profile views:', e);
+  // Increment profile views (never count the user viewing their own profile)
+  if (!isOwnProfile) {
+    try {
+      await db
+        .prepare('UPDATE users SET profile_views = COALESCE(profile_views, 0) + 1 WHERE id = ?')
+        .bind(profileUser.id)
+        .run();
+    } catch (e) {
+      console.error('Failed to increment profile views:', e);
+    }
   }
 
   // Mood/song/headline, default tab, cover mode (from migration 0054+)

@@ -20,14 +20,15 @@ export async function POST(request, { params }) {
         return NextResponse.json({ ok: true, skipped: true });
       }
     } catch (e) {
-      // If we can't check, continue and try to increment anyway
+      // Fail closed for signed-in users so a DB hiccup never counts a self-view
+      return NextResponse.json({ ok: true, skipped: true });
     }
   }
   
   try {
     // Increment view count atomically for this specific post
     await db
-      .prepare('UPDATE projects SET views = views + 1 WHERE id = ?')
+      .prepare('UPDATE projects SET views = COALESCE(views, 0) + 1 WHERE id = ?')
       .bind(id)
       .run();
   } catch (e) {
