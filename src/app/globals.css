@@ -10140,25 +10140,16 @@ header::before {
     padding-bottom: 20px !important;
   }
 
-.notifications-popover,
-.notifications-popover-errl.notifications-popover {
-  width: min(440px, calc(100vw - 24px)) !important;
-  max-width: min(440px, calc(100vw - 24px)) !important;
-  min-width: min(280px, calc(100vw - 24px)) !important;
-  right: 0 !important;
-  left: auto !important;
-  box-sizing: border-box !important;
-  margin: 0 !important;
-}
-
-@media (max-width: 640px) {
   .notifications-popover,
   .notifications-popover-errl.notifications-popover {
     width: min(340px, calc(100vw - 64px)) !important;
     max-width: min(340px, calc(100vw - 64px)) !important;
     min-width: min(240px, calc(100vw - 64px)) !important;
+    right: 0 !important;
+    left: auto !important;
+    box-sizing: border-box !important;
+    margin: 0 !important;
   }
-}
 
   .notifications-logo-trigger {
     position: relative !important;
