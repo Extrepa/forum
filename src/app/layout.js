@@ -34,7 +34,7 @@ export default async function RootLayout({ children }) {
   const user = await getSessionUserWithRole();
   const isAdmin = isAdminUser(user);
   const isSignedIn = !!user;
-  const needsAccountSetup = Boolean(user && (!user.email || !user.password_hash));
+  const needsAccountSetup = Boolean(user && (!user.email || (!user.password_hash && !user.google_sub)));
   const envLore = process.env.NEXT_PUBLIC_ERRL_USE_LORE === 'true';
   const useLore = !!user?.ui_lore_enabled || envLore;
   const strings = getForumStrings({ useLore });

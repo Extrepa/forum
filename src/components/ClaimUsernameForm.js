@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Username from './Username';
 import { getUsernameColorIndex } from '../lib/usernameColor';
@@ -64,6 +64,21 @@ export default function ClaimUsernameForm({ noCardWrapper = false }) {
   const [loginPassword, setLoginPassword] = useState('');
   const [loginIdentifierFocused, setLoginIdentifierFocused] = useState(false);
   const [rememberLogin, setRememberLogin] = useState(false);
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
+  const [showSignupPassword, setShowSignupPassword] = useState(false);
+  const loginIdentifierRef = useRef(null);
+  const signupEmailRef = useRef(null);
+
+  // self-serve password reset
+  const [forgotIdentifier, setForgotIdentifier] = useState('');
+  const [resetToken, setResetToken] = useState('');
+  const [resetNewPassword, setResetNewPassword] = useState('');
+  const [resetConfirmPassword, setResetConfirmPassword] = useState('');
+  const [showResetPassword, setShowResetPassword] = useState(false);
+
+  // Google OAuth
+  const [googleEnabled, setGoogleEnabled] = useState(false);
+  const [googlePending, setGooglePending] = useState(null);
 
   // signup focus tracking
   const [signupEmailFocused, setSignupEmailFocused] = useState(false);
@@ -197,12 +212,73 @@ export default function ClaimUsernameForm({ noCardWrapper = false }) {
       setRememberLogin(true);
     }
     try {
-      const requestedMode = new URLSearchParams(window.location.search).get('mode');
-      if (requestedMode === 'signup') setMode('signup');
-      else if (requestedMode === 'login') setMode('login');
+      const params = new URLSearchParams(window.location.search);
+      const requestedMode = params.get('mode');
+      const incomingReset = params.get('reset');
+      const incomingGoogle = params.get('google');
+      const incomingAuthError = params.get('auth_error');
+
+      if (incomingReset) {
+        setResetToken(incomingReset);
+        setMode('reset');
+      } else if (incomingGoogle === 'choose-username') {
+        setMode('google-username');
+      } else if (requestedMode === 'signup') {
+        setMode('signup');
+      } else if (requestedMode === 'login') {
+        setMode('login');
+      }
+
+      if (incomingAuthError) {
+        const errorMessages = {
+          google_cancelled: 'Google sign-in was cancelled.',
+          google_state_mismatch: 'Your Google sign-in session expired. Please try again.',
+          google_not_configured: 'Google sign-in is not configured on this server yet.',
+          account_disabled: 'This account is no longer active.',
+          google_email_missing: 'Google did not provide an email address for this account.',
+        };
+        setStatus({
+          type: 'error',
+          message: errorMessages[incomingAuthError] || 'Unable to sign in with Google. Please try again.',
+        });
+      }
     } catch {
       // ignore
     }
+
+    // Check Google OAuth availability and any pending Google username-selection session
+    fetch('/api/auth/google/status', { method: 'GET', cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data) return;
+        setGoogleEnabled(Boolean(data.enabled));
+        if (data.pending) {
+          setGooglePending(data.pending);
+          setSignupFirstName((prev) => prev || data.pending.firstName || '');
+          setSignupLastName((prev) => prev || data.pending.lastName || '');
+          setMode('google-username');
+        }
+      })
+      .catch(() => {});
+
+    const onAuthModeEvent = (event) => {
+      const nextMode = event?.detail?.mode === 'signup' ? 'signup' : 'login';
+      setStatus({ type: 'idle', message: null });
+      setSignupFieldErrors({});
+      setUsernameCheck({ status: 'idle', message: null, available: null });
+      setMode(nextMode);
+      if (event?.detail?.focus) {
+        window.requestAnimationFrame(() => {
+          if (nextMode === 'signup') {
+            signupEmailRef.current?.focus();
+          } else {
+            loginIdentifierRef.current?.focus();
+          }
+        });
+      }
+    };
+    window.addEventListener('errl:auth-mode', onAuthModeEvent);
+    return () => window.removeEventListener('errl:auth-mode', onAuthModeEvent);
   }, []);
 
   // account settings
@@ -289,15 +365,28 @@ export default function ClaimUsernameForm({ noCardWrapper = false }) {
         setUiInvertColors(!!user?.uiInvertColors);
         setDefaultLandingPage(user?.defaultLandingPage || 'feed');
         
-        // Set default mode based on whether user exists
-        // If no user, default to login (existing users more common than new signups)
-        // Note: If user exists, this form won't be rendered (handled by parent page)
+        // Preserve explicit URL modes (?mode=signup, ?reset=..., ?google=choose-username)
         if (!user) {
-          setMode('login');
+          const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+          const keepCurrentMode = Boolean(
+            params?.get('mode') === 'signup' ||
+            params?.get('reset') ||
+            params?.get('google') === 'choose-username'
+          );
+          if (!keepCurrentMode) {
+            setMode((prev) => (prev === 'google-username' || prev === 'reset' || prev === 'forgot' ? prev : 'login'));
+          }
         }
       } catch (error) {
-        // No session, default to login for returning visitors
-        setMode('login');
+        const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+        const keepCurrentMode = Boolean(
+          params?.get('mode') === 'signup' ||
+          params?.get('reset') ||
+          params?.get('google') === 'choose-username'
+        );
+        if (!keepCurrentMode) {
+          setMode((prev) => (prev === 'google-username' || prev === 'reset' || prev === 'forgot' ? prev : 'login'));
+        }
       }
     };
     load();
@@ -607,6 +696,145 @@ export default function ClaimUsernameForm({ noCardWrapper = false }) {
     } catch (error) {
       setStatus({ type: 'error', message: error.message });
     }
+  };
+
+  const submitForgotPassword = async (event) => {
+    event.preventDefault();
+    const id = String(forgotIdentifier || '').trim();
+    if (!id) {
+      setStatus({ type: 'error', message: 'Enter your email address or username.' });
+      return;
+    }
+    setStatus({ type: 'loading', message: 'Sending reset link…' });
+    try {
+      const response = await fetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: id }),
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload.error || 'Unable to send reset link right now.');
+      }
+      setStatus({
+        type: 'success',
+        message: payload.message || 'If an account with an email on file matches, we sent a password reset link.',
+      });
+    } catch (error) {
+      setStatus({ type: 'error', message: error.message });
+    }
+  };
+
+  const submitResetPassword = async (event) => {
+    event.preventDefault();
+    const pw = String(resetNewPassword || '').trim();
+    const confirm = String(resetConfirmPassword || '').trim();
+    const pwError = validatePassword(pw);
+    if (pwError) {
+      setStatus({ type: 'error', message: pwError });
+      return;
+    }
+    if (pw !== confirm) {
+      setStatus({ type: 'error', message: 'Passwords do not match.' });
+      return;
+    }
+    setStatus({ type: 'loading', message: 'Updating password…' });
+    try {
+      const response = await fetch('/api/auth/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: resetToken, newPassword: pw }),
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload.error || 'Unable to reset password.');
+      }
+      setStatus({ type: 'success', message: 'Password updated! Signing you in…' });
+      const user = await refreshMe();
+      const landingPage = user?.defaultLandingPage || defaultLandingPage || 'home';
+      if (typeof window !== 'undefined') {
+        window.location.href = landingPage === 'feed' ? '/feed' : '/';
+      } else {
+        router.replace(landingPage === 'feed' ? '/feed' : '/');
+      }
+    } catch (error) {
+      setStatus({ type: 'error', message: error.message });
+    }
+  };
+
+  const submitGoogleComplete = async (event) => {
+    event.preventDefault();
+    setSignupFieldErrors({});
+    const username = String(signupUsername || '').trim();
+    const phone = String(signupPhone || '').trim();
+    if (!username) {
+      setSignupFieldError('username', 'Username is required.');
+      setStatus({ type: 'error', message: 'Pick an Errl username to continue.' });
+      return;
+    }
+    if (usernameCheck.status === 'taken' || usernameCheck.available === false) {
+      setSignupFieldError('username', 'That username is already taken.');
+      setStatus({ type: 'error', message: 'Choose a different username.' });
+      return;
+    }
+    if (usernameCheck.status === 'checking') {
+      setSignupFieldError('username', 'Please wait for username availability check.');
+      setStatus({ type: 'error', message: 'Please wait for username availability check.' });
+      return;
+    }
+    if (usernameCheck.status === 'invalid') {
+      setSignupFieldError('username', usernameCheck.message || 'Invalid username.');
+      setStatus({ type: 'error', message: usernameCheck.message || 'Invalid username.' });
+      return;
+    }
+    if (signupNotifySms && !phone) {
+      setSignupFieldError('phone', 'Phone number is required when SMS notifications are enabled.');
+      setStatus({ type: 'error', message: 'Enter a phone number to enable SMS notifications.' });
+      return;
+    }
+
+    setStatus({ type: 'loading', message: 'Claiming your Errl username…' });
+    try {
+      const response = await fetch('/api/auth/google/complete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username,
+          firstName: String(signupFirstName || '').trim(),
+          lastName: String(signupLastName || '').trim(),
+          phone: signupNotifySms ? phone : '',
+          notifyEmailEnabled: signupNotifyEmail,
+          notifySmsEnabled: signupNotifySms,
+        }),
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload.error || 'Unable to finish Google sign-up.');
+      }
+      setStatus({ type: 'success', message: 'Welcome to Errl Forum!' });
+      const user = await refreshMe();
+      const safeNext = payload.nextUrl || getSafeNextParam();
+      if (safeNext && typeof window !== 'undefined') {
+        window.location.href = safeNext;
+        return;
+      }
+      const landingPage = user?.defaultLandingPage || defaultLandingPage || 'home';
+      if (typeof window !== 'undefined') {
+        window.location.href = landingPage === 'feed' ? '/feed' : '/';
+      } else {
+        router.replace(landingPage === 'feed' ? '/feed' : '/');
+      }
+    } catch (error) {
+      const message = error?.message || 'Unable to finish Google sign-up.';
+      const field = mapSignupErrorToField(message);
+      if (field) setSignupFieldError(field, message);
+      setStatus({ type: 'error', message });
+    }
+  };
+
+  const getGoogleAuthHref = () => {
+    const safeNext = getSafeNextParam();
+    return safeNext ? `/api/auth/google?next=${encodeURIComponent(safeNext)}` : '/api/auth/google';
   };
 
   const submitLogout = async () => {
@@ -1115,23 +1343,32 @@ export default function ClaimUsernameForm({ noCardWrapper = false }) {
     );
   }
 
-  const Wrapper = noCardWrapper ? 'div' : 'div';
-  const wrapperProps = noCardWrapper ? {} : { className: 'card' };
+  const switchMode = (nextMode) => {
+    if (nextMode === mode) return;
+    setStatus({ type: 'idle', message: null });
+    setSignupFieldErrors({});
+    setUsernameCheck({ status: 'idle', message: null, available: null });
+    setMode(nextMode);
+  };
+
+  const Wrapper = noCardWrapper ? 'div' : 'section';
+  const wrapperProps = noCardWrapper ? {} : { id: 'auth-panel', className: 'card guest-auth-card', 'aria-label': mode === 'login' ? 'Sign in to Errl Forum' : 'Create an Errl Forum account' };
   return (
-    <Wrapper {...wrapperProps} style={noCardWrapper ? {} : { padding: '20px' }}>
-      <div className="auth-form-container" style={{ display: 'flex', gap: '24px', alignItems: 'flex-start', width: '100%', maxWidth: '100%', boxSizing: 'border-box' }}>
-        <div style={{ flex: '1 1 50%', minWidth: 0, paddingRight: '24px', borderRight: '1px solid rgba(52, 225, 255, 0.2)' }}>
-          <div style={{ position: 'sticky', top: '20px' }}>
-            <h4 className="section-title" style={{ marginBottom: '12px', fontSize: '18px' }}>Welcome to the Errl Forum</h4>
-            <p className="muted" style={{ marginBottom: '16px', lineHeight: '1.6' }}>
-              {mode === 'login' ? (
-                <>
+    <Wrapper {...wrapperProps}>
+      <div className="auth-form-container">
+        <div className="guest-auth-intro">
+          <div className="guest-auth-intro__sticky">
+            <span className="guest-auth-eyebrow">Errl Community</span>
+            <h2 className="section-title guest-auth-intro__title">Welcome to the Errl Forum</h2>
+            {mode === 'login' ? (
+              <div className="guest-auth-intro__copy muted">
+                <p>
                   Errl is an icon shaped by music, creativity, and community. This forum is an extension of him — a space built to share ideas, projects, events, and inspiration without noise or pressure.
-                  <br />
-                  <br />
+                </p>
+                <p>
                   Influenced by early-internet creativity and renegade culture, Errl moves slowly and intentionally here.
-                  <br />
-                  <br />
+                </p>
+                <p>
                   If you arrived through someone you trust, you’re in the right place.{' '}
                   <span className="errl-depth" role="text">
                     <span className="errl-depth__lead">Errl has </span>
@@ -1144,200 +1381,192 @@ export default function ClaimUsernameForm({ noCardWrapper = false }) {
                       <span className="errl-depth__punct">.</span>
                     </span>
                   </span>
-                </>
-              ) : (
-                <>
-                  Join the community! Create your account to start posting, commenting, and connecting with other Errl members.
-                </>
-              )}
-            </p>
+                </p>
+              </div>
+            ) : (
+              <div className="guest-auth-intro__copy muted">
+                <p>
+                  Join the community to unlock the full Errl ecosystem across the Forum and Portal.
+                </p>
+                <ul className="guest-auth-perks">
+                  <li>Custom Errl avatars synced with Errl Designer</li>
+                  <li>Full access to Feed, General Lobby, Events &amp; RSVPs</li>
+                  <li>Boombox music threads, profiles, reactions &amp; DMs</li>
+                  <li>Customizable Rainbow, Mono, and Neon themes</li>
+                </ul>
+              </div>
+            )}
           </div>
         </div>
-        <div style={{ flex: '1 1 50%', minWidth: 0, width: '100%', maxWidth: '100%' }}>
-          {mode === 'login' ? (
+
+        <div className="guest-auth-panel">
+          {(mode === 'login' || mode === 'signup') ? (
+            <div className="auth-mode-tabs" role="tablist" aria-label="Account access mode">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'login'}
+                className={`auth-mode-tab ${mode === 'login' ? 'is-active' : ''}`}
+                onClick={() => switchMode('login')}
+                disabled={status.type === 'loading'}
+              >
+                Sign in
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'signup'}
+                className={`auth-mode-tab ${mode === 'signup' ? 'is-active' : ''}`}
+                onClick={() => switchMode('signup')}
+                disabled={status.type === 'loading'}
+              >
+                Create account
+              </button>
+            </div>
+          ) : null}
+
+          {googleEnabled && (mode === 'login' || mode === 'signup') ? (
+            <div className="auth-oauth-block">
+              <a href={getGoogleAuthHref()} className="auth-google-btn">
+                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64z"/>
+                  <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.44 1.14-4.06 1.14-3.12 0-5.77-2.11-6.72-4.95H1.28v3.1A12 12 0 0 0 12 24z"/>
+                  <path fill="#FBBC05" d="M5.28 14.28A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.28v-3.1H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.38l4-3.1z"/>
+                  <path fill="#EA4335" d="M12 4.77c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.94 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.62l4 3.1c.95-2.84 3.6-4.95 6.72-4.95z"/>
+                </svg>
+                <span>{mode === 'signup' ? 'Sign up with Google' : 'Continue with Google'}</span>
+              </a>
+              <div className="auth-divider" aria-hidden="true"><span>or</span></div>
+            </div>
+          ) : null}
+
+          {mode === 'forgot' ? (
             <>
-              <h3 className="section-title" style={{ marginBottom: '20px' }}>Sign in</h3>
-              <form onSubmit={submitLogin}>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-                    <label htmlFor="login-identifier" className="muted">Email or username</label>
-                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--muted)' }}>
-                      <input
-                        type="checkbox"
-                        checked={rememberLogin}
-                        onChange={(event) => setRememberLogin(event.target.checked)}
-                      />
-                      Remember me
-                    </label>
-                  </div>
-                  <div style={{ position: 'relative', width: '100%', maxWidth: '100%' }}>
-                    <input
-                      id="login-identifier"
-                      name="identifier"
-                      value={loginIdentifier}
-                      onChange={(event) => setLoginIdentifier(event.target.value)}
-                      onFocus={() => setLoginIdentifierFocused(true)}
-                      onBlur={() => setLoginIdentifierFocused(false)}
-                      placeholder=""
-                      autoComplete="username"
-                      required
-                      style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: '100%', boxSizing: 'border-box' }}
-                    />
-                    {!loginIdentifier && loginIdentifierActive && (
-                      <div
-                        className="rotating-placeholder-overlay"
-                        style={{
-                          position: 'absolute',
-                          left: '12px',
-                          top: '50%',
-                          transform: 'translateY(-50%)',
-                          pointerEvents: 'none',
-                          color: 'var(--muted)',
-                          fontSize: '16px',
-                          zIndex: 0,
-                          opacity: loginIdentifierPlaceholder.opacity * 0.7,
-                          transition: 'opacity 0.6s ease-in-out',
-                          maxWidth: 'calc(100% - 24px)',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {loginIdentifierPlaceholder.placeholder}
-                      </div>
-                    )}
-                  </div>
-                </div>
-                <label>
-                  <div className="muted">Password</div>
+              <h3 className="section-title" style={{ marginBottom: '8px', borderBottom: 'none', paddingBottom: 0 }}>Reset your password</h3>
+              <p className="muted" style={{ marginTop: 0, marginBottom: '16px', fontSize: '13.5px', lineHeight: 1.5 }}>
+                Enter the email address or username on your account and we’ll email you a 30-minute reset link.
+              </p>
+              <form onSubmit={submitForgotPassword} className="guest-auth-form">
+                <div className="auth-field">
+                  <label htmlFor="forgot-identifier" className="muted">Email or username</label>
                   <input
-                    name="password"
-                    type="password"
-                    value={loginPassword}
-                    onChange={(event) => setLoginPassword(event.target.value)}
-                    placeholder="Password"
+                    id="forgot-identifier"
+                    name="identifier"
+                    type="text"
+                    value={forgotIdentifier}
+                    onChange={(event) => setForgotIdentifier(event.target.value)}
+                    placeholder="you@example.com or DripGoblin"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    enterKeyHint="done"
                     required
-                    style={{ width: '100%', maxWidth: '100%', boxSizing: 'border-box' }}
                   />
-                </label>
-                <button type="submit" disabled={status.type === 'loading'} style={{ width: '100%' }}>
-                  Sign in
+                </div>
+                <button type="submit" className="auth-submit-btn" disabled={status.type === 'loading'}>
+                  {status.type === 'loading' ? 'Sending link…' : 'Send reset link'}
                 </button>
               </form>
               <button
                 type="button"
-                onClick={() => {
-                  setStatus({ type: 'idle', message: null });
-                  setSignupFieldErrors({});
-                  setUsernameCheck({ status: 'idle', message: null, available: null });
-                  setMode('signup');
-                }}
-                disabled={status.type === 'loading'}
-                className="ghost"
-                style={{
-                  marginTop: '12px',
-                  width: '100%',
-                  fontWeight: 600,
-                  fontSize: '15px',
-                }}
+                className="auth-inline-link"
+                onClick={() => switchMode('login')}
+                style={{ marginTop: '12px' }}
               >
-                Create an account
+                ← Back to sign in
               </button>
-              {status.type !== 'idle' ? <div className="notice" style={{ marginTop: '16px' }}>{status.message}</div> : null}
+              {status.type !== 'idle' ? (
+                <div className={`notice auth-status-notice ${status.type === 'error' ? 'auth-status-notice--error' : ''}`} role="alert">
+                  {status.message}
+                </div>
+              ) : null}
             </>
-          ) : (
+          ) : mode === 'reset' ? (
             <>
-              <h3 className="section-title" style={{ marginBottom: '16px' }}>Create account</h3>
-              <p className="muted" style={{ marginBottom: '20px' }}>
-                Create your account with your details, email, username, and password.
+              <h3 className="section-title" style={{ marginBottom: '8px', borderBottom: 'none', paddingBottom: 0 }}>Choose a new password</h3>
+              <p className="muted" style={{ marginTop: 0, marginBottom: '16px', fontSize: '13.5px', lineHeight: 1.5 }}>
+                Set a new password (8+ characters, no spaces) and we’ll sign you right back in.
               </p>
-              <form onSubmit={submitSignup}>
-                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-                  <label style={{ flex: '1 1 180px', minWidth: 0 }}>
-                    <div className="muted">First name</div>
+              <form onSubmit={submitResetPassword} className="guest-auth-form">
+                <div className="auth-field">
+                  <label htmlFor="reset-new-password" className="muted">New password (8+ chars)</label>
+                  <div className="auth-password-field">
                     <input
-                      name="firstName"
-                      value={signupFirstName}
-                      onChange={(event) => {
-                        setSignupFirstName(event.target.value);
-                        clearSignupFieldError('firstName');
-                      }}
-                      placeholder="First name"
-                      autoComplete="given-name"
-                      className="signup-input"
-                      style={{ width: '100%', maxWidth: '100%', boxSizing: 'border-box' }}
-                    />
-                    {signupFieldErrors.firstName ? <div className="muted" style={{ color: '#ff9aa8', marginTop: 6 }}>{signupFieldErrors.firstName}</div> : null}
-                  </label>
-                  <label style={{ flex: '1 1 180px', minWidth: 0 }}>
-                    <div className="muted">Last name</div>
-                    <input
-                      name="lastName"
-                      value={signupLastName}
-                      onChange={(event) => {
-                        setSignupLastName(event.target.value);
-                        clearSignupFieldError('lastName');
-                      }}
-                      placeholder="Last name"
-                      autoComplete="family-name"
-                      className="signup-input"
-                      style={{ width: '100%', maxWidth: '100%', boxSizing: 'border-box' }}
-                    />
-                    {signupFieldErrors.lastName ? <div className="muted" style={{ color: '#ff9aa8', marginTop: 6 }}>{signupFieldErrors.lastName}</div> : null}
-                  </label>
-                </div>
-                <div className="muted" style={{ fontSize: '12px', marginTop: '-4px' }}>
-                  Your name is not shown on your public profile.
-                </div>
-                <label>
-                  <div className="muted">Email</div>
-                  <div style={{ position: 'relative', width: '100%', maxWidth: '100%' }}>
-                    <input
-                      name="email"
-                      value={signupEmail}
-                      onChange={(event) => {
-                        setSignupEmail(event.target.value);
-                        clearSignupFieldError('email');
-                      }}
-                      onFocus={() => setSignupEmailFocused(true)}
-                      onBlur={() => setSignupEmailFocused(false)}
-                      placeholder=""
-                      autoComplete="email"
+                      id="reset-new-password"
+                      name="newPassword"
+                      type={showResetPassword ? 'text' : 'password'}
+                      value={resetNewPassword}
+                      onChange={(event) => setResetNewPassword(event.target.value)}
+                      placeholder="New password"
+                      autoComplete="new-password"
+                      enterKeyHint="next"
                       required
-                      className="signup-input"
-                      style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: '100%', boxSizing: 'border-box' }}
                     />
-                    {!signupEmail && signupEmailActive && (
-                      <div
-                        className="rotating-placeholder-overlay"
-                        style={{
-                          position: 'absolute',
-                          left: '12px',
-                          top: '50%',
-                          transform: 'translateY(-50%)',
-                          pointerEvents: 'none',
-                          color: 'var(--muted)',
-                          fontSize: '16px',
-                          zIndex: 0,
-                          opacity: signupEmailPlaceholder.opacity * 0.7,
-                          transition: 'opacity 0.6s ease-in-out',
-                          maxWidth: 'calc(100% - 24px)',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {signupEmailPlaceholder.placeholder}
-                      </div>
-                    )}
+                    <button
+                      type="button"
+                      className="auth-password-toggle"
+                      onClick={() => setShowResetPassword((prev) => !prev)}
+                      aria-label={showResetPassword ? 'Hide password' : 'Show password'}
+                      aria-pressed={showResetPassword}
+                    >
+                      {showResetPassword ? 'Hide' : 'Show'}
+                    </button>
                   </div>
-                  {signupFieldErrors.email ? <div className="muted" style={{ color: '#ff9aa8', marginTop: 6 }}>{signupFieldErrors.email}</div> : null}
-                </label>
-                <label>
-                  <div className="muted">Pick a username up to 20 characters (letters, numbers, symbols — no spaces)</div>
-                  <div style={{ position: 'relative', width: '100%', maxWidth: '100%' }}>
+                </div>
+                <div className="auth-field">
+                  <label htmlFor="reset-confirm-password" className="muted">Confirm new password</label>
+                  <input
+                    id="reset-confirm-password"
+                    name="confirmPassword"
+                    type={showResetPassword ? 'text' : 'password'}
+                    value={resetConfirmPassword}
+                    onChange={(event) => setResetConfirmPassword(event.target.value)}
+                    placeholder="Re-enter new password"
+                    autoComplete="new-password"
+                    enterKeyHint="done"
+                    required
+                  />
+                </div>
+                <button type="submit" className="auth-submit-btn" disabled={status.type === 'loading'}>
+                  {status.type === 'loading' ? 'Saving password…' : 'Save new password'}
+                </button>
+              </form>
+              <button
+                type="button"
+                className="auth-inline-link"
+                onClick={() => switchMode('login')}
+                style={{ marginTop: '12px' }}
+              >
+                ← Back to sign in
+              </button>
+              {status.type !== 'idle' ? (
+                <div className={`notice auth-status-notice ${status.type === 'error' ? 'auth-status-notice--error' : ''}`} role="alert">
+                  {status.message}
+                </div>
+              ) : null}
+            </>
+          ) : mode === 'google-username' ? (
+            <>
+              <span className="guest-auth-eyebrow" style={{ marginBottom: '8px' }}>Google Connected</span>
+              <h3 className="section-title" style={{ marginBottom: '8px', borderBottom: 'none', paddingBottom: 0 }}>
+                Pick your Errl username
+              </h3>
+              <p className="muted" style={{ marginTop: 0, marginBottom: '16px', fontSize: '13.5px', lineHeight: 1.5 }}>
+                {googlePending?.email ? (
+                  <>Signed in with Google as <strong>{googlePending.email}</strong>. Claim your handle to join the forum.</>
+                ) : (
+                  <>Claim your Errl handle to finish setting up your Google account.</>
+                )}
+              </p>
+              <form onSubmit={submitGoogleComplete} className="guest-auth-form">
+                <div className="auth-field">
+                  <label htmlFor="google-signup-username" className="muted">Username (up to 20 chars, no spaces)</label>
+                  <div className="auth-input-wrap">
                     <input
+                      id="google-signup-username"
                       name="username"
+                      type="text"
                       value={signupUsername}
                       onChange={(event) => {
                         setSignupUsername(event.target.value);
@@ -1347,112 +1576,53 @@ export default function ClaimUsernameForm({ noCardWrapper = false }) {
                       onBlur={() => setSignupUsernameFocused(false)}
                       placeholder=""
                       autoComplete="username"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      enterKeyHint="done"
+                      autoFocus
+                      aria-invalid={signupFieldErrors.username || usernameCheck.status === 'taken' || usernameCheck.status === 'invalid' ? 'true' : undefined}
                       required
                       className="signup-input"
-                      style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: '100%', boxSizing: 'border-box' }}
                     />
                     {!signupUsername && signupUsernameActive && (
                       <div
                         className="rotating-placeholder-overlay"
-                        style={{
-                          position: 'absolute',
-                          left: '12px',
-                          top: '50%',
-                          transform: 'translateY(-50%)',
-                          pointerEvents: 'none',
-                          color: 'var(--muted)',
-                          fontSize: '16px',
-                          zIndex: 0,
-                          opacity: signupUsernamePlaceholder.opacity * 0.7,
-                          transition: 'opacity 0.6s ease-in-out',
-                          maxWidth: 'calc(100% - 24px)',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
+                        aria-hidden="true"
+                        style={{ opacity: signupUsernamePlaceholder.opacity * 0.7 }}
                       >
                         {signupUsernamePlaceholder.placeholder}
                       </div>
                     )}
                   </div>
                   {signupFieldErrors.username ? (
-                    <div className="muted" style={{ color: '#ff9aa8', marginTop: 6 }}>{signupFieldErrors.username}</div>
+                    <span className="auth-field-error">{signupFieldErrors.username}</span>
                   ) : signupUsername ? (
-                    <div
-                      className="muted"
-                      style={{
-                        marginTop: 6,
-                        color:
-                          usernameCheck.status === 'available'
-                            ? '#7fffd4'
-                            : usernameCheck.status === 'taken' || usernameCheck.status === 'invalid'
-                            ? '#ff9aa8'
-                            : 'var(--muted)'
-                      }}
+                    <span
+                      className={`auth-field-status ${
+                        usernameCheck.status === 'available'
+                          ? 'auth-field-status--ok'
+                          : usernameCheck.status === 'taken' || usernameCheck.status === 'invalid'
+                          ? 'auth-field-status--err'
+                          : ''
+                      }`}
                     >
                       {usernameCheck.message || 'Checking username availability…'}
-                    </div>
+                    </span>
                   ) : null}
-                </label>
-                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-                  <label style={{ flex: '1 1 220px', minWidth: 0 }}>
-                    <div className="muted">Password (8+ chars)</div>
-                    <input
-                      name="password"
-                      type="password"
-                      value={signupPassword}
-                      onChange={(event) => {
-                        setSignupPassword(event.target.value);
-                        clearSignupFieldError('password');
-                        clearSignupFieldError('confirmPassword');
-                      }}
-                      placeholder="Password"
-                      required
-                      className="signup-input"
-                      style={{ width: '100%', maxWidth: '100%', boxSizing: 'border-box' }}
-                    />
-                    {signupFieldErrors.password ? <div className="muted" style={{ color: '#ff9aa8', marginTop: 6 }}>{signupFieldErrors.password}</div> : null}
-                  </label>
-                  <label style={{ flex: '1 1 220px', minWidth: 0 }}>
-                    <div className="muted">Confirm password</div>
-                    <input
-                      name="confirmPassword"
-                      type="password"
-                      value={signupConfirmPassword}
-                      onChange={(event) => {
-                        setSignupConfirmPassword(event.target.value);
-                        clearSignupFieldError('confirmPassword');
-                      }}
-                      placeholder="Re-enter password"
-                      required
-                      className="signup-input"
-                      style={{ width: '100%', maxWidth: '100%', boxSizing: 'border-box' }}
-                    />
-                    {signupFieldErrors.confirmPassword ? <div className="muted" style={{ color: '#ff9aa8', marginTop: 6 }}>{signupFieldErrors.confirmPassword}</div> : null}
-                  </label>
                 </div>
-                <div style={{ marginTop: '12px', marginBottom: '8px' }}>
-                  <div className="muted" style={{ marginBottom: '8px' }}>Notification preferences</div>
-                  <div className="muted" style={{ fontSize: '13px', marginBottom: '10px', lineHeight: '1.4' }}>
-                    Your email is used for your account. These toggles only control off-site alert delivery.
-                  </div>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+
+                <div className="auth-notify-box">
+                  <div className="auth-notify-box__title">Off-site notifications (optional)</div>
+                  <label className="auth-checkbox-row">
                     <input
                       type="checkbox"
                       checked={signupNotifyEmail}
-                      onChange={(e) => {
-                        setSignupNotifyEmail(e.target.checked);
-                        if (!e.target.checked) clearSignupFieldError('email');
-                      }}
+                      onChange={(e) => setSignupNotifyEmail(e.target.checked)}
                     />
-                    <span className="muted" style={{ fontSize: '14px' }}>Email notifications for replies and comments</span>
+                    <span className="muted">Email alerts for replies &amp; comments</span>
                   </label>
-                  {signupNotifyEmail ? (
-                    <div className="muted" style={{ fontSize: '12px', marginTop: '-2px', marginBottom: '8px' }}>
-                      Email alerts will be sent to <strong>{signupEmail || 'your signup email'}</strong>.
-                    </div>
-                  ) : null}
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <label className="auth-checkbox-row">
                     <input
                       type="checkbox"
                       checked={signupNotifySms}
@@ -1461,13 +1631,15 @@ export default function ClaimUsernameForm({ noCardWrapper = false }) {
                         if (!e.target.checked) clearSignupFieldError('phone');
                       }}
                     />
-                    <span className="muted" style={{ fontSize: '14px' }}>SMS notifications (requires phone number)</span>
+                    <span className="muted">SMS notifications (requires phone)</span>
                   </label>
                   {signupNotifySms ? (
-                    <label style={{ marginTop: '8px', display: 'block' }}>
-                      <div className="muted">Phone number</div>
+                    <div className="auth-field" style={{ marginTop: '6px' }}>
+                      <label htmlFor="google-signup-phone" className="muted">Phone number</label>
                       <input
+                        id="google-signup-phone"
                         name="phone"
+                        type="tel"
                         value={signupPhone}
                         onChange={(event) => {
                           setSignupPhone(event.target.value);
@@ -1475,38 +1647,377 @@ export default function ClaimUsernameForm({ noCardWrapper = false }) {
                         }}
                         placeholder="+15551234567"
                         autoComplete="tel"
+                        enterKeyHint="done"
                         required
                         className="signup-input"
-                        style={{ width: '100%', maxWidth: '100%', boxSizing: 'border-box' }}
                       />
-                      {signupFieldErrors.phone ? <div className="muted" style={{ color: '#ff9aa8', marginTop: 6 }}>{signupFieldErrors.phone}</div> : null}
-                    </label>
+                      {signupFieldErrors.phone ? <span className="auth-field-error">{signupFieldErrors.phone}</span> : null}
+                    </div>
                   ) : null}
                 </div>
-                <button type="submit" disabled={status.type === 'loading'} style={{ width: '100%' }}>
-                  Create account
+
+                <button type="submit" className="auth-submit-btn" disabled={status.type === 'loading'}>
+                  {status.type === 'loading' ? 'Claiming username…' : 'Claim username & enter'}
                 </button>
               </form>
               <button
                 type="button"
-                onClick={() => {
-                  setStatus({ type: 'idle', message: null });
-                  setSignupFieldErrors({});
-                  setUsernameCheck({ status: 'idle', message: null, available: null });
-                  setMode('login');
-                }}
-                disabled={status.type === 'loading'}
-                className="ghost"
-                style={{
-                  marginTop: '12px',
-                  width: '100%',
-                  fontWeight: 600,
-                  fontSize: '15px',
-                }}
+                className="auth-inline-link"
+                onClick={() => switchMode('login')}
+                style={{ marginTop: '12px' }}
               >
-                Sign in instead
+                ← Cancel &amp; go back
               </button>
-              {status.type !== 'idle' ? <div className="notice" style={{ marginTop: '16px' }}>{status.message}</div> : null}
+              {status.type !== 'idle' ? (
+                <div className={`notice auth-status-notice ${status.type === 'error' ? 'auth-status-notice--error' : ''}`} role="alert">
+                  {status.message}
+                </div>
+              ) : null}
+            </>
+          ) : mode === 'login' ? (
+            <>
+              <form onSubmit={submitLogin} className="guest-auth-form">
+                <div className="auth-field">
+                  <div className="auth-field__label-row">
+                    <label htmlFor="login-identifier" className="muted">Email or username</label>
+                    <label className="auth-remember-label">
+                      <input
+                        type="checkbox"
+                        checked={rememberLogin}
+                        onChange={(event) => setRememberLogin(event.target.checked)}
+                      />
+                      <span>Remember me</span>
+                    </label>
+                  </div>
+                  <div className="auth-input-wrap">
+                    <input
+                      ref={loginIdentifierRef}
+                      id="login-identifier"
+                      name="identifier"
+                      type="text"
+                      value={loginIdentifier}
+                      onChange={(event) => setLoginIdentifier(event.target.value)}
+                      onFocus={() => setLoginIdentifierFocused(true)}
+                      onBlur={() => setLoginIdentifierFocused(false)}
+                      placeholder=""
+                      autoComplete="username"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      enterKeyHint="next"
+                      required
+                    />
+                    {!loginIdentifier && loginIdentifierActive && (
+                      <div
+                        className="rotating-placeholder-overlay"
+                        aria-hidden="true"
+                        style={{ opacity: loginIdentifierPlaceholder.opacity * 0.7 }}
+                      >
+                        {loginIdentifierPlaceholder.placeholder}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="auth-field">
+                  <div className="auth-field__label-row">
+                    <label htmlFor="login-password" className="muted">Password</label>
+                    <button
+                      type="button"
+                      className="auth-inline-link"
+                      onClick={() => {
+                        setForgotIdentifier(loginIdentifier);
+                        switchMode('forgot');
+                      }}
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+                  <div className="auth-password-field">
+                    <input
+                      id="login-password"
+                      name="password"
+                      type={showLoginPassword ? 'text' : 'password'}
+                      value={loginPassword}
+                      onChange={(event) => setLoginPassword(event.target.value)}
+                      placeholder="Enter your password"
+                      autoComplete="current-password"
+                      enterKeyHint="done"
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="auth-password-toggle"
+                      onClick={() => setShowLoginPassword((prev) => !prev)}
+                      aria-label={showLoginPassword ? 'Hide password' : 'Show password'}
+                      aria-pressed={showLoginPassword}
+                    >
+                      {showLoginPassword ? 'Hide' : 'Show'}
+                    </button>
+                  </div>
+                </div>
+
+                <button type="submit" className="auth-submit-btn" disabled={status.type === 'loading'}>
+                  {status.type === 'loading' ? 'Signing in…' : 'Sign in'}
+                </button>
+              </form>
+              {status.type !== 'idle' ? (
+                <div className={`notice auth-status-notice ${status.type === 'error' ? 'auth-status-notice--error' : ''}`} role="alert">
+                  {status.message}
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <form onSubmit={submitSignup} className="guest-auth-form">
+                <div className="auth-field-row">
+                  <label className="auth-field" htmlFor="signup-first-name">
+                    <span className="muted">First name <span className="auth-optional">(optional)</span></span>
+                    <input
+                      id="signup-first-name"
+                      name="firstName"
+                      type="text"
+                      value={signupFirstName}
+                      onChange={(event) => {
+                        setSignupFirstName(event.target.value);
+                        clearSignupFieldError('firstName');
+                      }}
+                      placeholder="First name"
+                      autoComplete="given-name"
+                      enterKeyHint="next"
+                      aria-invalid={signupFieldErrors.firstName ? 'true' : undefined}
+                      className="signup-input"
+                    />
+                    {signupFieldErrors.firstName ? <span className="auth-field-error">{signupFieldErrors.firstName}</span> : null}
+                  </label>
+                  <label className="auth-field" htmlFor="signup-last-name">
+                    <span className="muted">Last name <span className="auth-optional">(optional)</span></span>
+                    <input
+                      id="signup-last-name"
+                      name="lastName"
+                      type="text"
+                      value={signupLastName}
+                      onChange={(event) => {
+                        setSignupLastName(event.target.value);
+                        clearSignupFieldError('lastName');
+                      }}
+                      placeholder="Last name"
+                      autoComplete="family-name"
+                      enterKeyHint="next"
+                      aria-invalid={signupFieldErrors.lastName ? 'true' : undefined}
+                      className="signup-input"
+                    />
+                    {signupFieldErrors.lastName ? <span className="auth-field-error">{signupFieldErrors.lastName}</span> : null}
+                  </label>
+                </div>
+                <p className="muted auth-helper-note">
+                  Your name is kept private and never shown on your public profile.
+                </p>
+
+                <div className="auth-field">
+                  <label htmlFor="signup-email" className="muted">Email</label>
+                  <div className="auth-input-wrap">
+                    <input
+                      ref={signupEmailRef}
+                      id="signup-email"
+                      name="email"
+                      type="email"
+                      value={signupEmail}
+                      onChange={(event) => {
+                        setSignupEmail(event.target.value);
+                        clearSignupFieldError('email');
+                      }}
+                      onFocus={() => setSignupEmailFocused(true)}
+                      onBlur={() => setSignupEmailFocused(false)}
+                      placeholder=""
+                      autoComplete="email"
+                      spellCheck={false}
+                      enterKeyHint="next"
+                      aria-invalid={signupFieldErrors.email ? 'true' : undefined}
+                      required
+                      className="signup-input"
+                    />
+                    {!signupEmail && signupEmailActive && (
+                      <div
+                        className="rotating-placeholder-overlay"
+                        aria-hidden="true"
+                        style={{ opacity: signupEmailPlaceholder.opacity * 0.7 }}
+                      >
+                        {signupEmailPlaceholder.placeholder}
+                      </div>
+                    )}
+                  </div>
+                  {signupFieldErrors.email ? <span className="auth-field-error">{signupFieldErrors.email}</span> : null}
+                </div>
+
+                <div className="auth-field">
+                  <label htmlFor="signup-username" className="muted">Username (up to 20 chars, no spaces)</label>
+                  <div className="auth-input-wrap">
+                    <input
+                      id="signup-username"
+                      name="username"
+                      type="text"
+                      value={signupUsername}
+                      onChange={(event) => {
+                        setSignupUsername(event.target.value);
+                        clearSignupFieldError('username');
+                      }}
+                      onFocus={() => setSignupUsernameFocused(true)}
+                      onBlur={() => setSignupUsernameFocused(false)}
+                      placeholder=""
+                      autoComplete="username"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      enterKeyHint="next"
+                      aria-invalid={signupFieldErrors.username || usernameCheck.status === 'taken' || usernameCheck.status === 'invalid' ? 'true' : undefined}
+                      required
+                      className="signup-input"
+                    />
+                    {!signupUsername && signupUsernameActive && (
+                      <div
+                        className="rotating-placeholder-overlay"
+                        aria-hidden="true"
+                        style={{ opacity: signupUsernamePlaceholder.opacity * 0.7 }}
+                      >
+                        {signupUsernamePlaceholder.placeholder}
+                      </div>
+                    )}
+                  </div>
+                  {signupFieldErrors.username ? (
+                    <span className="auth-field-error">{signupFieldErrors.username}</span>
+                  ) : signupUsername ? (
+                    <span
+                      className={`auth-field-status ${
+                        usernameCheck.status === 'available'
+                          ? 'auth-field-status--ok'
+                          : usernameCheck.status === 'taken' || usernameCheck.status === 'invalid'
+                          ? 'auth-field-status--err'
+                          : ''
+                      }`}
+                    >
+                      {usernameCheck.message || 'Checking username availability…'}
+                    </span>
+                  ) : null}
+                </div>
+
+                <div className="auth-field-row">
+                  <div className="auth-field">
+                    <label htmlFor="signup-password" className="muted">Password (8+ chars)</label>
+                    <div className="auth-password-field">
+                      <input
+                        id="signup-password"
+                        name="password"
+                        type={showSignupPassword ? 'text' : 'password'}
+                        value={signupPassword}
+                        onChange={(event) => {
+                          setSignupPassword(event.target.value);
+                          clearSignupFieldError('password');
+                          clearSignupFieldError('confirmPassword');
+                        }}
+                        placeholder="Password"
+                        autoComplete="new-password"
+                        enterKeyHint="next"
+                        aria-invalid={signupFieldErrors.password ? 'true' : undefined}
+                        required
+                        className="signup-input"
+                      />
+                      <button
+                        type="button"
+                        className="auth-password-toggle"
+                        onClick={() => setShowSignupPassword((prev) => !prev)}
+                        aria-label={showSignupPassword ? 'Hide password' : 'Show password'}
+                        aria-pressed={showSignupPassword}
+                      >
+                        {showSignupPassword ? 'Hide' : 'Show'}
+                      </button>
+                    </div>
+                    {signupFieldErrors.password ? <span className="auth-field-error">{signupFieldErrors.password}</span> : null}
+                  </div>
+                  <div className="auth-field">
+                    <label htmlFor="signup-confirm-password" className="muted">Confirm password</label>
+                    <input
+                      id="signup-confirm-password"
+                      name="confirmPassword"
+                      type={showSignupPassword ? 'text' : 'password'}
+                      value={signupConfirmPassword}
+                      onChange={(event) => {
+                        setSignupConfirmPassword(event.target.value);
+                        clearSignupFieldError('confirmPassword');
+                      }}
+                      placeholder="Re-enter password"
+                      autoComplete="new-password"
+                      enterKeyHint="done"
+                      aria-invalid={signupFieldErrors.confirmPassword ? 'true' : undefined}
+                      required
+                      className="signup-input"
+                    />
+                    {signupFieldErrors.confirmPassword ? <span className="auth-field-error">{signupFieldErrors.confirmPassword}</span> : null}
+                  </div>
+                </div>
+
+                <div className="auth-notify-box">
+                  <div className="auth-notify-box__title">Off-site notifications (optional)</div>
+                  <label className="auth-checkbox-row">
+                    <input
+                      type="checkbox"
+                      checked={signupNotifyEmail}
+                      onChange={(e) => {
+                        setSignupNotifyEmail(e.target.checked);
+                        if (!e.target.checked) clearSignupFieldError('email');
+                      }}
+                    />
+                    <span className="muted">Email alerts for replies &amp; comments</span>
+                  </label>
+                  {signupNotifyEmail ? (
+                    <div className="muted auth-helper-note">
+                      Sent to <strong>{signupEmail || 'your signup email'}</strong>.
+                    </div>
+                  ) : null}
+                  <label className="auth-checkbox-row">
+                    <input
+                      type="checkbox"
+                      checked={signupNotifySms}
+                      onChange={(e) => {
+                        setSignupNotifySms(e.target.checked);
+                        if (!e.target.checked) clearSignupFieldError('phone');
+                      }}
+                    />
+                    <span className="muted">SMS notifications (requires phone)</span>
+                  </label>
+                  {signupNotifySms ? (
+                    <div className="auth-field" style={{ marginTop: '6px' }}>
+                      <label htmlFor="signup-phone" className="muted">Phone number</label>
+                      <input
+                        id="signup-phone"
+                        name="phone"
+                        type="tel"
+                        value={signupPhone}
+                        onChange={(event) => {
+                          setSignupPhone(event.target.value);
+                          clearSignupFieldError('phone');
+                        }}
+                        placeholder="+15551234567"
+                        autoComplete="tel"
+                        enterKeyHint="done"
+                        aria-invalid={signupFieldErrors.phone ? 'true' : undefined}
+                        required
+                        className="signup-input"
+                      />
+                      {signupFieldErrors.phone ? <span className="auth-field-error">{signupFieldErrors.phone}</span> : null}
+                    </div>
+                  ) : null}
+                </div>
+
+                <button type="submit" className="auth-submit-btn" disabled={status.type === 'loading'}>
+                  {status.type === 'loading' ? 'Creating account…' : 'Create account'}
+                </button>
+              </form>
+              {status.type !== 'idle' ? (
+                <div className={`notice auth-status-notice ${status.type === 'error' ? 'auth-status-notice--error' : ''}`} role="alert">
+                  {status.message}
+                </div>
+              ) : null}
             </>
           )}
         </div>

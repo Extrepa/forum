@@ -37,6 +37,38 @@ async function sendEmailResend({ apiKey, from, to, subject, text, html }) {
   }
 }
 
+export async function sendPasswordResetEmail({ to, username, resetUrl }) {
+  const env = await getEnv();
+  const apiKey = env.RESEND_API_KEY || process.env.RESEND_API_KEY;
+  const from = env.EMAIL_FROM || process.env.EMAIL_FROM;
+  if (!apiKey || !from) {
+    throw new Error('Email delivery is not configured yet.');
+  }
+
+  const safeUser = escapeHtml(username || 'there');
+  const safeUrl = escapeHtml(resetUrl);
+  const subject = 'Reset your Errl Forum password';
+  const text = `Hi ${username || 'there'},\n\nWe received a request to reset your Errl Forum password.\n\nUse this link within 30 minutes to choose a new password:\n${resetUrl}\n\nIf you didn't request this, you can safely ignore this email.`;
+  const html = `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; line-height: 1.6; color: #111827;">
+  <p>Hi <strong>${safeUser}</strong>,</p>
+  <p>We received a request to reset your Errl Forum password. Click the button below within 30 minutes to choose a new password:</p>
+  <p style="margin: 20px 0;">
+    <a href="${safeUrl}" style="display: inline-block; padding: 10px 18px; border-radius: 999px; background: #0a2536; color: #34e1ff; text-decoration: none; font-weight: 600;">Reset Password</a>
+  </p>
+  <p style="font-size: 13px; color: #4b5563;">Or paste this link into your browser:<br /><a href="${safeUrl}">${safeUrl}</a></p>
+  <p style="font-size: 13px; color: #6b7280;">If you didn't request this, you can safely ignore this email.</p>
+</div>`;
+
+  await sendEmailResend({
+    apiKey,
+    from,
+    to,
+    subject,
+    text,
+    html,
+  });
+}
+
 async function sendSmsTwilio({ accountSid, authToken, from, to, body }) {
   const url = `https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Messages.json`;
   const auth = btoa(`${accountSid}:${authToken}`);

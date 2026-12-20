@@ -116,6 +116,16 @@ function describeErrlPortalUrl(rawUrl) {
     };
   }
 
+  if (path.startsWith('/studio/bubble-blitz')) {
+    return {
+      href: safeHref,
+      badge: 'Former Forum Easter Egg',
+      title: "Errl's Bubble Blitz",
+      meta: 'Interactive neon bubble shooter & gravity foam toy, relocated from the Forum header to Errl Studio.',
+      cta: 'Play in Studio →',
+    };
+  }
+
   if (path.startsWith('/assets')) {
     return {
       href: safeHref,

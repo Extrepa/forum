@@ -38,7 +38,6 @@ function getLinks(strings, variant) {
 export default function NavLinks({
   isSignedIn,
   variant = 'all',
-  easterEgg,
   filterQuery = '',
   onNavigate,
 }) {
@@ -76,17 +75,7 @@ export default function NavLinks({
         <a
           key={link.href}
           href={link.href}
-          className={[
-            isActive(link.href) ? 'active' : '',
-            link.href === '/feed' && easterEgg?.armed ? 'nav-link-egg-armed' : '',
-            link.href === '/feed' && easterEgg?.dragging ? 'nav-link-egg-hidden' : ''
-          ]
-            .filter(Boolean)
-            .join(' ')}
-          data-egg-hidden={link.href === '/feed' && easterEgg?.dragging ? 'true' : undefined}
-          ref={link.href === '/feed' ? easterEgg?.feedRef : null}
-          onDoubleClick={link.href === '/feed' ? easterEgg?.onArm : undefined}
-          onPointerDown={link.href === '/feed' ? easterEgg?.onDragStart : undefined}
+          className={isActive(link.href) ? 'active' : ''}
           onClick={(e) => handleLinkClick(e, link.href)}
         >
           {link.label}

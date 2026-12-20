@@ -35,9 +35,9 @@ export async function POST(request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  // Legacy sessions may have no password_hash (browser-only era).
+  // Legacy sessions or Google-only OAuth accounts may have no local password yet.
   // Allow setting a first password as long as they're already logged in.
-  const hasPassword = !!row.password_hash;
+  const hasPassword = Boolean(row.password_hash && row.password_hash !== 'oauth_google_only');
   const mustChange = !!row.must_change_password;
 
   if (hasPassword && !mustChange) {

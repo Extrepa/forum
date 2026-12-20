@@ -9,6 +9,7 @@ import { getForumStrings } from '../lib/forum-texts';
 import { resolveSafeNextUrl } from '../lib/cors';
 import HomeSectionsList from '../components/HomeSectionsList';
 import HomeWelcomeHero from '../components/HomeWelcomeHero';
+import Username from '../components/Username';
 
 export const dynamic = 'force-dynamic';
 
@@ -92,11 +93,11 @@ export default async function HomePage({ searchParams }) {
       };
       const guestSql = [
         'SELECT COUNT(*) AS count FROM users WHERE is_deleted = 0 OR is_deleted IS NULL',
-        `SELECT timeline_updates.id, timeline_updates.title, timeline_updates.created_at, users.username AS author FROM timeline_updates JOIN users ON users.id = timeline_updates.author_user_id WHERE timeline_updates.moved_to_id IS NULL AND (timeline_updates.is_hidden = 0 OR timeline_updates.is_hidden IS NULL) AND (timeline_updates.is_deleted = 0 OR timeline_updates.is_deleted IS NULL) ORDER BY timeline_updates.created_at DESC LIMIT 3`,
-        `SELECT music_posts.id, music_posts.title, music_posts.created_at, users.username AS author FROM music_posts JOIN users ON users.id = music_posts.author_user_id WHERE music_posts.moved_to_id IS NULL AND (music_posts.is_hidden = 0 OR music_posts.is_hidden IS NULL) AND (music_posts.is_deleted = 0 OR music_posts.is_deleted IS NULL) ORDER BY music_posts.created_at DESC LIMIT 3`,
-        `SELECT projects.id, projects.title, projects.created_at, users.username AS author FROM projects JOIN users ON users.id = projects.author_user_id WHERE projects.moved_to_id IS NULL AND (projects.is_hidden = 0 OR projects.is_hidden IS NULL) AND (projects.is_deleted = 0 OR projects.is_deleted IS NULL) ORDER BY projects.created_at DESC LIMIT 3`,
-        `SELECT posts.id, posts.type, posts.title, posts.created_at, users.username AS author FROM posts JOIN users ON users.id = posts.author_user_id WHERE posts.type IN ('art','nostalgia','lore','memories') AND (posts.is_private = 0 OR posts.is_private IS NULL) AND (posts.visibility_scope IS NULL OR posts.visibility_scope = 'members') AND (posts.is_hidden = 0 OR posts.is_hidden IS NULL) AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL) ORDER BY posts.created_at DESC LIMIT 4`,
-        `SELECT dev_logs.id, dev_logs.title, dev_logs.created_at, users.username AS author FROM dev_logs JOIN users ON users.id = dev_logs.author_user_id WHERE (dev_logs.is_hidden = 0 OR dev_logs.is_hidden IS NULL) AND (dev_logs.is_deleted = 0 OR dev_logs.is_deleted IS NULL) ORDER BY dev_logs.created_at DESC LIMIT 2`,
+        `SELECT timeline_updates.id, timeline_updates.title, timeline_updates.created_at, users.username AS author, users.preferred_username_color_index AS author_color_preference FROM timeline_updates JOIN users ON users.id = timeline_updates.author_user_id WHERE timeline_updates.moved_to_id IS NULL AND (timeline_updates.is_hidden = 0 OR timeline_updates.is_hidden IS NULL) AND (timeline_updates.is_deleted = 0 OR timeline_updates.is_deleted IS NULL) ORDER BY timeline_updates.created_at DESC LIMIT 3`,
+        `SELECT music_posts.id, music_posts.title, music_posts.created_at, users.username AS author, users.preferred_username_color_index AS author_color_preference FROM music_posts JOIN users ON users.id = music_posts.author_user_id WHERE music_posts.moved_to_id IS NULL AND (music_posts.is_hidden = 0 OR music_posts.is_hidden IS NULL) AND (music_posts.is_deleted = 0 OR music_posts.is_deleted IS NULL) ORDER BY music_posts.created_at DESC LIMIT 3`,
+        `SELECT projects.id, projects.title, projects.created_at, users.username AS author, users.preferred_username_color_index AS author_color_preference FROM projects JOIN users ON users.id = projects.author_user_id WHERE projects.moved_to_id IS NULL AND (projects.is_hidden = 0 OR projects.is_hidden IS NULL) AND (projects.is_deleted = 0 OR projects.is_deleted IS NULL) ORDER BY projects.created_at DESC LIMIT 3`,
+        `SELECT posts.id, posts.type, posts.title, posts.created_at, users.username AS author, users.preferred_username_color_index AS author_color_preference FROM posts JOIN users ON users.id = posts.author_user_id WHERE posts.type IN ('art','nostalgia','lore','memories') AND (posts.is_private = 0 OR posts.is_private IS NULL) AND (posts.visibility_scope IS NULL OR posts.visibility_scope = 'members') AND (posts.is_hidden = 0 OR posts.is_hidden IS NULL) AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL) ORDER BY posts.created_at DESC LIMIT 4`,
+        `SELECT dev_logs.id, dev_logs.title, dev_logs.created_at, users.username AS author, users.preferred_username_color_index AS author_color_preference FROM dev_logs JOIN users ON users.id = dev_logs.author_user_id WHERE (dev_logs.is_hidden = 0 OR dev_logs.is_hidden IS NULL) AND (dev_logs.is_deleted = 0 OR dev_logs.is_deleted IS NULL) ORDER BY dev_logs.created_at DESC LIMIT 2`,
       ];
       let memberCount = 0;
       let recentAnn = [];
@@ -123,11 +124,11 @@ export default async function HomePage({ searchParams }) {
         ]);
       }
       const recentItems = [
-        ...recentAnn.map((r) => ({ section: 'Announcement', title: r.title || 'Update', author: r.author, createdAt: r.created_at, href: `/announcements/${r.id}` })),
-        ...recentMusic.map((r) => ({ section: 'Music', title: r.title, author: r.author, createdAt: r.created_at, href: `/music/${r.id}` })),
-        ...recentProjects.map((r) => ({ section: 'Project', title: r.title, author: r.author, createdAt: r.created_at, href: `/projects/${r.id}` })),
-        ...recentArt.map((r) => ({ section: r.type === 'art' ? 'Art' : r.type === 'nostalgia' ? 'Nostalgia' : r.type === 'lore' ? 'Lore' : 'Memories', title: r.title || 'Untitled', author: r.author, createdAt: r.created_at, href: (r.type === 'lore' || r.type === 'memories') ? `/lore-memories/${r.id}` : `/${r.type}/${r.id}` })),
-        ...recentDev.map((r) => ({ section: 'Development', title: r.title || 'Devlog', author: r.author, createdAt: r.created_at, href: `/devlog/${r.id}` })),
+        ...recentAnn.map((r) => ({ section: 'Announcement', title: r.title || 'Update', author: r.author, authorColorPreference: r.author_color_preference ?? null, createdAt: r.created_at, href: `/announcements/${r.id}` })),
+        ...recentMusic.map((r) => ({ section: 'Music', title: r.title, author: r.author, authorColorPreference: r.author_color_preference ?? null, createdAt: r.created_at, href: `/music/${r.id}` })),
+        ...recentProjects.map((r) => ({ section: 'Project', title: r.title, author: r.author, authorColorPreference: r.author_color_preference ?? null, createdAt: r.created_at, href: `/projects/${r.id}` })),
+        ...recentArt.map((r) => ({ section: r.type === 'art' ? 'Art' : r.type === 'nostalgia' ? 'Nostalgia' : r.type === 'lore' ? 'Lore' : 'Memories', title: r.title || 'Untitled', author: r.author, authorColorPreference: r.author_color_preference ?? null, createdAt: r.created_at, href: (r.type === 'lore' || r.type === 'memories') ? `/lore-memories/${r.id}` : `/${r.type}/${r.id}` })),
+        ...recentDev.map((r) => ({ section: 'Development', title: r.title || 'Devlog', author: r.author, authorColorPreference: r.author_color_preference ?? null, createdAt: r.created_at, href: `/devlog/${r.id}` })),
       ]
         .filter((x) => x.createdAt)
         .sort((a, b) => Number(b.createdAt) - Number(a.createdAt))
@@ -1339,7 +1340,7 @@ export default async function HomePage({ searchParams }) {
     : 0;
   const isAdmin = hasUsername ? isAdminUser(user) : false;
   const canViewNomads = hasUsername ? isDripNomad(user) : false;
-  const canCreate = Boolean(user && user.password_hash);
+  const canCreate = Boolean(user && (user.password_hash || user.google_sub));
 
   return (
     <div className="stack">
@@ -1357,7 +1358,7 @@ export default async function HomePage({ searchParams }) {
                     {guestPreview.memberCount > 0 ? `${guestPreview.memberCount} members` : 'Active community'} · Custom Errl avatars, Boombox music threads, events &amp; RSVPs, lore, and devlogs.
                   </p>
                 </div>
-                <span className="guest-pulse-pill">Sign in to jump in</span>
+                <a href="#auth-panel" className="guest-pulse-pill">Sign in to jump in ↑</a>
               </div>
               <div className="guest-public-rooms" aria-label="Browse public sections">
                 <Link href="/announcements" className="feed-sort-tab">Announcements</Link>
@@ -1380,8 +1381,8 @@ export default async function HomePage({ searchParams }) {
                       <span className="guest-pulse-badge">{item.section}</span>
                       <span className="guest-pulse-title">{item.title}</span>
                     </div>
-                    <div className="muted" style={{ fontSize: '12px', marginTop: '4px' }}>
-                      by {item.author} · {formatTimeAgo(item.createdAt)}
+                    <div className="muted guest-pulse-meta">
+                      by <Username name={item.author} preferredColorIndex={item.authorColorPreference} /> · {formatTimeAgo(item.createdAt)}
                     </div>
                   </Link>
                 ))}
