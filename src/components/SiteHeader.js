@@ -21,9 +21,35 @@ function isActivePath(pathname, href) {
 export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsAccountSetup = false }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { loreEnabled } = useUiPrefs();
+  const {
+    loreEnabled,
+    uiColorMode,
+    setUiColorMode,
+    uiBorderColor,
+    setUiBorderColor,
+    uiInvertColors,
+  } = useUiPrefs();
   const strings = getForumStrings({ useLore: loreEnabled });
   const navDisabled = !isSignedIn;
+
+  const [mobileStudioOpen, setMobileStudioOpen] = useState(false);
+
+  const handleDrawerColorMode = useCallback(async (nextMode, nextBorderColor = uiBorderColor || '#34e1ff') => {
+    setUiColorMode(nextMode);
+    if (nextBorderColor) setUiBorderColor(nextBorderColor);
+    try {
+      await fetch('/api/auth/ui-prefs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          colorMode: nextMode,
+          borderColor: nextBorderColor,
+          invertColors: Boolean(uiInvertColors),
+          loreEnabled: Boolean(loreEnabled),
+        }),
+      });
+    } catch (_) {}
+  }, [loreEnabled, setUiBorderColor, setUiColorMode, uiBorderColor, uiInvertColors]);
 
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [libraryPinnedOpen, setLibraryPinnedOpen] = useState(false);
@@ -889,7 +915,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
           id="forum-mobile-nav-drawer"
           className="mobile-nav-drawer"
           ref={mobileDrawerRef}
-          aria-label="Forum navigation menu"
+          aria-label="Errl Ecosystem Browse menu"
           onClick={(event) => {
             if (mobileSheetRef.current && !mobileSheetRef.current.contains(event.target)) {
               closeMobileDrawer();
@@ -905,98 +931,265 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
           }}
         >
           <div className="mobile-nav-drawer__scroller" ref={mobileScrollerRef}>
-            <nav className="mobile-nav-drawer__sheet" ref={mobileSheetRef} aria-label="Mobile navigation">
+            <nav className="mobile-nav-drawer__sheet" ref={mobileSheetRef} aria-label="Errl Ecosystem navigation">
               <div className="mobile-nav-drawer__head">
                 <div className="mobile-nav-drawer__brand">
-                  <span className="mobile-nav-drawer__kicker">Errl Forum</span>
-                  <strong className="mobile-nav-drawer__title">Navigation</strong>
+                  <span className="mobile-nav-drawer__kicker">Errl Ecosystem</span>
+                  <strong className="mobile-nav-drawer__title">Browse Portal &amp; Forum</strong>
                 </div>
                 <button
                   type="button"
                   className="mobile-nav-drawer__close"
                   onClick={closeMobileDrawer}
-                  aria-label="Close navigation menu"
+                  aria-label="Close browse menu"
                   autoFocus
                 >
                   ✕
                 </button>
               </div>
 
-              <form className="mobile-nav-drawer__search" onSubmit={handleMobileSearchSubmit}>
-                <input
-                  type="search"
-                  value={mobileSearchValue}
-                  onChange={(e) => setMobileSearchValue(e.target.value)}
-                  placeholder="Search posts, rooms, people…"
-                  aria-label="Search forum"
-                />
-              </form>
+              <div className="mobile-nav-drawer__search-wrap">
+                <form className="mobile-nav-drawer__search" onSubmit={handleMobileSearchSubmit}>
+                  <input
+                    type="search"
+                    value={mobileSearchValue}
+                    onChange={(e) => setMobileSearchValue(e.target.value)}
+                    placeholder="Search posts, rooms, people…"
+                    aria-label="Search forum"
+                  />
+                </form>
+
+                {user?.username ? (
+                  <div className="mobile-nav-mini">
+                    {user.avatar_key ? (
+                      <span className="mobile-nav-mini__avatar-wrap">
+                        <AvatarImage
+                          avatarKey={user.avatar_key}
+                          alt={`${user.username} avatar`}
+                          width={34}
+                          height={34}
+                          style={{ width: '100%', height: '100%' }}
+                          className="mobile-nav-mini__avatar"
+                        />
+                      </span>
+                    ) : (
+                      <span className="mobile-nav-mini__avatar-fallback" aria-hidden="true">
+                        {String(user.username).charAt(0).toUpperCase() || 'E'}
+                      </span>
+                    )}
+                    <div className="mobile-nav-mini__body">
+                      <span className="mobile-nav-mini__hi">
+                        Hi, <strong className="mobile-nav-mini__name">@{user.username}</strong>
+                      </span>
+                      <div className="mobile-nav-mini__links">
+                        <Link
+                          href={`/profile/${encodeURIComponent(user.username)}`}
+                          prefetch={false}
+                          className="mobile-nav-mini__chip"
+                          onClick={() => closeMobileDrawer()}
+                        >
+                          Profile
+                        </Link>
+                        <Link
+                          href="/account?tab=account"
+                          prefetch={false}
+                          className="mobile-nav-mini__chip"
+                          onClick={() => closeMobileDrawer()}
+                        >
+                          Account
+                        </Link>
+                        <a
+                          href="https://errl.wtf/errl-designer/"
+                          className="mobile-nav-mini__chip"
+                        >
+                          Edit Errl ↗
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
 
               <div className="mobile-nav-drawer__body">
-                <div className="mobile-nav-drawer__quick">
-                  <Link
-                    href="/?home=1"
-                    prefetch={false}
-                    className={`mobile-nav-link ${isActivePath(pathname, '/') ? 'is-active' : ''}`}
-                    onClick={() => closeMobileDrawer()}
-                  >
-                    Home
-                  </Link>
-                  <Link
-                    href="/feed"
-                    prefetch={false}
-                    className={`mobile-nav-link ${isActivePath(pathname, '/feed') ? 'is-active' : ''}`}
-                    onClick={() => closeMobileDrawer()}
-                  >
-                    Feed
-                  </Link>
-                </div>
+                <section className="mobile-nav-group mobile-nav-group--core">
+                  <h3 className="mobile-nav-group__title">Portal</h3>
+                  <div className="mobile-nav-grid">
+                    <a href="https://errl.wtf/" className="mobile-nav-card">
+                      <span className="mobile-nav-card__row">
+                        <span className="mobile-nav-card__title">Home</span>
+                        <span className="mobile-nav-card__ext" aria-hidden="true">↗</span>
+                      </span>
+                      <span className="mobile-nav-card__desc">Cosmic landing &amp; Phone</span>
+                    </a>
+                    <a href="https://errl.wtf/gallery/" className="mobile-nav-card">
+                      <span className="mobile-nav-card__row">
+                        <span className="mobile-nav-card__title">Gallery</span>
+                        <span className="mobile-nav-card__ext" aria-hidden="true">↗</span>
+                      </span>
+                      <span className="mobile-nav-card__desc">315 works · 8 collections</span>
+                    </a>
+                    <button
+                      type="button"
+                      className={`mobile-nav-card mobile-nav-card--expand ${mobileStudioOpen ? 'is-open' : ''}`}
+                      aria-expanded={mobileStudioOpen ? 'true' : 'false'}
+                      onClick={() => setMobileStudioOpen((prev) => !prev)}
+                    >
+                      <span className="mobile-nav-card__row">
+                        <span className="mobile-nav-card__title">Studio</span>
+                        <span className="mobile-nav-card__caret" aria-hidden="true">▾</span>
+                      </span>
+                      <span className="mobile-nav-card__desc">Tools, Designer &amp; toys</span>
+                    </button>
+                    <a href="https://errl.wtf/about/" className="mobile-nav-card">
+                      <span className="mobile-nav-card__row">
+                        <span className="mobile-nav-card__title">About</span>
+                        <span className="mobile-nav-card__ext" aria-hidden="true">↗</span>
+                      </span>
+                      <span className="mobile-nav-card__desc">Errl lore &amp; continuum</span>
+                    </a>
+                  </div>
+                  {mobileStudioOpen ? (
+                    <div className="mobile-nav-studio-inline">
+                      <a href="https://errl.wtf/studio/" className="mobile-nav-pill-link">Studio Hub ↗</a>
+                      <a href="https://errl.wtf/errl-designer/" className="mobile-nav-pill-link">Errl Designer ↗</a>
+                      <a href="https://errl.wtf/studio/limewire-simulator/" className="mobile-nav-pill-link">LimeWire ↗</a>
+                    </div>
+                  ) : null}
+                </section>
 
-                <details className="mobile-nav-accordion" open>
-                  <summary className="mobile-nav-accordion__summary">Library &amp; Forum Rooms</summary>
-                  <div className="mobile-nav-accordion__list">
-                    {libraryLinks.map((item) => (
+                <section className="mobile-nav-group mobile-nav-group--community">
+                  <h3 className="mobile-nav-group__title">Community &amp; Forum</h3>
+                  <div className="mobile-nav-grid">
+                    <Link
+                      href="/?home=1"
+                      prefetch={false}
+                      className={`mobile-nav-pill-link ${isActivePath(pathname, '/') ? 'is-active' : ''}`}
+                      onClick={() => closeMobileDrawer()}
+                    >
+                      Forum Home
+                    </Link>
+                    <Link
+                      href="/feed"
+                      prefetch={false}
+                      className={`mobile-nav-pill-link ${isActivePath(pathname, '/feed') ? 'is-active' : ''}`}
+                      onClick={() => closeMobileDrawer()}
+                    >
+                      Forum Feed
+                    </Link>
+                  </div>
+
+                  <details className="mobile-nav-fold" open>
+                    <summary className="mobile-nav-fold__summary">
+                      <span className="mobile-nav-fold__label">Forum Rooms</span>
+                      <span className="mobile-nav-fold__count">{libraryLinks.length}</span>
+                    </summary>
+                    <div className="mobile-nav-grid mobile-nav-fold__list">
+                      {libraryLinks.map((item) => (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          prefetch={false}
+                          className={`mobile-nav-pill-link ${isActivePath(pathname, item.href) ? 'is-active' : ''}`}
+                          onClick={() => closeMobileDrawer()}
+                        >
+                          {item.label}
+                        </Link>
+                      ))}
+                    </div>
+                  </details>
+
+                  <details className="mobile-nav-fold">
+                    <summary className="mobile-nav-fold__summary">
+                      <span className="mobile-nav-fold__label">Account &amp; Messages</span>
+                    </summary>
+                    <div className="mobile-nav-grid mobile-nav-fold__list">
                       <Link
-                        key={item.href}
-                        href={item.href}
+                        href="/messages"
                         prefetch={false}
-                        className={`mobile-nav-link ${isActivePath(pathname, item.href) ? 'is-active' : ''}`}
+                        className={`mobile-nav-pill-link ${isActivePath(pathname, '/messages') ? 'is-active' : ''}`}
                         onClick={() => closeMobileDrawer()}
                       >
-                        {item.label}
+                        Messages
                       </Link>
-                    ))}
-                  </div>
-                </details>
+                      <button type="button" className="mobile-nav-pill-link" onClick={() => { closeMobileDrawer(); router.push('/account?tab=profile'); }}>
+                        Edit Profile
+                      </button>
+                      <button type="button" className="mobile-nav-pill-link" onClick={() => { closeMobileDrawer(); router.push('/account?tab=profile&subtab=avatar'); }}>
+                        Edit Avatar
+                      </button>
+                      {isAdmin ? (
+                        <button type="button" className="mobile-nav-pill-link" onClick={() => { closeMobileDrawer(); router.push('/admin'); }}>
+                          Admin Panel
+                        </button>
+                      ) : null}
+                      <button type="button" className="mobile-nav-pill-link mobile-nav-link--danger" onClick={handleSignOut} disabled={signingOut}>
+                        {signingOut ? 'Signing out…' : 'Sign out'}
+                      </button>
+                    </div>
+                  </details>
+                </section>
+              </div>
 
-                <details className="mobile-nav-accordion">
-                  <summary className="mobile-nav-accordion__summary">Errl Portal</summary>
-                  <div className="mobile-nav-accordion__list">
-                    <a href="https://errl.wtf/" className="mobile-nav-link">Portal Home ↗</a>
-                    <a href="https://errl.wtf/gallery/" className="mobile-nav-link">Art Gallery ↗</a>
-                    <a href="https://errl.wtf/studio/" className="mobile-nav-link">Studio &amp; Tools ↗</a>
-                    <a href="https://errl.wtf/about/" className="mobile-nav-link">About &amp; Lore ↗</a>
-                    {(isAdmin || user?.role === 'drip_nomad') ? (
-                      <a href="https://errl.wtf/assets/" className="mobile-nav-link">Element Vault ↗</a>
-                    ) : null}
-                  </div>
-                </details>
+              <div className="mobile-nav-drawer__foot">
+                {(isAdmin || user?.role === 'drip_nomad') ? (
+                  <section className="mobile-nav-group mobile-nav-group--vault">
+                    <h3 className="mobile-nav-group__title">Admin &amp; Nomads</h3>
+                    <a href="https://errl.wtf/assets/" className="mobile-nav-pill-link">
+                      <span>Element Vault</span>
+                      <span className="mobile-nav-card__ext" aria-hidden="true">↗</span>
+                    </a>
+                  </section>
+                ) : null}
 
-                <details className="mobile-nav-accordion">
-                  <summary className="mobile-nav-accordion__summary">Account ({user?.username || 'Profile'})</summary>
-                  <div className="mobile-nav-accordion__list">
-                    <button type="button" className="mobile-nav-link" onClick={() => { closeMobileDrawer(); router.push('/account?tab=account'); }}>Account Settings</button>
-                    <button type="button" className="mobile-nav-link" onClick={() => { closeMobileDrawer(); router.push('/account?tab=profile'); }}>Edit Profile</button>
-                    <button type="button" className="mobile-nav-link" onClick={() => { closeMobileDrawer(); router.push(`/profile/${user?.username || user?.id}`); }}>View Profile</button>
-                    <button type="button" className="mobile-nav-link" onClick={() => { closeMobileDrawer(); router.push('/account?tab=profile&subtab=avatar'); }}>Edit Avatar</button>
-                    {isAdmin ? (
-                      <button type="button" className="mobile-nav-link" onClick={() => { closeMobileDrawer(); router.push('/admin'); }}>Admin Panel</button>
-                    ) : null}
-                    <button type="button" className="mobile-nav-link mobile-nav-link--danger" onClick={handleSignOut} disabled={signingOut}>
-                      {signingOut ? 'Signing out…' : 'Sign out'}
-                    </button>
-                  </div>
-                </details>
+                <div className="mobile-nav-foot-bar">
+                  <details className="mobile-nav-style">
+                    <summary className="mobile-nav-style__summary">
+                      Display style · {uiColorMode === 1 ? 'Mono' : uiColorMode === 2 ? 'Neon' : 'Rainbow'}
+                    </summary>
+                    <div className="mobile-nav-style__body">
+                      <div className="mobile-nav-style__pills" role="group" aria-label="Site color style">
+                        <button
+                          type="button"
+                          className={`mobile-nav-vibe-pill ${uiColorMode === 0 ? 'is-active' : ''}`}
+                          onClick={() => handleDrawerColorMode(0)}
+                        >
+                          Rainbow
+                        </button>
+                        <button
+                          type="button"
+                          className={`mobile-nav-vibe-pill ${uiColorMode === 1 ? 'is-active' : ''}`}
+                          onClick={() => handleDrawerColorMode(1)}
+                        >
+                          Mono
+                        </button>
+                        <button
+                          type="button"
+                          className={`mobile-nav-vibe-pill ${uiColorMode === 2 ? 'is-active' : ''}`}
+                          onClick={() => handleDrawerColorMode(2, uiBorderColor || '#34e1ff')}
+                        >
+                          Neon
+                        </button>
+                        {uiColorMode === 2 ? (
+                          <input
+                            type="color"
+                            className="mobile-nav-vibe-color"
+                            value={uiBorderColor || '#34e1ff'}
+                            aria-label="Custom neon accent color"
+                            onChange={(e) => handleDrawerColorMode(2, e.target.value)}
+                          />
+                        ) : null}
+                      </div>
+                    </div>
+                  </details>
+                  <Link
+                    href="/devlog"
+                    prefetch={false}
+                    className="mobile-nav-changelog-btn"
+                    onClick={() => closeMobileDrawer()}
+                  >
+                    Changelog
+                  </Link>
+                </div>
               </div>
             </nav>
           </div>

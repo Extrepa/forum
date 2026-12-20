@@ -75,7 +75,9 @@ export default function HomeWelcomeHero({
             <AvatarImage
               avatarKey={user.avatar_key}
               alt={`${user.username} avatar`}
-              size={68}
+              width={56}
+              height={56}
+              style={{ width: '100%', height: '100%' }}
               className="home-welcome-hero__avatar-img"
             />
           ) : (
