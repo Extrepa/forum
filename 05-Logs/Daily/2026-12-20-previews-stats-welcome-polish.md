@@ -69,6 +69,15 @@
   - Added `getForumGoogleAuthUrl()` and `mode=forgot` support to `src/shared/scripts/errl-session.mjs`.
   - Replaced the small guest dot in `src/apps/landing/scripts/phone-account-bridge.mjs` with a crisp Errl face SVG, widened `.phone-profile__bar` horizontal padding in `src/apps/landing/styles/styles.css` to clear `#phone-expand-button`, and added **Continue with Google**, **Create account ↗**, and **Forgot?** to the Phone sign-in tray.
 
-### Roadmap (Phase 2 — Next Pass)
-- Simplify the Portal Phone (`#errlPanel`) with a welcoming **Home** tab showing intro copy + core everyday controls first, moving deeper controls behind clearer progressive-disclosure tabs/sections.
+### Phase 2 — Completed (Studio Cleanup, Live Bubble Blitz Screenshot & Portal Phone Home Tab)
+- **Removed duplicate headings & pills**:
+  - Removed the redundant `Interactive Tools & Toys` section title under `Studio` / `Interactive tools and retro toys.` in `src/apps/static/content/studio-projects-content.mjs` and `src/shared/scripts/static-content-renderers.mjs`, and tightened `.studio-container` vertical spacing in `src/apps/static/pages/studio/index.html`.
+  - Removed the `Live Community` pill on `src/apps/static/pages/forum/index.html`.
+- **Live Bubble Blitz preview screenshot**:
+  - Captured a real live screenshot of `#bb-stage` running via Playwright (`src/shared/assets/studio/bubble-blitz-preview.jpg`) and wired it into `studio-projects-content.mjs`.
+- **Portal Phone Phase 2 UX Rework (`src/index.html`, `src/apps/landing/scripts/portal-app.js`, `src/apps/landing/styles/styles.css`, `tests/site-health.spec.ts`)**:
+  - Added a welcoming, text-first **`Home`** tab as the default active tab inside `#errlPanel` with quick action buttons (`Zen Mode`, `Bubble Burst`, `Reset Vibe`), guided plain-English jump cards (`Errl & Goo`, `Rising Bubbles`, `Scene & Presets`, `Background & Colors`, `Comfort & Theme`), and direct links to Errl Designer & Studio Hub.
+  - Replaced the 10-tab wall with progressive disclosure: a clean 5-item primary row (`Home`, `Errl`, `Bubbles`, `Scene`, `More ▾`) and an expandable `More` drawer for deeper tabs (`HUD`, `BG`, `Hue`, `Nav`, `GL`, `Pin`, `Dev`) that auto-opens whenever a user jumps into a deeper tab.
+  - Verified with `tsc --noEmit`, `vite build`, and 20/20 targeted Playwright Phone/Studio/mobile-overflow tests passing.
+
 
