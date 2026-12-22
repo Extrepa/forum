@@ -14,6 +14,31 @@ const DEFAULT_STATE = {
 };
 
 const BOOMBOX_WAVE_KEY = 'errl_boombox_wave_border';
+const BOOMBOX_WAVE_OPTS_KEY = 'errl_boombox_wave_opts_v1';
+
+const DEFAULT_WAVE_OPTS = {
+  shape: 'sine',
+  band: 'mid',
+  style: 'neon', // 'neon' | 'rainbow' | 'heat' | 'color'
+  color: '#ec4899',
+  gain: 1.0,
+  freq: 1.0,
+  thickness: 2.5,
+  pulseCorners: true,
+};
+
+function getWaveY(type, val, amp) {
+  if (type === 'sine') return Math.sin(val) * amp;
+  if (type === 'triangle') return (2 / Math.PI) * Math.asin(Math.sin(val)) * amp;
+  if (type === 'square') return Math.sign(Math.sin(val)) * amp;
+  if (type === 'sawtooth') {
+    const t = Math.tan(val / 2);
+    if (Math.abs(t) < 1e-4) return 0;
+    return (-2 / Math.PI) * Math.atan(1.0 / t) * amp;
+  }
+  if (type === 'noise') return (Math.random() - 0.5) * 2 * amp;
+  return Math.sin(val) * amp;
+}
 
 function clamp(n, min, max) {
   return Math.max(min, Math.min(max, n));
@@ -55,15 +80,37 @@ export default function BoomboxWidget() {
   const [input, setInput] = useState('');
   const [error, setError] = useState(null);
   const [waveEnabled, setWaveEnabled] = useState(false);
+  const [waveTuneOpen, setWaveTuneOpen] = useState(false);
+  const [waveOpts, setWaveOpts] = useState(DEFAULT_WAVE_OPTS);
   const [micActive, setMicActive] = useState(false);
+  const waveOptsRef = useRef(DEFAULT_WAVE_OPTS);
+
+  useEffect(() => {
+    waveOptsRef.current = waveOpts;
+  }, [waveOpts]);
 
   useEffect(() => {
     try {
       setWaveEnabled(window.localStorage.getItem(BOOMBOX_WAVE_KEY) === '1');
+      const raw = window.localStorage.getItem(BOOMBOX_WAVE_OPTS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          setWaveOpts({ ...DEFAULT_WAVE_OPTS, ...parsed });
+        }
+      }
     } catch {
       // ignore
     }
   }, []);
+
+  const patchWaveOpts = (patch) => {
+    setWaveOpts((prev) => {
+      const next = { ...prev, ...patch };
+      try { window.localStorage.setItem(BOOMBOX_WAVE_OPTS_KEY, JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
 
   const stopMic = () => {
     const m = micRef.current;
@@ -158,15 +205,21 @@ export default function BoomboxWidget() {
     let rafId = null;
     const tick = () => {
       if (!document.hidden && boxW > 20 && boxH > 20) {
-        time += 0.09;
-        let amp = 2.6 + Math.sin(time * 0.65) * 0.9;
+        const opts = waveOptsRef.current;
+        const band = opts.band || 'mid';
+        time += band === 'bass' ? 0.04 : band === 'treble' ? 0.16 : 0.09;
+
+        let amp = band === 'bass' ? 3.8 : band === 'treble' ? 2.0 : 2.6;
         const m = micRef.current;
         if (m.active && m.analyser && m.data) {
           m.analyser.getByteFrequencyData(m.data);
           let sum = 0;
           for (let i = 0; i < m.data.length; i += 1) sum += m.data[i];
           amp = Math.max(0.8, (sum / m.data.length / 255) * 9.5);
+        } else {
+          amp += Math.sin(time * 0.65) * 0.9 + (band === 'treble' ? Math.random() * 1.4 : 0);
         }
+        amp = Math.min(9.5, amp * Number(opts.gain || 1));
 
         const inset = Math.min(9, 4 + amp * 0.5);
         const pX = inset;
@@ -177,29 +230,29 @@ export default function BoomboxWidget() {
 
         const pts = [];
         const step = 9;
-        for (let x = pX + effR; x <= pX + pW - effR; x += step) pts.push({ x, y: pY, nx: 0, ny: -1 });
+        for (let x = pX + effR; x <= pX + pW - effR; x += step) pts.push({ x, y: pY, nx: 0, ny: -1, c: false });
         const trC = { x: pX + pW - effR, y: pY + effR };
         for (let a = -90; a <= 0; a += 18) {
           const rad = (a * Math.PI) / 180;
-          pts.push({ x: trC.x + effR * Math.cos(rad), y: trC.y + effR * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad) });
+          pts.push({ x: trC.x + effR * Math.cos(rad), y: trC.y + effR * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad), c: true });
         }
-        for (let y = pY + effR; y <= pY + pH - effR; y += step) pts.push({ x: pX + pW, y, nx: 1, ny: 0 });
+        for (let y = pY + effR; y <= pY + pH - effR; y += step) pts.push({ x: pX + pW, y, nx: 1, ny: 0, c: false });
         const brC = { x: pX + pW - effR, y: pY + pH - effR };
         for (let a = 0; a <= 90; a += 18) {
           const rad = (a * Math.PI) / 180;
-          pts.push({ x: brC.x + effR * Math.cos(rad), y: brC.y + effR * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad) });
+          pts.push({ x: brC.x + effR * Math.cos(rad), y: brC.y + effR * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad), c: true });
         }
-        for (let x = pX + pW - effR; x >= pX + effR; x -= step) pts.push({ x, y: pY + pH, nx: 0, ny: 1 });
+        for (let x = pX + pW - effR; x >= pX + effR; x -= step) pts.push({ x, y: pY + pH, nx: 0, ny: 1, c: false });
         const blC = { x: pX + effR, y: pY + pH - effR };
         for (let a = 90; a <= 180; a += 18) {
           const rad = (a * Math.PI) / 180;
-          pts.push({ x: blC.x + effR * Math.cos(rad), y: blC.y + effR * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad) });
+          pts.push({ x: blC.x + effR * Math.cos(rad), y: blC.y + effR * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad), c: true });
         }
-        for (let y = pY + pH - effR; y >= pY + effR; y -= step) pts.push({ x: pX, y, nx: -1, ny: 0 });
+        for (let y = pY + pH - effR; y >= pY + effR; y -= step) pts.push({ x: pX, y, nx: -1, ny: 0, c: false });
         const tlC = { x: pX + effR, y: pY + effR };
         for (let a = 180; a < 270; a += 18) {
           const rad = (a * Math.PI) / 180;
-          pts.push({ x: tlC.x + effR * Math.cos(rad), y: tlC.y + effR * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad) });
+          pts.push({ x: tlC.x + effR * Math.cos(rad), y: tlC.y + effR * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad), c: true });
         }
 
         let totalDist = 0;
@@ -208,12 +261,15 @@ export default function BoomboxWidget() {
           totalDist += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
           dists.push(totalDist);
         }
-        const cycles = Math.max(2, Math.round((totalDist * 0.075) / (2 * Math.PI)));
+        const baseFreq = band === 'bass' ? 0.035 : band === 'treble' ? 0.14 : 0.075;
+        const rawFreq = baseFreq * Number(opts.freq || 1);
+        const cycles = Math.max(1, Math.round((totalDist * rawFreq) / (2 * Math.PI)));
         const adjFreq = (cycles * 2 * Math.PI) / Math.max(1, totalDist);
 
         let d = '';
         for (let i = 0; i < pts.length; i += 1) {
-          const w = Math.sin(dists[i] * adjFreq + time) * amp;
+          const localAmp = !opts.pulseCorners && pts[i].c ? 0 : amp;
+          const w = getWaveY(opts.shape || 'sine', dists[i] * adjFreq + time, localAmp);
           const fx = pts[i].x + pts[i].nx * w;
           const fy = pts[i].y + pts[i].ny * w;
           d += i === 0 ? `M ${fx.toFixed(1)},${fy.toFixed(1)} ` : `L ${fx.toFixed(1)},${fy.toFixed(1)} `;
@@ -364,17 +420,37 @@ export default function BoomboxWidget() {
         {waveEnabled && !state.minimized && (
           <svg ref={waveSvgRef} className="errl-boombox__wave-svg" aria-hidden="true">
             <defs>
-              <linearGradient id="errl-boombox-wave-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <linearGradient id="errl-boombox-wave-neon" x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor="#ec4899" />
                 <stop offset="50%" stopColor="#8b5cf6" />
                 <stop offset="100%" stopColor="#06b6d4" />
+              </linearGradient>
+              <linearGradient id="errl-boombox-wave-heat" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="#ff2a2a" />
+                <stop offset="50%" stopColor="#facc15" />
+                <stop offset="100%" stopColor="#00f5a0" />
+              </linearGradient>
+              <linearGradient id="errl-boombox-wave-rainbow" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#ff0055" />
+                <stop offset="25%" stopColor="#f5ffb7" />
+                <stop offset="50%" stopColor="#00f5a0" />
+                <stop offset="75%" stopColor="#34e1ff" />
+                <stop offset="100%" stopColor="#ff34f5" />
               </linearGradient>
             </defs>
             <path
               ref={wavePathRef}
               fill="none"
-              stroke="url(#errl-boombox-wave-grad)"
-              strokeWidth="2.4"
+              stroke={
+                waveOpts.style === 'neon'
+                  ? 'url(#errl-boombox-wave-neon)'
+                  : waveOpts.style === 'heat'
+                  ? 'url(#errl-boombox-wave-heat)'
+                  : waveOpts.style === 'rainbow'
+                  ? 'url(#errl-boombox-wave-rainbow)'
+                  : waveOpts.color
+              }
+              strokeWidth={waveOpts.thickness}
               strokeLinecap="round"
               strokeLinejoin="round"
             />
@@ -412,15 +488,26 @@ export default function BoomboxWidget() {
               </button>
             )}
             {waveEnabled && !state.minimized && (
-              <button
-                className={`errl-boombox__btn${micActive ? ' errl-boombox__btn--active' : ''}`}
-                onClick={toggleMic}
-                onPointerDown={(e) => e.stopPropagation()}
-                type="button"
-                title="Optional: drive Wave border with live microphone"
-              >
-                {micActive ? 'Mic On' : 'Mic'}
-              </button>
+              <>
+                <button
+                  className={`errl-boombox__btn${waveTuneOpen ? ' errl-boombox__btn--active' : ''}`}
+                  onClick={() => setWaveTuneOpen((v) => !v)}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  type="button"
+                  title="Tune Wave border controls"
+                >
+                  Tune
+                </button>
+                <button
+                  className={`errl-boombox__btn${micActive ? ' errl-boombox__btn--active' : ''}`}
+                  onClick={toggleMic}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  type="button"
+                  title="Optional: drive Wave border with live microphone"
+                >
+                  {micActive ? 'Mic On' : 'Mic'}
+                </button>
+              </>
             )}
             <button
               className="errl-boombox__btn"
@@ -434,6 +521,54 @@ export default function BoomboxWidget() {
         </div>
 
         <div className="errl-boombox__body">
+          {waveEnabled && waveTuneOpen && (
+            <div className="errl-boombox__wave-tune">
+              <div className="errl-boombox__wave-row">
+                <span>Shape</span>
+                <select value={waveOpts.shape} onChange={(e) => patchWaveOpts({ shape: e.target.value })}>
+                  <option value="sine">Sine</option>
+                  <option value="triangle">Triangle</option>
+                  <option value="square">Square</option>
+                  <option value="sawtooth">Sawtooth</option>
+                  <option value="noise">Noise</option>
+                </select>
+                <span>Band</span>
+                <select value={waveOpts.band} onChange={(e) => patchWaveOpts({ band: e.target.value })}>
+                  <option value="bass">Bass</option>
+                  <option value="mid">Mid</option>
+                  <option value="treble">High</option>
+                </select>
+              </div>
+              <div className="errl-boombox__wave-row">
+                <span>Style</span>
+                <select value={waveOpts.style} onChange={(e) => patchWaveOpts({ style: e.target.value })}>
+                  <option value="neon">Neon</option>
+                  <option value="rainbow">Rainbow</option>
+                  <option value="heat">Heat</option>
+                  <option value="color">Custom</option>
+                </select>
+                {waveOpts.style === 'color' && (
+                  <input type="color" value={waveOpts.color} onChange={(e) => patchWaveOpts({ color: e.target.value })} />
+                )}
+                <label className="errl-boombox__wave-check">
+                  <input type="checkbox" checked={waveOpts.pulseCorners} onChange={(e) => patchWaveOpts({ pulseCorners: e.target.checked })} />
+                  <span>Corners</span>
+                </label>
+              </div>
+              <label className="errl-boombox__wave-row">
+                <span>Gain ({waveOpts.gain})</span>
+                <input type="range" min="0.1" max="3" step="0.1" value={waveOpts.gain} onChange={(e) => patchWaveOpts({ gain: Number(e.target.value) })} />
+              </label>
+              <label className="errl-boombox__wave-row">
+                <span>Freq ({waveOpts.freq})</span>
+                <input type="range" min="0.1" max="3" step="0.1" value={waveOpts.freq} onChange={(e) => patchWaveOpts({ freq: Number(e.target.value) })} />
+              </label>
+              <label className="errl-boombox__wave-row">
+                <span>Thick ({waveOpts.thickness}px)</span>
+                <input type="range" min="1" max="8" step="0.5" value={waveOpts.thickness} onChange={(e) => patchWaveOpts({ thickness: Number(e.target.value) })} />
+              </label>
+            </div>
+          )}
           <div className="errl-boombox__add">
             <input
               className="errl-boombox__input"
