@@ -6936,6 +6936,19 @@ span:has(.username) + .status-badge {
   line-height: 1.35;
   text-decoration: none;
   color: var(--muted);
+  cursor: pointer;
+}
+
+.home-section-card__recent-title {
+  color: var(--errl-accent-3);
+  transition: opacity 0.14s ease;
+}
+
+.home-section-card__recent-link:hover .home-section-card__recent-title,
+.home-section-card__recent-link:focus-visible .home-section-card__recent-title {
+  opacity: 0.85;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .home-section-card__details .section-card-empty-cta {

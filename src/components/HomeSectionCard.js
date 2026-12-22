@@ -38,14 +38,16 @@ export default function HomeSectionCard({
       <>
         <Username
           name={activity.activityAuthor}
+          href={null}
           colorIndex={usernameColorMap?.get(activity.activityAuthor) ?? getUsernameColorIndex(activity.activityAuthor, { preferredColorIndex: activity.activityAuthorColorPreference })}
           preferredColorIndex={activity.activityAuthorColorPreference}
         />
         {activity.type === 'comment' ? ' commented on ' : ' replied to '}
-        <span style={{ color: 'var(--errl-accent-3)' }}>{activity.postTitle}</span>
+        <span className="home-section-card__recent-title">{activity.postTitle}</span>
         {' by '}
         <Username
           name={activity.postAuthor}
+          href={null}
           colorIndex={usernameColorMap?.get(activity.postAuthor) ?? getUsernameColorIndex(activity.postAuthor, { preferredColorIndex: activity.postAuthorColorPreference })}
           preferredColorIndex={activity.postAuthorColorPreference}
         />
@@ -54,11 +56,12 @@ export default function HomeSectionCard({
       <>
         <Username
           name={activity.postAuthor || activity.author}
+          href={null}
           colorIndex={usernameColorMap?.get(activity.postAuthor || activity.author) ?? getUsernameColorIndex(activity.postAuthor || activity.author, { preferredColorIndex: activity.postAuthorColorPreference || activity.authorColorPreference })}
           preferredColorIndex={activity.postAuthorColorPreference || activity.authorColorPreference}
         />
         {' posted '}
-        <span style={{ color: 'var(--errl-accent-3)' }}>{activity.postTitle || activity.title}</span>
+        <span className="home-section-card__recent-title">{activity.postTitle || activity.title}</span>
       </>
     )
   );
@@ -152,8 +155,12 @@ export default function HomeSectionCard({
       style={{ textDecoration: 'none', color: 'inherit', display: 'block', cursor: 'pointer' }}
       role="link"
       tabIndex={0}
-      onClick={() => router.push(href)}
+      onClick={(event) => {
+        if (event.target?.closest?.('a, button')) return;
+        router.push(href);
+      }}
       onKeyDown={(event) => {
+        if (event.target?.closest?.('a, button')) return;
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           router.push(href);
