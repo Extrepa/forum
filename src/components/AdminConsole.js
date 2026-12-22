@@ -12,13 +12,13 @@ import {
 } from '../lib/dates';
 import { subscribeMediaQuery } from '../lib/mediaQueryListener';
 
-const TAB_LIST = ['Overview', 'System Log', 'Posts', 'Users', 'Reports', 'Media', 'Settings'];
+const TAB_LIST = ['Overview', 'System Log', 'Posts', 'Users', 'Reports', 'Media', 'Trash', 'Settings'];
 const ADMIN_TABS = TAB_LIST.map((tab) => ({ id: tab, label: tab }));
 const TAB_LOOKUP = TAB_LIST.reduce((acc, tab) => {
   acc[tab.toLowerCase()] = tab;
   return acc;
 }, {});
-const ADMIN_TAB_COLOR_SEQUENCE = ['#34E1FF', '#FF34F5', '#00FF9F', '#FFD166', '#7CF3FF', '#9E7BFF', '#FF7A59'];
+const ADMIN_TAB_COLOR_SEQUENCE = ['#34E1FF', '#FF34F5', '#00FF9F', '#FFD166', '#7CF3FF', '#9E7BFF', '#FF5D8F', '#FF7A59'];
 const TRAFFIC_BAR_COLORS = [
   '#4BD8FF',
   '#7EE3FF',
@@ -278,12 +278,30 @@ function currentMoveDestination(post) {
   return post.type || '';
 }
 
-export default function AdminConsole({ stats = {}, posts = [], actions = [], users = [], reports = [], media = null, clickEvents = [], visitorSessions = [], deletedUsers = [], deletedPosts = [] }) {
+export default function AdminConsole({
+  stats = {},
+  posts = [],
+  actions = [],
+  users = [],
+  reports = [],
+  media = null,
+  clickEvents = [],
+  visitorSessions = [],
+  deletedUsers = [],
+  deletedPosts = [],
+  deletedComments = [],
+  deletedConversations = [],
+  trashPurgedCount = 0
+}) {
   const [activeTab, setActiveTab] = useState('Overview');
   const [postList, setPostList] = useState(posts);
   const [userList, setUserList] = useState(users);
   const [deletedUsersList, setDeletedUsersList] = useState(deletedUsers);
   const [deletedPostsList, setDeletedPostsList] = useState(deletedPosts);
+  const [deletedCommentsList, setDeletedCommentsList] = useState(deletedComments);
+  const [deletedConversationsList, setDeletedConversationsList] = useState(deletedConversations);
+  const [trashBusyKey, setTrashBusyKey] = useState(null);
+  const [trashPurgeBusy, setTrashPurgeBusy] = useState(false);
   const [filter, setFilter] = useState('');
   const [userFilter, setUserFilter] = useState('');
   const [busyPost, setBusyPost] = useState(null);
@@ -331,6 +349,96 @@ export default function AdminConsole({ stats = {}, posts = [], actions = [], use
     setIsMobile(mq.matches);
     return subscribeMediaQuery(mq, onChange);
   }, []);
+
+  const handleRestoreTrashItem = async (kind, type, id, label) => {
+    const key = `${kind}:${type}:${id}`;
+    setTrashBusyKey(key);
+    try {
+      const res = await fetch('/api/admin/trash/restore', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind, type, id })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setGlobalNotice(data.error || 'Failed to restore item.');
+        return;
+      }
+      if (kind === 'post') {
+        setDeletedPostsList((prev) => prev.filter((p) => !(p.id === id && p.type === type)));
+      } else if (kind === 'comment') {
+        setDeletedCommentsList((prev) => prev.filter((c) => !(c.id === id && c.commentType === type)));
+      } else if (kind === 'dm_conversation') {
+        setDeletedConversationsList((prev) => prev.filter((c) => c.id !== id));
+      }
+      setGlobalNotice(`Restored ${label || 'item'} from Trash.`);
+    } catch {
+      setGlobalNotice('Failed to restore item.');
+    } finally {
+      setTrashBusyKey(null);
+    }
+  };
+
+  const handlePermanentDeleteTrashItem = async (kind, type, id, label) => {
+    if (typeof window !== 'undefined' && !window.confirm(`Permanently delete ${label || 'this item'}? This cannot be undone.`)) {
+      return;
+    }
+    const key = `${kind}:${type}:${id}`;
+    setTrashBusyKey(key);
+    try {
+      const res = await fetch('/api/admin/trash/purge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'single', kind, type, id })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setGlobalNotice(data.error || 'Failed to permanently delete item.');
+        return;
+      }
+      if (kind === 'post') {
+        setDeletedPostsList((prev) => prev.filter((p) => !(p.id === id && p.type === type)));
+      } else if (kind === 'comment') {
+        setDeletedCommentsList((prev) => prev.filter((c) => !(c.id === id && c.commentType === type)));
+      } else if (kind === 'dm_conversation') {
+        setDeletedConversationsList((prev) => prev.filter((c) => c.id !== id));
+      }
+      setGlobalNotice(`Permanently deleted ${label || 'item'}.`);
+    } catch {
+      setGlobalNotice('Failed to permanently delete item.');
+    } finally {
+      setTrashBusyKey(null);
+    }
+  };
+
+  const handlePurgeExpiredTrash = async () => {
+    setTrashPurgeBusy(true);
+    try {
+      const res = await fetch('/api/admin/trash/purge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'expired' })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setGlobalNotice(data.error || 'Failed to purge expired trash.');
+        return;
+      }
+      const total = Number(data.totalPurged || 0);
+      setGlobalNotice(
+        total > 0
+          ? `Purged ${total} expired item${total === 1 ? '' : 's'} older than 30 days.`
+          : 'No expired items older than 30 days to purge.'
+      );
+      if (total > 0 && typeof window !== 'undefined') {
+        window.location.reload();
+      }
+    } catch {
+      setGlobalNotice('Failed to purge expired trash.');
+    } finally {
+      setTrashPurgeBusy(false);
+    }
+  };
 
   const postKey = (post) => `${post.type || 'post'}:${post.id}`;
   const userKey = (member) => `${member.id}`;
@@ -2106,7 +2214,192 @@ export default function AdminConsole({ stats = {}, posts = [], actions = [], use
           </section>
         )}
 
-        {activeTab !== 'Overview' && activeTab !== 'System Log' && activeTab !== 'Posts' && activeTab !== 'Users' && activeTab !== 'Reports' && activeTab !== 'Media' && activeTab !== 'Settings' && (
+        {activeTab === 'Trash' && (
+          <section className="card stack">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+              <div>
+                <h3 className="section-title" style={{ marginBottom: '4px' }}>Trash (30-Day Retention)</h3>
+                <p className="muted" style={{ margin: 0 }}>
+                  Soft-deleted posts, comments/replies, and DM conversations are kept here for 30 days before automatic permanent removal.
+                  {trashPurgedCount > 0 ? ` (${trashPurgedCount} expired item${trashPurgedCount === 1 ? '' : 's'} auto-purged on load.)` : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="button ghost mini"
+                onClick={handlePurgeExpiredTrash}
+                disabled={trashPurgeBusy}
+              >
+                {trashPurgeBusy ? 'Purging…' : 'Purge expired (>30d)'}
+              </button>
+            </div>
+
+            <div className="admin-deleted-section">
+              <h4 className="section-title">Deleted Posts ({deletedPostsList.length})</h4>
+              {deletedPostsList.length > 0 ? (
+                <div className="admin-posts-table-wrapper">
+                  <table className="admin-posts-table">
+                    <thead>
+                      <tr>
+                        <th>Title</th>
+                        <th>Author</th>
+                        <th>Section</th>
+                        <th>Retention</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {deletedPostsList.map((post) => {
+                        const tKey = `post:${post.type}:${post.id}`;
+                        return (
+                          <tr key={tKey} className="admin-row--deleted">
+                            <td><strong>{post.title}</strong></td>
+                            <td>{post.authorName}</td>
+                            <td>{post.sectionLabel}</td>
+                            <td style={{ whiteSpace: 'nowrap' }}>{post.daysRemaining ?? 30}d left</td>
+                            <td style={{ whiteSpace: 'nowrap' }}>
+                              <button
+                                type="button"
+                                className="button ghost mini"
+                                onClick={() => handleRestoreTrashItem('post', post.type, post.id, `"${post.title}"`)}
+                                disabled={trashBusyKey === tKey}
+                              >
+                                Restore
+                              </button>
+                              <button
+                                type="button"
+                                className="button ghost mini"
+                                onClick={() => handlePermanentDeleteTrashItem('post', post.type, post.id, `"${post.title}"`)}
+                                disabled={trashBusyKey === tKey}
+                                style={{ marginLeft: '6px', color: '#ff8da1' }}
+                              >
+                                Delete permanently
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="muted">No deleted posts in Trash.</p>
+              )}
+            </div>
+
+            <div className="admin-deleted-section">
+              <h4 className="section-title">Deleted Comments &amp; Replies ({deletedCommentsList.length})</h4>
+              {deletedCommentsList.length > 0 ? (
+                <div className="admin-posts-table-wrapper">
+                  <table className="admin-posts-table">
+                    <thead>
+                      <tr>
+                        <th>Comment</th>
+                        <th>Post</th>
+                        <th>Author</th>
+                        <th>Section</th>
+                        <th>Retention</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {deletedCommentsList.map((comment) => {
+                        const tKey = `comment:${comment.commentType}:${comment.id}`;
+                        const snippet = comment.body.length > 90 ? `${comment.body.slice(0, 90)}…` : comment.body || '(empty)';
+                        return (
+                          <tr key={tKey} className="admin-row--deleted">
+                            <td>{snippet}</td>
+                            <td>{comment.parentTitle}</td>
+                            <td>{comment.authorName}</td>
+                            <td>{comment.sectionLabel}</td>
+                            <td style={{ whiteSpace: 'nowrap' }}>{comment.daysRemaining ?? 30}d left</td>
+                            <td style={{ whiteSpace: 'nowrap' }}>
+                              <button
+                                type="button"
+                                className="button ghost mini"
+                                onClick={() => handleRestoreTrashItem('comment', comment.commentType, comment.id, 'comment')}
+                                disabled={trashBusyKey === tKey}
+                              >
+                                Restore
+                              </button>
+                              <button
+                                type="button"
+                                className="button ghost mini"
+                                onClick={() => handlePermanentDeleteTrashItem('comment', comment.commentType, comment.id, 'this comment')}
+                                disabled={trashBusyKey === tKey}
+                                style={{ marginLeft: '6px', color: '#ff8da1' }}
+                              >
+                                Delete permanently
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="muted">No deleted comments or replies in Trash.</p>
+              )}
+            </div>
+
+            <div className="admin-deleted-section">
+              <h4 className="section-title">Deleted DM Conversations ({deletedConversationsList.length})</h4>
+              {deletedConversationsList.length > 0 ? (
+                <div className="admin-posts-table-wrapper">
+                  <table className="admin-posts-table">
+                    <thead>
+                      <tr>
+                        <th>Conversation</th>
+                        <th>Participants</th>
+                        <th>Messages</th>
+                        <th>Retention</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {deletedConversationsList.map((conv) => {
+                        const tKey = `dm_conversation:dm_conversation:${conv.id}`;
+                        const label = conv.subject || `${conv.type === 'group' ? 'Group' : 'Direct'} DM`;
+                        return (
+                          <tr key={tKey} className="admin-row--deleted">
+                            <td><strong>{label}</strong></td>
+                            <td>{conv.participantNames}</td>
+                            <td>{conv.messageCount}</td>
+                            <td style={{ whiteSpace: 'nowrap' }}>{conv.daysRemaining ?? 30}d left</td>
+                            <td style={{ whiteSpace: 'nowrap' }}>
+                              <button
+                                type="button"
+                                className="button ghost mini"
+                                onClick={() => handleRestoreTrashItem('dm_conversation', 'dm_conversation', conv.id, label)}
+                                disabled={trashBusyKey === tKey}
+                              >
+                                Restore
+                              </button>
+                              <button
+                                type="button"
+                                className="button ghost mini"
+                                onClick={() => handlePermanentDeleteTrashItem('dm_conversation', 'dm_conversation', conv.id, label)}
+                                disabled={trashBusyKey === tKey}
+                                style={{ marginLeft: '6px', color: '#ff8da1' }}
+                              >
+                                Delete permanently
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="muted">No deleted DM conversations in Trash.</p>
+              )}
+            </div>
+          </section>
+        )}
+
+        {activeTab !== 'Overview' && activeTab !== 'System Log' && activeTab !== 'Posts' && activeTab !== 'Users' && activeTab !== 'Reports' && activeTab !== 'Media' && activeTab !== 'Trash' && activeTab !== 'Settings' && (
           <section className="card">
             <h3 className="section-title">{activeTab} tab</h3>
             <p className="muted">This section is coming soon.</p>

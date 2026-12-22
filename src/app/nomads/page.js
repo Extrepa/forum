@@ -4,6 +4,7 @@ import { renderMarkdown } from '../../lib/markdown';
 import { isAdminUser, isDripNomad } from '../../lib/admin';
 import NewPostModalButton from '../../components/NewPostModalButton';
 import ShowHiddenToggleButton from '../../components/ShowHiddenToggleButton';
+import { getSectionHiddenCount } from '../../lib/hiddenCount';
 import NomadContentComposer from '../../components/NomadContentComposer';
 import LoreClient from '../lore/LoreClient';
 import { POST_TYPE_KEYS } from '../../lib/contentTypes';
@@ -12,6 +13,7 @@ import { redirect } from 'next/navigation';
 export const dynamic = 'force-dynamic';
 
 export default async function NomadsPage({ searchParams }) {
+  const resolvedSearchParams = (await searchParams) || {};
   const user = await getSessionUser();
   if (!user) {
     redirect('/');
@@ -20,11 +22,12 @@ export default async function NomadsPage({ searchParams }) {
     redirect('/feed');
   }
   const isAdmin = isAdminUser(user);
-  const showHidden = isAdmin && searchParams?.showHidden === '1';
+  const showHidden = isAdmin && resolvedSearchParams?.showHidden === '1';
   const canCreate = !!user && !!(user.password_hash || user.google_sub);
   const nomadComposerTypes = ['nomads', ...POST_TYPE_KEYS.filter((key) => key !== 'nomads')];
 
   const db = await getDb();
+  const hiddenCount = isAdmin ? await getSectionHiddenCount(db, 'nomads') : 0;
   let results = [];
   let dbUnavailable = false;
   const hiddenFilter = showHidden ? '' : 'AND (posts.is_hidden = 0 OR posts.is_hidden IS NULL)';
@@ -123,7 +126,7 @@ export default async function NomadsPage({ searchParams }) {
         emptyLabel="No nomad posts yet."
         headerActions={
           <>
-            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={searchParams} /> : null}
+            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} /> : null}
             {user ? (
 
               <NewPostModalButton label="New Nomad Post" title="New Nomad Content" disabled={!canCreate} variant="wide">

@@ -4,6 +4,7 @@ import { renderMarkdown } from '../../lib/markdown';
 import { isAdminUser, isDripNomad } from '../../lib/admin';
 import NewPostModalButton from '../../components/NewPostModalButton';
 import ShowHiddenToggleButton from '../../components/ShowHiddenToggleButton';
+import { getSectionHiddenCount } from '../../lib/hiddenCount';
 import GenericPostForm from '../../components/GenericPostForm';
 import ArtNostalgiaClient from './ArtNostalgiaClient';
 import { redirect } from 'next/navigation';
@@ -18,6 +19,7 @@ export default async function ArtNostalgiaPage({ searchParams }) {
   const canCreate = !!user && !!(user.password_hash || user.google_sub);
   const canSetNomadVisibility = isDripNomad(user);
   const db = await getDb();
+  const hiddenCount = isAdmin ? await getSectionHiddenCount(db, 'art-nostalgia') : 0;
   const isSignedIn = !!user;
 
   let results = [];
@@ -80,7 +82,7 @@ export default async function ArtNostalgiaPage({ searchParams }) {
     <>
       <ArtNostalgiaClient headerActions={
           <>
-            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={searchParams} /> : null}
+            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} /> : null}
             {user ? (
 
               <NewPostModalButton label="New Post" title="New Post" disabled={!canCreate} variant="wide">

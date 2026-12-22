@@ -33,7 +33,9 @@ export async function GET(request, { params }) {
   }
 
   const conv = await db
-    .prepare('SELECT id, type, subject, created_at, updated_at FROM dm_conversations WHERE id = ?')
+    .prepare(
+      'SELECT id, type, subject, created_at, updated_at FROM dm_conversations WHERE id = ? AND (is_deleted = 0 OR is_deleted IS NULL)'
+    )
     .bind(id)
     .first();
 
@@ -126,7 +128,7 @@ export async function POST(request, { params }) {
   }
 
   const conv = await db
-    .prepare('SELECT id, type FROM dm_conversations WHERE id = ?')
+    .prepare('SELECT id, type FROM dm_conversations WHERE id = ? AND (is_deleted = 0 OR is_deleted IS NULL)')
     .bind(id)
     .first();
 
@@ -227,7 +229,10 @@ export async function DELETE(request, { params }) {
 
   const db = await getDb();
 
-  const conv = await db.prepare('SELECT id FROM dm_conversations WHERE id = ?').bind(id).first();
+  const conv = await db
+    .prepare('SELECT id FROM dm_conversations WHERE id = ? AND (is_deleted = 0 OR is_deleted IS NULL)')
+    .bind(id)
+    .first();
   if (!conv) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
@@ -271,9 +276,17 @@ export async function DELETE(request, { params }) {
     }
   }
 
-  await db.prepare('DELETE FROM dm_messages WHERE conversation_id = ?').bind(id).run();
-  await db.prepare('DELETE FROM dm_participants WHERE conversation_id = ?').bind(id).run();
-  await db.prepare('DELETE FROM dm_conversations WHERE id = ?').bind(id).run();
+  // Soft-delete conversation into 30-day Trash instead of permanently erasing immediately
+  try {
+    await db
+      .prepare('UPDATE dm_conversations SET is_deleted = 1, deleted_at = ?, updated_at = ? WHERE id = ?')
+      .bind(now, now, id)
+      .run();
+  } catch {
+    await db.prepare('DELETE FROM dm_messages WHERE conversation_id = ?').bind(id).run();
+    await db.prepare('DELETE FROM dm_participants WHERE conversation_id = ?').bind(id).run();
+    await db.prepare('DELETE FROM dm_conversations WHERE id = ?').bind(id).run();
+  }
   await deleteNotificationsForTarget(db, 'dm_conversation', id);
 
   return NextResponse.json({ ok: true });

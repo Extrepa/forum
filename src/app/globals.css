@@ -13130,6 +13130,20 @@ a.guest-pulse-pill:hover {
   white-space: nowrap;
 }
 
+.section-intro__actions .section-toggle-btn.is-empty,
+.section-intro__actions .section-toggle-btn:disabled {
+  opacity: 0.36;
+  cursor: default;
+  filter: saturate(0.45);
+}
+
+.section-intro__actions .section-toggle-btn.is-empty:hover,
+.section-intro__actions .section-toggle-btn:disabled:hover {
+  opacity: 0.36;
+  transform: none;
+  box-shadow: none;
+}
+
 .section-intro__actions .section-new-post-btn .global-new-post-btn__label {
   display: inline;
 }

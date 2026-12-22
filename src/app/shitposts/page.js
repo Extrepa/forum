@@ -4,19 +4,22 @@ import { getSessionUser } from '../../lib/auth';
 import { isAdminUser } from '../../lib/admin';
 import NewPostModalButton from '../../components/NewPostModalButton';
 import ShowHiddenToggleButton from '../../components/ShowHiddenToggleButton';
+import { getSectionHiddenCount } from '../../lib/hiddenCount';
 import PostForm from '../../components/PostForm';
 import { redirect } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
 
 export default async function ShitpostsPage({ searchParams }) {
+  const resolvedSearchParams = (await searchParams) || {};
   const user = await getSessionUser();
   if (!user) {
     redirect('/');
   }
   const isAdmin = isAdminUser(user);
-  const showHidden = isAdmin && searchParams?.showHidden === '1';
+  const showHidden = isAdmin && resolvedSearchParams?.showHidden === '1';
   const db = await getDb();
+  const hiddenCount = isAdmin ? await getSectionHiddenCount(db, 'shitposts') : 0;
   let results = [];
   const hiddenFilter = showHidden ? '' : 'AND (forum_threads.is_hidden = 0 OR forum_threads.is_hidden IS NULL)';
   const baseFilters = `${hiddenFilter} AND (forum_threads.is_deleted = 0 OR forum_threads.is_deleted IS NULL)`;
@@ -157,7 +160,7 @@ export default async function ShitpostsPage({ searchParams }) {
     <>
       <ShitpostsClient headerActions={
           <>
-            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={searchParams} /> : null}
+            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} /> : null}
             {user ? (
 
               <NewPostModalButton label="New Shitpost" title="New Shitpost" disabled={!canCreate}>

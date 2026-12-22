@@ -87,7 +87,7 @@ export async function POST(request) {
         `SELECT c.id FROM dm_conversations c
          JOIN dm_participants p1 ON p1.conversation_id = c.id AND p1.user_id = ? AND p1.left_at IS NULL
          JOIN dm_participants p2 ON p2.conversation_id = c.id AND p2.user_id = ? AND p2.left_at IS NULL
-         WHERE c.type = 'direct'`
+         WHERE c.type = 'direct' AND (c.is_deleted = 0 OR c.is_deleted IS NULL)`
       )
       .bind(user.id, otherId)
       .first();

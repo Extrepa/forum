@@ -6,6 +6,7 @@ import { getSessionUser } from '../../lib/auth';
 import { isAdminUser } from '../../lib/admin';
 import NewPostModalButton from '../../components/NewPostModalButton';
 import ShowHiddenToggleButton from '../../components/ShowHiddenToggleButton';
+import { getSectionHiddenCount } from '../../lib/hiddenCount';
 import MusicPostForm from '../../components/MusicPostForm';
 import { redirect } from 'next/navigation';
 
@@ -17,6 +18,7 @@ export default async function MusicPage({ searchParams }) {
   const isAdmin = isAdminUser(user);
   const showHidden = isAdmin && resolvedSearchParams?.showHidden === '1';
   const db = await getDb();
+  const hiddenCount = isAdmin ? await getSectionHiddenCount(db, 'music') : 0;
   let results = [];
   const hiddenFilter = showHidden ? '' : 'AND (music_posts.is_hidden = 0 OR music_posts.is_hidden IS NULL)';
   try {
@@ -143,7 +145,7 @@ export default async function MusicPage({ searchParams }) {
     <>
       <MusicClient headerActions={
           <>
-            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={searchParams} /> : null}
+            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} /> : null}
             {user ? (
 
               <NewPostModalButton label="New Music Post" title="Post to Music Feed" disabled={!canCreate} variant="wide">

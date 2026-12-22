@@ -4,6 +4,7 @@ import { renderMarkdown } from '../../lib/markdown';
 import { isAdminUser, isDripNomad } from '../../lib/admin';
 import NewPostModalButton from '../../components/NewPostModalButton';
 import ShowHiddenToggleButton from '../../components/ShowHiddenToggleButton';
+import { getSectionHiddenCount } from '../../lib/hiddenCount';
 import GenericPostForm from '../../components/GenericPostForm';
 import LoreMemoriesClient from './LoreMemoriesClient';
 import { redirect } from 'next/navigation';
@@ -20,6 +21,7 @@ export default async function LoreMemoriesPage({ searchParams }) {
   const isSignedIn = !!user;
 
   const db = await getDb();
+  const hiddenCount = isAdmin ? await getSectionHiddenCount(db, 'lore-memories') : 0;
   let results = [];
   let dbUnavailable = false;
   const hiddenFilter = showHidden ? '' : 'AND (posts.is_hidden = 0 OR posts.is_hidden IS NULL)';
@@ -111,7 +113,7 @@ export default async function LoreMemoriesPage({ searchParams }) {
     <>
       <LoreMemoriesClient headerActions={
           <>
-            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={searchParams} /> : null}
+            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} /> : null}
             {user ? (
 
               <NewPostModalButton label="New Post" title="New Lore or Memory Post" disabled={!canCreate} variant="wide">
