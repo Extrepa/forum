@@ -4,6 +4,7 @@ import { renderMarkdown } from '../../lib/markdown';
 import { isAdminUser, isDripNomad } from '../../lib/admin';
 import NewPostModalButton from '../../components/NewPostModalButton';
 import ShowHiddenToggleButton from '../../components/ShowHiddenToggleButton';
+import { getSectionHiddenCount } from '../../lib/hiddenCount';
 import GenericPostForm from '../../components/GenericPostForm';
 import BugsRantClient from './BugsRantClient';
 import { redirect } from 'next/navigation';
@@ -11,15 +12,17 @@ import { redirect } from 'next/navigation';
 export const dynamic = 'force-dynamic';
 
 export default async function BugsRantPage({ searchParams }) {
+  const resolvedSearchParams = (await searchParams) || {};
   const user = await getSessionUser();
   if (!user) {
     redirect('/');
   }
   const isAdmin = isAdminUser(user);
-  const showHidden = isAdmin && searchParams?.showHidden === '1';
+  const showHidden = isAdmin && resolvedSearchParams?.showHidden === '1';
   const canCreate = !!user && !!(user.password_hash || user.google_sub);
   const canSetNomadVisibility = isDripNomad(user);
   const db = await getDb();
+  const hiddenCount = isAdmin ? await getSectionHiddenCount(db, 'bugs-rant') : 0;
   const isSignedIn = true; // Always true after redirect check
 
   let results = [];
@@ -81,7 +84,7 @@ export default async function BugsRantPage({ searchParams }) {
     <>
       <BugsRantClient headerActions={
           <>
-            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={searchParams} /> : null}
+            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} /> : null}
             {user ? (
 
               <NewPostModalButton label="New Post" title="New Post" disabled={!canCreate} variant="wide">

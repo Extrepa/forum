@@ -79,3 +79,15 @@ Saved under `05-Logs/Development/drafts-2026-12-21/`:
 - **UI & Styling (`src/components/HomeWelcomeHero.js`, `src/app/globals.css`):**
   - Kept the single-post layout unchanged when 1 post is shown, while adding `Latest Posts` header + `{n} in 24h` badge (and `+{n} more` when collapsed) and a compact stacked list with per-row section badges, new reply/comment activity notes, timestamps, and `Open post →` links when 2–3 posts are active.
 - **Verification:** Passed unit assertions for all 24-hour window, cap-at-3, activity-bump, fallback-to-1, and cross-section deduplication cases; verified `npm run lint`, `npm run build`, and `npm run build:cf`.
+
+---
+
+## 6. Admin-Only `Show hidden` Fade-Out & 30-Day Trash Retention System
+- **`Show hidden` button polish (`src/lib/hiddenCount.js`, `src/components/ShowHiddenToggleButton.js`, `src/app/globals.css`, all 11 section pages):**
+  - Confirmed `ShowHiddenToggleButton` is strictly admin-only across all 11 section pages.
+  - Added `getSectionHiddenCount(db, sectionKey)` (runs only for admins; 0 queries for members/guests) and faded/disabled the button (`opacity: 0.36`, desaturated, `"No hidden posts in this section"` tooltip) when a section has 0 hidden posts, while lighting up as `Show hidden (N)` whenever hidden posts exist.
+  - Fixed `await searchParams` handling in `bugs-rant`, `nomads`, `events`, and `shitposts` so `?showHidden=1` works reliably on Next.js 15.
+- **30-Day Trash System (`migrations/0083_trash_retention_and_dm_soft_delete.sql`, `src/lib/trash.js`, `/api/admin/trash/{restore,purge}`, `/admin` → Trash tab):**
+  - Added `is_deleted` and `deleted_at` columns to `dm_conversations` (plus `deleted_at` to `dm_messages`) and switched `DELETE /api/messages/conversations/[id]` from immediate hard-delete to 30-day soft-delete, filtering out deleted conversations across DM list, read, reply, and create routes.
+  - Added a dedicated **`Trash`** tab in `/admin` (`AdminConsole.js`) surfacing soft-deleted **Posts**, **Comments & Replies**, and **DM Conversations** with days remaining until auto-purge, **Restore**, **Delete permanently**, and **Purge expired (>30d)** actions.
+  - Enabled automatic opportunistic purging of trashed items older than 30 days on `/admin` load via `purgeExpiredTrash(db)`.

@@ -5,20 +5,23 @@ import { getSessionUser } from '../../lib/auth';
 import { isAdminUser, isDripNomad } from '../../lib/admin';
 import NewPostModalButton from '../../components/NewPostModalButton';
 import ShowHiddenToggleButton from '../../components/ShowHiddenToggleButton';
+import { getSectionHiddenCount } from '../../lib/hiddenCount';
 import PostForm from '../../components/PostForm';
 import { redirect } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
 
 export default async function EventsPage({ searchParams }) {
+  const resolvedSearchParams = (await searchParams) || {};
   const user = await getSessionUser();
   if (!user) {
     redirect('/');
   }
   const isAdmin = isAdminUser(user);
   const canViewNomads = isDripNomad(user);
-  const showHidden = isAdmin && searchParams?.showHidden === '1';
+  const showHidden = isAdmin && resolvedSearchParams?.showHidden === '1';
   const db = await getDb();
+  const hiddenCount = isAdmin ? await getSectionHiddenCount(db, 'events') : 0;
   
   let results = [];
   const hiddenFilter = showHidden ? '' : 'AND (events.is_hidden = 0 OR events.is_hidden IS NULL)';
@@ -170,7 +173,7 @@ export default async function EventsPage({ searchParams }) {
     <>
       <EventsClient headerActions={
           <>
-            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={searchParams} /> : null}
+            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} /> : null}
             {user ? (
 
               <NewPostModalButton label="Add Event" title="Add Event" disabled={!canCreate}>

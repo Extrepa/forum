@@ -20,6 +20,7 @@ export async function GET() {
          FROM dm_conversations c
          JOIN dm_participants p ON p.conversation_id = c.id
          WHERE p.user_id = ? AND p.left_at IS NULL
+           AND (c.is_deleted = 0 OR c.is_deleted IS NULL)
          ORDER BY COALESCE(
            (SELECT MAX(created_at) FROM dm_messages WHERE conversation_id = c.id AND is_deleted = 0),
            c.updated_at

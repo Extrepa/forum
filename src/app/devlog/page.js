@@ -5,6 +5,7 @@ import { isAdminUser } from '../../lib/admin';
 import { getSessionUser } from '../../lib/auth';
 import NewPostModalButton from '../../components/NewPostModalButton';
 import ShowHiddenToggleButton from '../../components/ShowHiddenToggleButton';
+import { getSectionHiddenCount } from '../../lib/hiddenCount';
 import DevLogForm from '../../components/DevLogForm';
 import { redirect } from 'next/navigation';
 
@@ -17,6 +18,7 @@ export default async function DevLogPage({ searchParams }) {
   const showHidden = isAdmin && resolvedSearchParams?.showHidden === '1';
 
   const db = await getDb();
+  const hiddenCount = isAdmin ? await getSectionHiddenCount(db, 'devlog') : 0;
   let results = [];
   let dbUnavailable = false;
   const hiddenFilter = showHidden ? '' : 'AND (dev_logs.is_hidden = 0 OR dev_logs.is_hidden IS NULL)';
@@ -139,7 +141,7 @@ export default async function DevLogPage({ searchParams }) {
       <DevLogClient headerActions={
           isAdmin ? (
             <>
-              <ShowHiddenToggleButton showHidden={showHidden} searchParams={searchParams} />
+              <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} />
               <NewPostModalButton label="New Development Post" title="New Development Post" variant="wide">
                 <DevLogForm />
               </NewPostModalButton>

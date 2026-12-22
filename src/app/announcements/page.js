@@ -5,6 +5,7 @@ import { getSessionUser } from '../../lib/auth';
 import { isAdminUser } from '../../lib/admin';
 import NewPostModalButton from '../../components/NewPostModalButton';
 import ShowHiddenToggleButton from '../../components/ShowHiddenToggleButton';
+import { getSectionHiddenCount } from '../../lib/hiddenCount';
 import PostForm from '../../components/PostForm';
 import { redirect } from 'next/navigation';
 
@@ -16,6 +17,7 @@ export default async function AnnouncementsPage({ searchParams }) {
   const isAdmin = isAdminUser(user);
   const showHidden = isAdmin && resolvedSearchParams?.showHidden === '1';
   const db = await getDb();
+  const hiddenCount = isAdmin ? await getSectionHiddenCount(db, 'announcements') : 0;
   let results = [];
   const hiddenFilter = showHidden ? '' : 'AND (timeline_updates.is_hidden = 0 OR timeline_updates.is_hidden IS NULL)';
   try {
@@ -130,7 +132,7 @@ export default async function AnnouncementsPage({ searchParams }) {
       <TimelineClient headerActions={
           isAdmin ? (
             <>
-              <ShowHiddenToggleButton showHidden={showHidden} searchParams={searchParams} />
+              <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} />
               <NewPostModalButton label="New Announcement" title="Post Announcement" disabled={!canCreate}>
                 <PostForm
                   action="/api/timeline"

@@ -16,6 +16,12 @@ import {
   contentTypeViewPath
 } from '../../lib/contentTypes';
 import AdminConsole from '../../components/AdminConsole';
+import {
+  computeDaysRemaining,
+  loadDeletedComments,
+  loadDeletedConversations,
+  purgeExpiredTrash
+} from '../../lib/trash';
 import { redirect } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
@@ -274,6 +280,8 @@ async function loadRecentContent(db, limit = 30) {
         title: row.title,
         body: row.body,
         createdAt: row.created_at,
+        deletedAt: row.updated_at || row.created_at,
+        daysRemaining: computeDaysRemaining(row.updated_at || row.created_at),
         authorName: row.author_name,
         type: source.type,
         subtype: row.type || null,
@@ -403,6 +411,8 @@ async function loadDeletedContent(db, limit = 50) {
         title: row.title,
         body: row.body,
         createdAt: row.created_at,
+        deletedAt: row.updated_at || row.created_at,
+        daysRemaining: computeDaysRemaining(row.updated_at || row.created_at),
         authorName: row.author_name,
         type: source.type,
         subtype: row.type || null,
@@ -800,7 +810,22 @@ export default async function AdminPage() {
   }
 
   const db = await getDb();
-  const [stats, posts, actions, users, reports, media, clickEvents, visitorSessions, deletedUsers, deletedPosts] = await Promise.all([
+  // Opportunistically purge trashed items older than 30 days
+  const purgeSummary = await purgeExpiredTrash(db).catch(() => null);
+  const [
+    stats,
+    posts,
+    actions,
+    users,
+    reports,
+    media,
+    clickEvents,
+    visitorSessions,
+    deletedUsers,
+    deletedPosts,
+    deletedComments,
+    deletedConversations
+  ] = await Promise.all([
     gatherStats(db),
     loadRecentContent(db),
     getRecentAdminActions(db),
@@ -810,7 +835,9 @@ export default async function AdminPage() {
     loadRecentClickEvents(db, 300),
     loadRecentVisitors(db, 100),
     loadDeletedUsers(db),
-    loadDeletedContent(db)
+    loadDeletedContent(db),
+    loadDeletedComments(db),
+    loadDeletedConversations(db)
   ]);
 
   return (
@@ -826,6 +853,9 @@ export default async function AdminPage() {
         visitorSessions={visitorSessions}
         deletedUsers={deletedUsers}
         deletedPosts={deletedPosts}
+        deletedComments={deletedComments}
+        deletedConversations={deletedConversations}
+        trashPurgedCount={purgeSummary?.totalPurged || 0}
         user={user}
       />
     </div>

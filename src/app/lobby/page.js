@@ -4,6 +4,7 @@ import { getSessionUser } from '../../lib/auth';
 import { getSessionUserWithRole, isAdminUser } from '../../lib/admin';
 import NewPostModalButton from '../../components/NewPostModalButton';
 import ShowHiddenToggleButton from '../../components/ShowHiddenToggleButton';
+import { getSectionHiddenCount } from '../../lib/hiddenCount';
 import PostForm from '../../components/PostForm';
 import { redirect } from 'next/navigation';
 
@@ -259,12 +260,13 @@ export default async function LobbyPage({ searchParams }) {
       : null;
 
   const canCreate = !!user && !!(user.password_hash || user.google_sub);
+  const hiddenCount = isAdmin ? await getSectionHiddenCount(db, 'lobby') : 0;
 
   return (
     <>
       <ForumClient headerActions={
           <>
-            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} /> : null}
+            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} /> : null}
             {user ? (
 
               <NewPostModalButton label="New Post" title="New Post" disabled={!canCreate}>
