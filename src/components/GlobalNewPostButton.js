@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import CreatePostModal from './CreatePostModal';
 import PostForm from './PostForm';
 import GenericPostForm from './GenericPostForm';
@@ -19,6 +20,26 @@ const BASE_SECTIONS = [
   { id: 'shitposts', label: 'Shitposts' },
 ];
 
+// When the global New Post button is used from a section page, pre-select that section.
+const PATH_TO_SECTION = {
+  devlog: 'devlog',
+  announcements: 'announcements',
+  timeline: 'announcements',
+  music: 'music',
+  projects: 'projects',
+  events: 'events',
+  'bugs-rant': 'bugs-rant',
+  'lore-memories': 'lore-memories',
+  'art-nostalgia': 'art-nostalgia',
+  shitposts: 'shitposts',
+  lobby: 'general',
+};
+
+function sectionFromPath(pathname) {
+  const first = String(pathname || '').split('/').filter(Boolean)[0];
+  return PATH_TO_SECTION[first] || null;
+}
+
 export default function GlobalNewPostButton({
   label = 'New Post',
   compact = false,
@@ -29,6 +50,7 @@ export default function GlobalNewPostButton({
   defaultSection = 'general',
 }) {
   const [open, setOpen] = useState(false);
+  const pathname = usePathname();
   const [section, setSection] = useState(defaultSection);
 
   const sections = useMemo(() => {
@@ -158,7 +180,10 @@ export default function GlobalNewPostButton({
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setSection(sectionFromPath(pathname) || defaultSection);
+          setOpen(true);
+        }}
         disabled={disabled}
         className={`global-new-post-btn ${compact ? 'global-new-post-btn--compact' : ''} ${className}`.trim()}
         title={disabled ? 'Complete account setup to create posts' : 'Create a new post'}

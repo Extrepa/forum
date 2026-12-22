@@ -1,9 +1,8 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import MarkdownUploader from './MarkdownUploader';
-import MentionableTextarea from './MentionableTextarea';
-import { wrapSelection } from '../lib/formatting';
+import ComposerBody from './ComposerBody';
+import CoverImageField from './CoverImageField';
 
 export default function GenericPostForm({
   action,
@@ -26,13 +25,9 @@ export default function GenericPostForm({
   showNomadVisibilityToggle = false,
 }) {
   const bodyRef = useRef(null);
-  const [colorsOpen, setColorsOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [selectedType, setSelectedType] = useState(type || (allowedTypes && allowedTypes.length > 0 ? allowedTypes[0] : ''));
   const [nomadOnly, setNomadOnly] = useState(false);
-
-  const apply = (before, after) => {
-    wrapSelection(bodyRef.current, before, after);
-  };
 
   // Type label mapping for display
   const typeLabels = {
@@ -155,62 +150,30 @@ export default function GenericPostForm({
 
       {showImage ? (
         showImageField ? (
-          <label>
-            <div className="muted">Image {selectedType === 'art' ? '(required)' : requireImage ? '(required)' : '(optional)'}</div>
-            <input name="image" type="file" accept="image/*" required={selectedType === 'art' || requireImage} />
-          </label>
+          <CoverImageField
+            label={selectedType === 'art' ? 'Image' : 'Cover image'}
+            required={selectedType === 'art' || requireImage}
+          />
         ) : (
           <div className="muted image-note">Image uploads are temporarily disabled by the admin.</div>
         )
       ) : null}
-      {allowMarkdownUpload ? (
-        <MarkdownUploader
-          targetRef={bodyRef}
-          helper="Upload a Markdown file to preload the body."
-        />
-      ) : null}
+      <ComposerBody
+        label={dynamicBodyLabel}
+        placeholder={dynamicBodyPlaceholder}
+        required={bodyRequired}
+        bodyRef={bodyRef}
+        minHeight={180}
+        allowImages={allowImageUploads}
+        allowMarkdownImport={allowMarkdownUpload}
+        onBusyChange={setBusy}
+      />
 
-      <label className="text-field">
-        <div className="muted">{dynamicBodyLabel}</div>
-        <div className="formatting-toolbar">
-          <button type="button" title="Bold" onClick={() => apply('**', '**')}>B</button>
-          <button type="button" title="Italic" onClick={() => apply('*', '*')}>I</button>
-          <button type="button" title="Underline" onClick={() => apply('<u>', '</u>')}>U</button>
-          <button type="button" title="Bullet list" onClick={() => apply('\n- ', '')}>-</button>
-          <button type="button" title="Numbered list" onClick={() => apply('\n1. ', '')}>1.</button>
-          <button type="button" title="Quote" onClick={() => apply('\n> ', '')}>&gt;</button>
-          <button type="button" title="Inline code" onClick={() => apply('`', '`')}>`</button>
-          <button type="button" title="Code block" onClick={() => apply('\n```\n', '\n```\n')}>```</button>
-          <button type="button" title="Heading 2" onClick={() => apply('## ', '')}>H2</button>
-          <button type="button" title="Heading 3" onClick={() => apply('### ', '')}>H3</button>
-          <button type="button" title="Link" onClick={() => apply('[text](', ')')}>[]</button>
-          <button
-            type="button"
-            title="Colors"
-            onClick={() => setColorsOpen((v) => !v)}
-            aria-expanded={colorsOpen ? 'true' : 'false'}
-          >
-            Clr
-          </button>
-          {colorsOpen ? (
-            <span className="color-palette">
-              <button type="button" title="Pink" onClick={() => { apply('<span class=\"text-pink\">', '</span>'); setColorsOpen(false); }}>P</button>
-              <button type="button" title="Blue" onClick={() => { apply('<span class=\"text-blue\">', '</span>'); setColorsOpen(false); }}>B</button>
-              <button type="button" title="Green" onClick={() => { apply('<span class=\"text-green\">', '</span>'); setColorsOpen(false); }}>G</button>
-              <button type="button" title="Muted" onClick={() => { apply('<span class=\"text-muted\">', '</span>'); setColorsOpen(false); }}>M</button>
-            </span>
-          ) : null}
-        </div>
-        <MentionableTextarea
-          innerRef={bodyRef}
-          name="body"
-          placeholder={dynamicBodyPlaceholder}
-          required={bodyRequired}
-          style={{ minHeight: 180 }}
-        />
-      </label>
-
-      <button type="submit">{dynamicButtonLabel}</button>
+      <div className="composer-actions">
+        <button type="submit" disabled={busy}>
+          {busy ? 'Uploading images…' : dynamicButtonLabel}
+        </button>
+      </div>
     </form>
   );
 }

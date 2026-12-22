@@ -32,7 +32,25 @@ Saved under `05-Logs/Development/drafts-2026-12-21/`:
 
 ---
 
-## 3. Verification & Deploy
+## 3. Post Composer Audit, Write/Arrange Image Manager & Button Placement Rework
+
+### Visual Image Preview, Reordering & Removal (`src/components/ComposerBody.js`, `src/lib/inlineImages.js`)
+- Built a shared `ComposerBody` editor used across `DevLogForm`, `PostForm`, `GenericPostForm`, and `PostEditForm` (replacing duplicated toolbar/body markup).
+- Added a **Write / Arrange** mode toggle:
+  - **Write mode:** Markdown textarea + formatting toolbar (with a new `+ Image` picker button alongside drag-and-drop & paste), collapsed `Import a Markdown file…` drawer, and sticky submit button that pauses while images finish uploading.
+  - **Arrange mode:** Splits the Markdown body into ordered text and image-thumbnail blocks (preserving fenced code blocks intact). Supports `⠿` drag-and-drop reordering, `↑` / `↓` move buttons, per-gap `+ Text` / `+ Image` insert bars, editable alt text, and `×` remove buttons, syncing cleanly back to the underlying Markdown `body` textarea.
+- Added `CoverImageField` (`src/components/CoverImageField.js`) with a live thumbnail preview, `Remove` button, and helper text clarifying cover image vs. inline body images.
+- Fixed React controlled-input sync in `src/lib/formatting.js` (`setNativeValue`) and `src/components/MarkdownUploader.js` so toolbar formatting and `.md` file imports reliably update React state.
+- Added `data-snapshot-ignore="true"` support in `CreatePostModal.js` so Arrange-mode inputs don't trigger false unsaved-changes prompts, and eliminated the 3 pre-existing `react-hooks/exhaustive-deps` lint warnings in `MentionableTextarea.js`.
+
+### Section `Show hidden` & `New Post` Button Rework (`NewPostModalButton.js`, `ShowHiddenToggleButton.js`, `GlobalNewPostButton.js`)
+- Updated `NewPostModalButton` default `inHeader = false` so section-specific buttons (`+ New Development Post`, `+ New Announcement`, `+ Add Event`, etc.) render directly inside `.section-intro__actions` right beside `Show hidden` (`[Show hidden] [+ New Development Post]`) with matching `34px` pill styling.
+- Kept the global **`+ New Post`** button visible in the top `SiteHeader` on every section page, and updated `GlobalNewPostButton` to auto-preselect the active section from `usePathname()` while still allowing posting to any other section.
+
+---
+
+## 4. Verification & Deploy
+- Verified `parseBodyBlocks` / `serializeBlocks` round-trip, code-fence preservation, reordering, and image removal via unit test.
+- Verified drag-drop upload, toolbar `+ Image` picker, Arrange mode reorder/remove/insert, bold toolbar state sync, and modal layout via headless Playwright against local Next.js dev server.
 - Verified `renderMarkdown()` renders `/api/media/inline/...` cleanly and strips `javascript:` image URLs.
-- Ran `npm run lint` (0 errors), `npm run build` (55/55 routes), and `npm run build:cf` (OpenNext Cloudflare Worker bundle).
-- Committed and deployed live to `https://forum.errl.wtf/`.
+- Ran `npm run lint` (0 errors, 0 warnings), `npm run build` (55/55 routes), and `npm run build:cf` (OpenNext Cloudflare Worker bundle).

@@ -1,7 +1,13 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback, useImperativeHandle, forwardRef } from 'react';
+import { useState, useEffect, useRef, useCallback, useImperativeHandle, useMemo, forwardRef } from 'react';
 import Username from './Username';
+import {
+  cleanAltFromFileName,
+  extractImageFiles,
+  dataTransferHasFiles,
+  uploadInlineImage,
+} from '../lib/inlineImages';
 
 /**
  * Parses text before cursor for @mention trigger.
@@ -21,35 +27,6 @@ function parseMentionTrigger(text, cursorPos) {
   return { query: afterAt, startIndex: lastAt };
 }
 
-function cleanAltFromFileName(name) {
-  const base = String(name || 'image')
-    .replace(/\.[^.]+$/, '')
-    .replace(/[_-]+/g, ' ')
-    .replace(/[\[\]()]/g, '')
-    .trim();
-  return base || 'image';
-}
-
-function extractImageFiles(dataTransfer) {
-  if (!dataTransfer) return [];
-  const files = [];
-  if (dataTransfer.files && dataTransfer.files.length > 0) {
-    for (const f of Array.from(dataTransfer.files)) {
-      if (f && f.type && f.type.startsWith('image/')) {
-        files.push(f);
-      }
-    }
-  } else if (dataTransfer.items && dataTransfer.items.length > 0) {
-    for (const item of Array.from(dataTransfer.items)) {
-      if (item.kind === 'file' && item.type && item.type.startsWith('image/')) {
-        const f = item.getAsFile();
-        if (f) files.push(f);
-      }
-    }
-  }
-  return files;
-}
-
 const MentionableTextarea = forwardRef(function MentionableTextarea({
   value: controlledValue,
   onChange: controlledOnChange,
@@ -61,12 +38,16 @@ const MentionableTextarea = forwardRef(function MentionableTextarea({
   className,
   forMentions = true, // true = forum-wide users (posts/comments), false = messageable only (DMs)
   allowImageDrop = true,
+  onUploadingChange,
   ...rest
 }, ref) {
   const isControlled = controlledValue !== undefined && controlledOnChange !== undefined;
   const [internalValue, setInternalValue] = useState(defaultValue ?? '');
   const value = isControlled ? controlledValue : internalValue;
-  const setValue = isControlled ? controlledOnChange : (v) => setInternalValue(typeof v === 'string' ? v : '');
+  const setValue = useMemo(
+    () => (isControlled ? controlledOnChange : (v) => setInternalValue(typeof v === 'string' ? v : '')),
+    [isControlled, controlledOnChange]
+  );
   const latestValueRef = useRef(value);
   latestValueRef.current = value;
 
@@ -121,18 +102,8 @@ const MentionableTextarea = forwardRef(function MentionableTextarea({
 
     for (const job of jobs) {
       try {
-        const fd = new FormData();
-        fd.append('image', job.file);
-        const res = await fetch('/api/media/upload', {
-          method: 'POST',
-          body: fd,
-          credentials: 'same-origin',
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data?.url) {
-          throw new Error(data?.error || 'Image upload failed.');
-        }
-        const replacement = `![${job.alt}](${data.url})`;
+        const url = await uploadInlineImage(job.file);
+        const replacement = `![${job.alt}](${url})`;
         const now = latestValueRef.current ?? '';
         commitValue(now.replace(job.placeholderText, replacement));
       } catch (err) {
@@ -147,7 +118,7 @@ const MentionableTextarea = forwardRef(function MentionableTextarea({
 
   const handleDragEnter = (e) => {
     if (!allowImageDrop) return;
-    if (e.dataTransfer?.types && Array.from(e.dataTransfer.types).includes('Files')) {
+    if (dataTransferHasFiles(e.dataTransfer)) {
       e.preventDefault();
       dragDepthRef.current += 1;
       setIsDraggingImage(true);
@@ -156,7 +127,7 @@ const MentionableTextarea = forwardRef(function MentionableTextarea({
 
   const handleDragOver = (e) => {
     if (!allowImageDrop) return;
-    if (e.dataTransfer?.types && Array.from(e.dataTransfer.types).includes('Files')) {
+    if (dataTransferHasFiles(e.dataTransfer)) {
       e.preventDefault();
       e.dataTransfer.dropEffect = 'copy';
       if (!isDraggingImage) setIsDraggingImage(true);
@@ -191,10 +162,18 @@ const MentionableTextarea = forwardRef(function MentionableTextarea({
     }
   };
 
+  useEffect(() => {
+    onUploadingChange?.(uploadingCount);
+  }, [uploadingCount, onUploadingChange]);
+
   useImperativeHandle(ref, () => ({
     setValue: (v) => setValue(typeof v === 'string' ? v : ''),
     focus: () => textareaRefOrInner?.current?.focus?.(),
-  }), [setValue, textareaRefOrInner]);
+    insertImages: (fileList) => {
+      const images = Array.from(fileList || []).filter((f) => f?.type?.startsWith('image/'));
+      return uploadAndInsertImages(images);
+    },
+  }), [setValue, textareaRefOrInner, uploadAndInsertImages]);
 
   const fetchMentionUsers = useCallback(async (query) => {
     setMentionLoading(true);

@@ -24,7 +24,7 @@ export default function ShowHiddenToggleButton({ showHidden, searchParams }) {
     <form method="get">
       {hiddenInputs}
       {showHidden ? null : <input type="hidden" name="showHidden" value="1" />}
-      <button type="submit">{showHidden ? 'Hide hidden' : 'Show hidden'}</button>
+      <button type="submit" className="section-toggle-btn">{showHidden ? 'Hide hidden' : 'Show hidden'}</button>
     </form>
   );
 }

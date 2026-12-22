@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { setNativeValue } from '../lib/formatting';
 
 const MAX_SIZE = 5 * 1024 * 1024;
 const ALLOWED_EXTENSIONS = ['.md', '.markdown'];
@@ -58,7 +59,7 @@ export default function MarkdownUploader({
     reader.onload = (loadEvent) => {
       const content = String(loadEvent.target?.result || '');
       if (targetRef?.current) {
-        targetRef.current.value = content;
+        setNativeValue(targetRef.current, content);
         const evt = new Event('input', { bubbles: true });
         targetRef.current.dispatchEvent(evt);
       }
