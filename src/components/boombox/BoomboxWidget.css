@@ -188,6 +188,7 @@
 
 .errl-boombox__panel--wave {
   border-color: transparent;
+  overflow: visible;
 }
 
 .errl-boombox__panel--wave::before {
