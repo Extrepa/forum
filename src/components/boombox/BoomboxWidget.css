@@ -209,3 +209,40 @@
   background: rgba(52, 225, 255, 0.18);
   color: #eafcff;
 }
+
+.errl-boombox__wave-tune {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(52, 225, 255, 0.22);
+  background: rgba(2, 10, 16, 0.65);
+  font-size: 11px;
+}
+
+.errl-boombox__wave-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.errl-boombox__wave-row select {
+  background: rgba(7, 27, 37, 0.9);
+  color: inherit;
+  border: 1px solid rgba(52, 225, 255, 0.25);
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: 11px;
+}
+
+.errl-boombox__wave-row input[type="range"] {
+  flex: 1;
+}
+
+.errl-boombox__wave-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}

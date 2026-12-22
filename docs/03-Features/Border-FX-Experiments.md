@@ -14,13 +14,14 @@ To keep long Forum feeds smooth and avoid breaking existing theme modes (`ui_col
    - **Performance guardrail:** `.list-item` feed rows are intentionally excluded so scrolling long feeds stays fast. `static` mounts a single shared SVG `<feTurbulence>` filter throttled to ~110ms, and `jumper` updates two `:root` CSS variables (`--border-fx-cx`, `--border-fx-cy`) every 2.4s instead of running per-card JS.
 
 2. **Header Bubble Snake (Single-element SVG)**
-   - **Storage key:** `errl_forum_header_snake` (`'1'` or `'0'`)
-   - **How it works:** Attaches a single `pointer-events: none` SVG overlay to `header.site-header` synced via `ResizeObserver` + `requestAnimationFrame` with 24 orbiting rainbow bubbles.
+   - **Storage keys:** `errl_forum_header_snake` (`'1'` or `'0'`) and `errl_forum_border_fx_opts_v1`
+   - **How it works:** Attaches a single `pointer-events: none` SVG overlay to `header.site-header` synced via `ResizeObserver` + `requestAnimationFrame` with orbiting rainbow bubbles and a **Snake Head** featuring the inline **Errl SVG** (`.forum-logo-face-wrapper svg`), the signed-in user's **Avatar** (`.header-avatar img`), **Errl + Avatar** (opposite sides of the loop), or bubbles only.
+   - **Tuning drawer:** Collapsible `<details class="border-fx-tune">` in Account Settings → Additional Features exposes all original controls (`Snake Head`, `Length 1–100`, `Speed 0.2–5`, `Rail Thickness`, `Auto Grow`, `Hyper Cycle`) as well as full tuning controls for whichever site-wide border FX mode is active.
 
 3. **Boombox Audio Wave Border (Single-element SVG)**
-   - **Storage key:** `errl_boombox_wave_border` (`'1'` or `'0'`)
-   - **UI Location:** **Wave** and optional **Mic** buttons in the floating Errl Boombox dragbar (`BoomboxWidget.js`).
-   - **How it works:** Draws a live perimeter waveform around `.errl-boombox__panel` using `ResizeObserver` + `requestAnimationFrame`. Runs in simulated wave mode by default; mic capture (`AnalyserNode`) is strictly opt-in per session and never auto-persisted.
+   - **Storage keys:** `errl_boombox_wave_border` (`'1'` or `'0'`) and `errl_boombox_wave_opts_v1`
+   - **UI Location:** **Wave**, **Tune**, and optional **Mic** buttons in the floating Errl Boombox dragbar (`BoomboxWidget.js`).
+   - **How it works:** Draws a live perimeter waveform around `.errl-boombox__panel` using `ResizeObserver` + `requestAnimationFrame`. Clicking **Tune** opens a compact inline panel with `Shape`, `Band`, `Style` + custom `Color`, `Gain`, `Freq Density`, `Thickness`, and `Pulse Corners`. Mic capture (`AnalyserNode`) is strictly opt-in per session and never auto-persisted.
 
 ## Files Touched
 - `src/components/ForumBorderFxHost.js` — global opt-in host, shared static filter, jumper timer, and header bubble snake
