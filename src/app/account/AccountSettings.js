@@ -697,10 +697,14 @@ export default function AccountSettings({ user: initialUser }) {
   const [notifDraft, setNotifDraft] = useState(notifPrefs);
   const [customNeonHexInput, setCustomNeonHexInput] = useState(uiBorderColor || '#34e1ff');
   const [portalFxEnabled, setPortalFxEnabled] = useState(true);
+  const [borderFxMode, setBorderFxMode] = useState('off');
+  const [headerSnakeEnabled, setHeaderSnakeEnabled] = useState(false);
 
   useEffect(() => {
     try {
       setPortalFxEnabled(window.localStorage.getItem('errl_forum_portal_fx') !== '0');
+      setBorderFxMode(window.localStorage.getItem('errl_forum_border_fx') || 'off');
+      setHeaderSnakeEnabled(window.localStorage.getItem('errl_forum_header_snake') === '1');
     } catch (_) {}
   }, []);
 
@@ -1183,12 +1187,55 @@ export default function AccountSettings({ user: initialUser }) {
             <div className="stack" style={{ gap: '0' }}>
               <Row 
                 label="Errl Boombox" 
-                description="Draggable music player for YouTube, SoundCloud, and Spotify links. Off by default."
+                description="Draggable music player for YouTube, SoundCloud, and Spotify links. Off by default. Includes an optional Audio Wave border."
                 right={
                   <input 
                     type="checkbox" 
                     checked={boomboxEnabled} 
                     onChange={(e) => setBoomboxEnabled(e.target.checked)}
+                  />
+                }
+              />
+              <Divider />
+              <Row
+                label="Experimental border FX"
+                description="Opt-in animated borders for main Forum cards and header (feed rows stay calm for smooth scrolling)."
+                right={
+                  <select
+                    className="account-native-select"
+                    value={borderFxMode}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setBorderFxMode(next);
+                      try {
+                        window.localStorage.setItem('errl_forum_border_fx', next);
+                        window.dispatchEvent(new Event('errl:border-fx-changed'));
+                      } catch (_) {}
+                    }}
+                  >
+                    <option value="off">Off (Default)</option>
+                    <option value="diffraction">Diffraction</option>
+                    <option value="jumper">Gradient Jumper</option>
+                    <option value="static">Static Noise</option>
+                    <option value="snake-css">Neon Snake (CSS)</option>
+                  </select>
+                }
+              />
+              <Row
+                label="Header Bubble Snake (SVG)"
+                description="True SVG rainbow bubble trail orbiting the top navigation bar. Local-only experiment."
+                right={
+                  <input
+                    type="checkbox"
+                    checked={headerSnakeEnabled}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setHeaderSnakeEnabled(next);
+                      try {
+                        window.localStorage.setItem('errl_forum_header_snake', next ? '1' : '0');
+                        window.dispatchEvent(new Event('errl:border-fx-changed'));
+                      } catch (_) {}
+                    }}
                   />
                 }
               />

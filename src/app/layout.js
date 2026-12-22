@@ -13,6 +13,7 @@ import { getDb } from '../lib/db';
 import ActiveTimeTracker from '../components/ActiveTimeTracker';
 import ClickTracker from '../components/ClickTracker';
 import PortalBackdrop from '../components/PortalBackdrop';
+import ForumBorderFxHost from '../components/ForumBorderFxHost';
 
 export const metadata = {
   title: 'Errl Forum',
@@ -97,6 +98,7 @@ export default async function RootLayout({ children }) {
         >
           <BoomboxPrefsProvider>
           <PortalBackdrop isSignedIn={isSignedIn} />
+          <ForumBorderFxHost />
           <div className="site">
             <SiteHeader subtitle={strings.header.subtitle} isAdmin={isAdmin} isSignedIn={isSignedIn} user={headerUser} needsAccountSetup={needsAccountSetup} />
             <ActiveTimeTracker enabled={isSignedIn} />
