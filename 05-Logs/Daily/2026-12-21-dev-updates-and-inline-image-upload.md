@@ -67,3 +67,15 @@ Saved under `05-Logs/Development/drafts-2026-12-21/`:
   - Upgraded `+ Import .md` and editor drag-and-drop to support 1-drop `.md` + multi-image bundles: auto-fills the `Title` input from a leading `# Title` line, uploads any accompanying screenshots to R2, and replaces matching filename references (`![alt](.../file.png)` or `> **[Attach: `.../file.png`]**`) in-place automatically.
   - Sized inline post images cleanly for reading (`max-height: 280px` on post pages, `180px` in category previews) and added a global click-to-expand `PostImageLightbox` (`src/components/PostImageLightbox.js`) mounted in `layout.js`.
 - Ran `npm run lint` (0 errors, 0 warnings), `npm run build` (55/55 routes), and `npm run build:cf` (OpenNext Cloudflare Worker bundle).
+
+---
+
+## 5. Homepage Latest Posts 24-Hour Activity Window
+- **Intent:** When multiple posts are published or active within 24 hours (e.g., Development Updates #11 and #12 posted back-to-back), expand the signed-in homepage hero preview from 1 post up to 3 posts. Automatically drop posts off as they grow older than 24 hours unless they receive new activity (replies/comments), and fall back to showing the single most recent post when nothing has happened in the last 24 hours.
+- **Selection Logic (`src/lib/homeLatestPosts.js`):**
+  - Added `selectHomeLatestPosts(activities, nowMs, { windowMs: 24h, maxRecent: 3 })` to deduplicate posts by `href` across all visible sections, track each post's latest activity timestamp/type/author, keep up to 3 posts active within 24 hours (ordered by latest activity), and fall back to 1 latest post when none fall within the 24-hour window.
+- **Homepage Data Wiring (`src/app/page.js`):**
+  - Retained the unsliced per-section post and reply/comment lists (`sectionRecentAll`) alongside the 3-item `sectionRecentLists` used by `Explore Sections` (no extra D1 queries), and passed resolved `latestPosts` (with `timeAgo`, `authorColorIndex`, and `activityAuthorColorIndex`) into `HomeWelcomeHero`.
+- **UI & Styling (`src/components/HomeWelcomeHero.js`, `src/app/globals.css`):**
+  - Kept the single-post layout unchanged when 1 post is shown, while adding `Latest Posts` header + `{n} in 24h` badge (and `+{n} more` when collapsed) and a compact stacked list with per-row section badges, new reply/comment activity notes, timestamps, and `Open post →` links when 2–3 posts are active.
+- **Verification:** Passed unit assertions for all 24-hour window, cap-at-3, activity-bump, fallback-to-1, and cross-section deduplication cases; verified `npm run lint`, `npm run build`, and `npm run build:cf`.

@@ -10,6 +10,7 @@ import { resolveSafeNextUrl } from '../lib/cors';
 import HomeSectionsList from '../components/HomeSectionsList';
 import HomeWelcomeHero from '../components/HomeWelcomeHero';
 import Username from '../components/Username';
+import { selectHomeLatestPosts } from '../lib/homeLatestPosts';
 
 export const dynamic = 'force-dynamic';
 
@@ -67,10 +68,11 @@ export default async function HomePage({ searchParams }) {
 
   // Fetch section data for signed-in users, and a lightweight public pulse preview for guests
   let sectionData = null;
+  let sectionRecentAll = {};
   let sectionRecentLists = {};
   let guestPreview = null;
   let userStats = null;
-  let latestForumPost = null;
+  let latestForumPosts = [];
 
   if (!hasUsername) {
     try {
@@ -699,19 +701,18 @@ export default async function HomePage({ searchParams }) {
         href: hrefBuilder(row)
       }));
 
-    const mergeActivities = (...lists) =>
+    const combineActivities = (...lists) =>
       lists
         .flat()
         .filter(Boolean)
         .sort((a, b) => b.createdAt - a.createdAt)
-        .slice(0, 3)
         .map((item) => ({
           ...item,
           timeAgo: formatTimeAgo(item.createdAt)
         }));
 
-    sectionRecentLists = {
-      timeline: mergeActivities(
+    sectionRecentAll = {
+      timeline: combineActivities(
         toPostActivities(timelineRecentRows, (row) => `/announcements/${row.id}`),
         (timelineRecentComments || []).map((row) => ({
           type: 'comment',
@@ -725,7 +726,7 @@ export default async function HomePage({ searchParams }) {
           href: `/announcements/${row.update_id}`
         }))
       ),
-      forum: mergeActivities(
+      forum: combineActivities(
         toPostActivities(forumRecentRows, (row) => `/lobby/${row.id}`),
         (forumRecentReplies || []).map((row) => ({
           type: 'reply',
@@ -739,7 +740,7 @@ export default async function HomePage({ searchParams }) {
           href: `/lobby/${row.thread_id}`
         }))
       ),
-      events: mergeActivities(
+      events: combineActivities(
         toPostActivities(eventsRecentRows, (row) => `/events/${row.id}`),
         (eventsRecentComments || []).map((row) => ({
           type: 'comment',
@@ -753,7 +754,7 @@ export default async function HomePage({ searchParams }) {
           href: `/events/${row.event_id}`
         }))
       ),
-      music: mergeActivities(
+      music: combineActivities(
         toPostActivities(musicRecentRows, (row) => `/music/${row.id}`),
         (musicRecentComments || []).map((row) => ({
           type: 'comment',
@@ -767,7 +768,7 @@ export default async function HomePage({ searchParams }) {
           href: `/music/${row.post_id}`
         }))
       ),
-      projects: mergeActivities(
+      projects: combineActivities(
         toPostActivities(projectsRecentRows, (row) => `/projects/${row.id}`),
         (projectsRecentReplies || []).map((row) => ({
           type: 'reply',
@@ -781,7 +782,7 @@ export default async function HomePage({ searchParams }) {
           href: `/projects/${row.project_id}`
         }))
       ),
-      shitposts: mergeActivities(
+      shitposts: combineActivities(
         toPostActivities(shitpostsRecentRows, (row) => `/lobby/${row.id}`),
         (shitpostsRecentReplies || []).map((row) => ({
           type: 'reply',
@@ -795,7 +796,7 @@ export default async function HomePage({ searchParams }) {
           href: `/lobby/${row.thread_id}`
         }))
       ),
-      artNostalgia: mergeActivities(
+      artNostalgia: combineActivities(
         toPostActivities(artNostalgiaRecentRows, (row) => `/${row.type}/${row.id}`),
         (artNostalgiaRecentComments || []).map((row) => ({
           type: 'comment',
@@ -809,7 +810,7 @@ export default async function HomePage({ searchParams }) {
           href: `/${row.post_type}/${row.post_id}`
         }))
       ),
-      bugsRant: mergeActivities(
+      bugsRant: combineActivities(
         toPostActivities(bugsRantRecentRows, (row) => `/${row.type}/${row.id}`),
         (bugsRantRecentComments || []).map((row) => ({
           type: 'comment',
@@ -823,7 +824,7 @@ export default async function HomePage({ searchParams }) {
           href: `/${row.post_type}/${row.post_id}`
         }))
       ),
-      devlog: mergeActivities(
+      devlog: combineActivities(
         toPostActivities(devlogRecentRows, (row) => `/devlog/${row.id}`),
         (devlogRecentComments || []).map((row) => ({
           type: 'comment',
@@ -837,7 +838,7 @@ export default async function HomePage({ searchParams }) {
           href: `/devlog/${row.log_id}`
         }))
       ),
-      loreMemories: mergeActivities(
+      loreMemories: combineActivities(
         toPostActivities(loreMemoriesRecentRows, (row) => `/lore-memories/${row.id}`),
         (loreMemoriesRecentComments || []).map((row) => ({
           type: 'comment',
@@ -852,6 +853,10 @@ export default async function HomePage({ searchParams }) {
         }))
       )
     };
+
+    sectionRecentLists = Object.fromEntries(
+      Object.entries(sectionRecentAll).map(([key, items]) => [key, items.slice(0, 3)])
+    );
 
     sectionData = {
       timeline: {
@@ -1331,33 +1336,59 @@ export default async function HomePage({ searchParams }) {
   // Sort sections alphabetically by title
   sections.sort((a, b) => a.title.localeCompare(b.title));
 
-  // Derive the single most recent post across all visible sections for the collapsible Home preview
+  // Derive up to 3 recent posts for the collapsible Home preview:
+  // shows up to 3 distinct posts created or active (replied/commented) within 24 hours,
+  // falling back to the single most recent post when nothing is active in the last 24h.
   if (hasUsername) {
-    const candidates = [];
-    for (const sec of sections) {
-      const items = Array.isArray(sec.recentActivities) ? sec.recentActivities : [];
-      const firstPost = items.find((it) => it && it.type === 'post') || (sec.recentActivity?.type === 'post' ? sec.recentActivity : null);
-      if (firstPost && firstPost.createdAt) {
-        candidates.push({
+    const visibleSectionActivities = [
+      { title: strings.cards.announcements.title, items: sectionRecentAll.timeline || [] },
+      { title: strings.cards.general.title, items: sectionRecentAll.forum || [] },
+      { title: strings.cards.events.title, items: sectionRecentAll.events || [] },
+      { title: strings.cards.music.title, items: sectionRecentAll.music || [] },
+      { title: strings.cards.projects.title, items: sectionRecentAll.projects || [] },
+      { title: strings.cards.shitposts.title, items: sectionRecentAll.shitposts || [] },
+    ];
+    if (sectionData?.artNostalgia) {
+      visibleSectionActivities.push({ title: strings.cards.artNostalgia.title, items: sectionRecentAll.artNostalgia || [] });
+    }
+    if (sectionData?.bugsRant) {
+      visibleSectionActivities.push({ title: strings.cards.bugsRant.title, items: sectionRecentAll.bugsRant || [] });
+    }
+    if (sectionData?.devlog !== null && sectionData?.devlog !== undefined) {
+      visibleSectionActivities.push({ title: strings.cards.devlog.title, items: sectionRecentAll.devlog || [] });
+    }
+    if (sectionData?.loreMemories !== null && sectionData?.loreMemories !== undefined) {
+      visibleSectionActivities.push({ title: strings.cards.loreMemories.title, items: sectionRecentAll.loreMemories || [] });
+    }
+    if (sectionData?.nomads?.recent) {
+      visibleSectionActivities.push({ title: 'Nomads', items: [sectionData.nomads.recent] });
+    }
+
+    const flatActivities = [];
+    for (const sec of visibleSectionActivities) {
+      for (const item of sec.items) {
+        if (!item || !item.createdAt) continue;
+        flatActivities.push({
+          ...item,
           section: sec.title,
-          title: firstPost.postTitle || firstPost.title || 'Untitled',
-          author: firstPost.postAuthor || firstPost.author || 'Unknown',
-          authorColorPreference: firstPost.postAuthorColorPreference ?? firstPost.authorColorPreference ?? null,
-          createdAt: Number(firstPost.createdAt) || 0,
-          timeAgo: firstPost.timeAgo || formatTimeAgo(firstPost.createdAt),
-          href: firstPost.href || sec.href,
         });
       }
     }
-    candidates.sort((a, b) => b.createdAt - a.createdAt);
-    latestForumPost = candidates[0] || null;
+
+    latestForumPosts = selectHomeLatestPosts(flatActivities).map((post) => ({
+      ...post,
+      timeAgo: formatTimeAgo(post.createdAt),
+      authorColorIndex:
+        usernameColorMap.get(post.author) ??
+        getUsernameColorIndex(post.author, { preferredColorIndex: post.authorColorPreference }),
+      activityAuthorColorIndex:
+        usernameColorMap.get(post.activityAuthor) ??
+        getUsernameColorIndex(post.activityAuthor, { preferredColorIndex: post.activityAuthorColorPreference }),
+    }));
   }
 
   const userColorIndex = hasUsername
     ? getUsernameColorIndex(user.username, { preferredColorIndex: user.preferred_username_color_index })
-    : 0;
-  const latestAuthorColorIndex = latestForumPost
-    ? (usernameColorMap.get(latestForumPost.author) ?? getUsernameColorIndex(latestForumPost.author, { preferredColorIndex: latestForumPost.authorColorPreference }))
     : 0;
   const isAdmin = hasUsername ? isAdminUser(user) : false;
   const canViewNomads = hasUsername ? isDripNomad(user) : false;
@@ -1457,9 +1488,8 @@ export default async function HomePage({ searchParams }) {
           <HomeWelcomeHero
             user={user}
             stats={userStats}
-            latestPost={latestForumPost}
+            latestPosts={latestForumPosts}
             usernameColorIndex={userColorIndex}
-            latestAuthorColorIndex={latestAuthorColorIndex}
             isAdmin={isAdmin}
             canViewNomads={canViewNomads}
             canCreate={canCreate}
