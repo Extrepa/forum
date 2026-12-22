@@ -151,14 +151,16 @@ export default async function ShitpostsPage({ searchParams }) {
       ? 'Title and body are required.'
       : null;
 
-  const canCreate = !!user && !!user.password_hash;
+  const canCreate = !!user && !!(user.password_hash || user.google_sub);
 
   return (
     <>
       <ShitpostsClient headerActions={
           <>
             {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={searchParams} /> : null}
-            <NewPostModalButton label="New Shitpost" title="New Shitpost" disabled={!canCreate}>
+            {user ? (
+
+              <NewPostModalButton label="New Shitpost" title="New Shitpost" disabled={!canCreate}>
               <PostForm
                 action="/api/shitposts"
                 titleLabel="Title (optional)"
@@ -168,6 +170,8 @@ export default async function ShitpostsPage({ searchParams }) {
                 showImage={true}
               />
             </NewPostModalButton>
+
+            ) : null}
           </>
         } posts={results} notice={notice} />
     </>

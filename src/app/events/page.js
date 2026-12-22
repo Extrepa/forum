@@ -164,14 +164,16 @@ export default async function EventsPage({ searchParams }) {
       ? 'End date must be valid and cannot be before the event start.'
       : null;
 
-  const canCreate = !!user && !!user.password_hash;
+  const canCreate = !!user && !!(user.password_hash || user.google_sub);
 
   return (
     <>
       <EventsClient headerActions={
           <>
             {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={searchParams} /> : null}
-            <NewPostModalButton label="Add Event" title="Add Event" disabled={!canCreate}>
+            {user ? (
+
+              <NewPostModalButton label="Add Event" title="Add Event" disabled={!canCreate}>
               <PostForm
                 action="/api/events"
                 showNomadVisibilityToggle={canViewNomads}
@@ -184,6 +186,8 @@ export default async function EventsPage({ searchParams }) {
                 showImage={true}
               />
             </NewPostModalButton>
+
+            ) : null}
           </>
         } events={events} notice={notice} />
     </>

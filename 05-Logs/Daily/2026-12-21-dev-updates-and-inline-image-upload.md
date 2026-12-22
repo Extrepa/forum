@@ -61,4 +61,5 @@ Saved under `05-Logs/Development/drafts-2026-12-21/`:
   - Moved `+ Import .md` to the top row opposite `+ Cover image` (`composer-file-row`) across `DevLogForm`, `PostForm`, `GenericPostForm`, and `PostEditForm` so the entire modal fits on one screen on both desktop and mobile.
   - Replaced the `DevLogForm` quick-update checkbox row with a compact `+ Template` pill beside `Body` (opposite `[Write | Arrange]`), and aligned hover/active/focus highlights with Errl Forum neon cyan/violet/pink accents.
   - Audited admin-only controls across all section pages and gated `New Announcement` on `/announcements` strictly behind `isAdmin` (matching `/devlog`).
+  - Upgraded `MusicPostForm.js` and `ProjectForm.js` to the same compact `ComposerBody` + `CoverImageField` setup (now 100% of Forum post types share the unified compact layout), hid section `+ New Post` buttons for signed-out guests across all section pages, and updated `canCreate` to accept Google Sign-In accounts (`user.password_hash || user.google_sub`).
 - Ran `npm run lint` (0 errors, 0 warnings), `npm run build` (55/55 routes), and `npm run build:cf` (OpenNext Cloudflare Worker bundle).

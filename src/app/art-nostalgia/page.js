@@ -15,7 +15,7 @@ export default async function ArtNostalgiaPage({ searchParams }) {
   const user = await getSessionUser();
   const isAdmin = isAdminUser(user);
   const showHidden = isAdmin && resolvedSearchParams?.showHidden === '1';
-  const canCreate = !!user && !!user.password_hash;
+  const canCreate = !!user && !!(user.password_hash || user.google_sub);
   const canSetNomadVisibility = isDripNomad(user);
   const db = await getDb();
   const isSignedIn = !!user;
@@ -81,7 +81,9 @@ export default async function ArtNostalgiaPage({ searchParams }) {
       <ArtNostalgiaClient headerActions={
           <>
             {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={searchParams} /> : null}
-            <NewPostModalButton label="New Post" title="New Post" disabled={!canCreate} variant="wide">
+            {user ? (
+
+              <NewPostModalButton label="New Post" title="New Post" disabled={!canCreate} variant="wide">
               <GenericPostForm
                 action="/api/posts"
                 showNomadVisibilityToggle={canSetNomadVisibility}
@@ -98,6 +100,8 @@ export default async function ArtNostalgiaPage({ searchParams }) {
                 showPrivateToggle={false}
               />
             </NewPostModalButton>
+
+            ) : null}
           </>
         } posts={posts} notice={notice} isSignedIn={isSignedIn} />
     </>

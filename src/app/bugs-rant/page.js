@@ -17,7 +17,7 @@ export default async function BugsRantPage({ searchParams }) {
   }
   const isAdmin = isAdminUser(user);
   const showHidden = isAdmin && searchParams?.showHidden === '1';
-  const canCreate = !!user && !!user.password_hash;
+  const canCreate = !!user && !!(user.password_hash || user.google_sub);
   const canSetNomadVisibility = isDripNomad(user);
   const db = await getDb();
   const isSignedIn = true; // Always true after redirect check
@@ -82,7 +82,9 @@ export default async function BugsRantPage({ searchParams }) {
       <BugsRantClient headerActions={
           <>
             {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={searchParams} /> : null}
-            <NewPostModalButton label="New Post" title="New Post" disabled={!canCreate} variant="wide">
+            {user ? (
+
+              <NewPostModalButton label="New Post" title="New Post" disabled={!canCreate} variant="wide">
               <GenericPostForm
                 action="/api/posts"
                 showNomadVisibilityToggle={canSetNomadVisibility}
@@ -99,6 +101,8 @@ export default async function BugsRantPage({ searchParams }) {
                 showPrivateToggle={false}
               />
             </NewPostModalButton>
+
+            ) : null}
           </>
         } posts={posts} notice={notice} />
     </>

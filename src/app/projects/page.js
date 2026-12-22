@@ -63,7 +63,7 @@ export default async function ProjectsPage({ searchParams }) {
     results = out?.results || [];
   }
 
-  const canCreate = !!user && !!user.password_hash;
+  const canCreate = !!user && !!(user.password_hash || user.google_sub);
 
   // Add unread status for logged-in users
   if (user && results.length > 0) {
@@ -138,9 +138,13 @@ export default async function ProjectsPage({ searchParams }) {
       <ProjectsClient headerActions={
           <>
             {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={searchParams} /> : null}
-            <NewPostModalButton label="New Project" title="New Project" disabled={!canCreate} variant="wide">
+            {user ? (
+
+              <NewPostModalButton label="New Project" title="New Project" disabled={!canCreate} variant="wide">
               <ProjectForm />
             </NewPostModalButton>
+
+            ) : null}
           </>
         } projects={projects} canCreate={canCreate} notice={notice} />
     </>

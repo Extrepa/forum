@@ -137,16 +137,20 @@ export default async function MusicPage({ searchParams }) {
       ? 'Only image files are allowed.'
       : null;
 
-  const canCreate = !!user && !!user.password_hash;
+  const canCreate = !!user && !!(user.password_hash || user.google_sub);
 
   return (
     <>
       <MusicClient headerActions={
           <>
             {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={searchParams} /> : null}
-            <NewPostModalButton label="New Music Post" title="Post to Music Feed" disabled={!canCreate} variant="wide">
+            {user ? (
+
+              <NewPostModalButton label="New Music Post" title="Post to Music Feed" disabled={!canCreate} variant="wide">
               <MusicPostForm />
             </NewPostModalButton>
+
+            ) : null}
           </>
         } posts={posts} notice={notice} />
     </>

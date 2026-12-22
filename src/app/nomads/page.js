@@ -21,7 +21,7 @@ export default async function NomadsPage({ searchParams }) {
   }
   const isAdmin = isAdminUser(user);
   const showHidden = isAdmin && searchParams?.showHidden === '1';
-  const canCreate = !!user && !!user.password_hash;
+  const canCreate = !!user && !!(user.password_hash || user.google_sub);
   const nomadComposerTypes = ['nomads', ...POST_TYPE_KEYS.filter((key) => key !== 'nomads')];
 
   const db = await getDb();
@@ -124,9 +124,13 @@ export default async function NomadsPage({ searchParams }) {
         headerActions={
           <>
             {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={searchParams} /> : null}
-            <NewPostModalButton label="New Nomad Post" title="New Nomad Content" disabled={!canCreate} variant="wide">
+            {user ? (
+
+              <NewPostModalButton label="New Nomad Post" title="New Nomad Content" disabled={!canCreate} variant="wide">
               <NomadContentComposer postTypes={nomadComposerTypes} isAdmin={isAdmin} />
             </NewPostModalButton>
+
+            ) : null}
           </>
         }
         posts={posts}
