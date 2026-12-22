@@ -13010,6 +13010,22 @@ a.guest-pulse-pill:hover {
   gap: 8px;
 }
 
+.composer-file-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.composer-file-row__left,
+.composer-file-row__right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
 .composer-body__header {
   display: flex;
   align-items: center;
@@ -13018,34 +13034,83 @@ a.guest-pulse-pill:hover {
   flex-wrap: wrap;
 }
 
+.composer-body__header-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .composer-body__label {
   font-size: inherit;
 }
 
-.composer-body__extra {
-  display: flex;
-  align-items: center;
+.composer-mini-pill {
+  height: 24px;
+  min-height: 24px;
+  padding: 0 9px;
+  font-size: 11px;
+  font-weight: 500;
+  border-radius: 999px;
+  border: 1px solid rgba(52, 225, 255, 0.28);
+  background: transparent;
+  color: var(--muted);
+  box-shadow: none;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
 }
 
-.composer-inline-toggle {
+.composer-mini-pill:hover,
+.composer-mini-pill:focus-visible {
+  border-color: var(--errl-accent, #34e1ff);
+  color: #eaf9ff;
+  background: rgba(52, 225, 255, 0.14);
+  box-shadow: none;
+}
+
+.composer-chip-btn,
+.create-post-modal .composer-chip-btn,
+.edit-post-modal .composer-chip-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  width: auto;
+  flex: 0 0 auto;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(52, 225, 255, 0.3);
+  background: rgba(11, 38, 52, 0.45);
+  color: #dff6ff;
+  font-size: 12px;
+  font-weight: 500;
   cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
 }
 
-.composer-inline-toggle input[type="checkbox"] {
-  width: 16px;
-  height: 16px;
-  min-height: 0;
-  padding: 0;
-  margin: 0;
-  flex: 0 0 auto;
+.composer-chip-btn:hover,
+.composer-chip-btn:focus-within {
+  border-color: var(--errl-accent, #34e1ff);
+  background: rgba(52, 225, 255, 0.16);
+  color: #ffffff;
+}
+
+.md-upload-compact {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.md-upload-compact__error {
+  font-size: 11px;
+  color: #ff7aa8;
 }
 
 .composer-mode-toggle {
   display: inline-flex;
-  border: 1px solid rgba(52, 225, 255, 0.4);
+  border: 1px solid rgba(52, 225, 255, 0.32);
   border-radius: 999px;
   overflow: hidden;
   background: rgba(2, 7, 10, 0.55);
@@ -13056,16 +13121,24 @@ a.guest-pulse-pill:hover {
   border-radius: 0;
   background: transparent;
   color: var(--muted);
-  min-height: 30px;
-  height: 30px;
-  padding: 0 14px;
+  min-height: 28px;
+  height: 28px;
+  padding: 0 13px;
   font-size: 12px;
+  box-shadow: none;
+  transition: color 0.14s ease, background-color 0.14s ease;
+}
+
+.composer-mode-toggle button:hover:not(:disabled):not(.is-active) {
+  color: #eaf9ff;
+  background: rgba(52, 225, 255, 0.08);
   box-shadow: none;
 }
 
 .composer-mode-toggle button.is-active {
   background: rgba(52, 225, 255, 0.2);
-  color: #eaf9ff;
+  color: var(--errl-accent, #34e1ff);
+  font-weight: 600;
 }
 
 .composer-mode-toggle button:disabled {
@@ -13295,52 +13368,18 @@ a.guest-pulse-pill:hover {
   box-shadow: none;
 }
 
-.composer-import summary {
-  cursor: pointer;
-  font-size: 12px;
-}
-
 .cover-image-field {
-  display: grid;
-  gap: 6px;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
 }
 
 .cover-image-field__row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.cover-image-field__label {
-  font-size: 13px;
-}
-
-.cover-image-field__trigger,
-.create-post-modal .cover-image-field__trigger,
-.edit-post-modal .cover-image-field__trigger {
-  position: relative;
   display: inline-flex;
   align-items: center;
-  width: auto;
-  flex: 0 0 auto;
-  height: 30px;
-  padding: 0 11px;
-  border-radius: 8px;
-  border: 1px solid rgba(52, 225, 255, 0.35);
-  background: rgba(13, 51, 68, 0.35);
-  color: #eaf9ff;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  overflow: hidden;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
-}
-
-.cover-image-field__trigger:hover,
-.cover-image-field__trigger:focus-within {
-  border-color: var(--errl-accent, #34e1ff);
-  background: rgba(18, 66, 88, 0.6);
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
 }
 
 .cover-image-field__native {
@@ -13355,47 +13394,58 @@ a.guest-pulse-pill:hover {
   cursor: pointer;
 }
 
-.cover-image-field__clear {
-  min-height: 28px;
+.cover-image-field__mini-thumb {
+  width: 28px;
   height: 28px;
-  padding: 0 10px;
-  font-size: 12px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: #ff9ab8;
-  box-shadow: none;
-}
-
-.cover-image-field__clear:hover {
-  background: rgba(255, 90, 130, 0.18);
-  box-shadow: none;
-}
-
-.cover-image-field__preview {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
-
-.cover-image-field__preview img {
-  width: 96px;
-  max-height: 64px;
   object-fit: cover;
   border-radius: 6px;
+  flex: 0 0 auto;
 }
 
-.cover-image-field__preview span {
+.cover-image-field__name {
+  max-width: 150px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 12px;
-  min-width: 0;
 }
 
-.cover-image-field__helper {
-  font-size: 11.5px;
-  opacity: 0.78;
+.cover-image-field__clear {
+  min-height: 24px;
+  height: 24px;
+  min-width: 24px;
+  padding: 0 6px;
+  font-size: 14px;
+  line-height: 1;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  box-shadow: none;
+}
+
+.cover-image-field__clear:hover {
+  background: rgba(255, 85, 184, 0.2);
+  color: #ff7cc8;
+  box-shadow: none;
+}
+
+.composer-block:hover {
+  border-color: rgba(52, 225, 255, 0.35);
+}
+
+.composer-block--image:hover {
+  border-color: rgba(168, 85, 255, 0.6);
+}
+
+.create-post-modal input:focus,
+.create-post-modal textarea:focus,
+.create-post-modal select:focus,
+.edit-post-modal input:focus,
+.edit-post-modal textarea:focus,
+.edit-post-modal select:focus {
+  border-color: var(--errl-accent, #34e1ff);
+  outline: none;
 }
 
 .composer-actions {

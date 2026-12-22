@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { setNativeValue } from '../lib/formatting';
 
 const MAX_SIZE = 5 * 1024 * 1024;
@@ -8,14 +8,17 @@ const ALLOWED_EXTENSIONS = ['.md', '.markdown'];
 
 export default function MarkdownUploader({
   targetRef,
+  onContentLoaded,
   label = 'Upload Markdown file (optional)',
   helper,
-  disabled = false
+  disabled = false,
+  compact = false,
 }) {
   const [fileName, setFileName] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
   const inputRef = useRef(null);
+  const inputId = useId();
 
   const clearSelection = () => {
     setFileName(null);
@@ -36,9 +39,7 @@ export default function MarkdownUploader({
     if (!ALLOWED_EXTENSIONS.includes(extension)) {
       setError('Please select a .md or .markdown file.');
       setFileName(null);
-      if (inputRef.current) {
-        inputRef.current.value = '';
-      }
+      if (inputRef.current) inputRef.current.value = '';
       setLoading(false);
       return;
     }
@@ -46,9 +47,7 @@ export default function MarkdownUploader({
       const sizeMB = (file.size / (1024 * 1024)).toFixed(2);
       setError(`File is too large (${sizeMB}MB). Maximum is 5MB.`);
       setFileName(null);
-      if (inputRef.current) {
-        inputRef.current.value = '';
-      }
+      if (inputRef.current) inputRef.current.value = '';
       setLoading(false);
       return;
     }
@@ -60,9 +59,9 @@ export default function MarkdownUploader({
       const content = String(loadEvent.target?.result || '');
       if (targetRef?.current) {
         setNativeValue(targetRef.current, content);
-        const evt = new Event('input', { bubbles: true });
-        targetRef.current.dispatchEvent(evt);
+        targetRef.current.dispatchEvent(new Event('input', { bubbles: true }));
       }
+      onContentLoaded?.(content);
       setLoading(false);
     };
     reader.onerror = () => {
@@ -72,6 +71,36 @@ export default function MarkdownUploader({
     };
     reader.readAsText(file);
   };
+
+  if (compact) {
+    return (
+      <div className="md-upload-compact">
+        <label htmlFor={inputId} className="composer-chip-btn" title="Import a .md or .markdown file into the body">
+          <span>{loading ? 'Loading…' : fileName ? `✓ ${fileName}` : '+ Import .md'}</span>
+          <input
+            id={inputId}
+            ref={inputRef}
+            type="file"
+            accept=".md,.markdown"
+            onChange={handleChange}
+            disabled={disabled}
+            className="cover-image-field__native"
+          />
+        </label>
+        {fileName ? (
+          <button
+            type="button"
+            onClick={clearSelection}
+            className="cover-image-field__clear"
+            title="Clear imported file name"
+          >
+            ×
+          </button>
+        ) : null}
+        {error ? <span className="md-upload-compact__error">{error}</span> : null}
+      </div>
+    );
+  }
 
   return (
     <label className="markdown-upload" style={{ display: 'block' }}>

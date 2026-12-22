@@ -31,14 +31,6 @@ export default function PostEditForm({
         />
       </label>
 
-      {showImage ? (
-        shouldShowImageInput ? (
-          <CoverImageField label="Cover image" />
-        ) : (
-          <div className="muted image-note">Image uploads are temporarily disabled by the admin.</div>
-        )
-      ) : null}
-
       <ComposerBody
         label={bodyLabel}
         placeholder={bodyLabel}
@@ -48,6 +40,15 @@ export default function PostEditForm({
         minHeight={180}
         allowImages={allowImageUploads}
         allowMarkdownImport={allowMarkdownUpload}
+        coverSlot={
+          showImage ? (
+            shouldShowImageInput ? (
+              <CoverImageField label="Cover image" />
+            ) : (
+              <span className="muted image-note">Image uploads disabled</span>
+            )
+          ) : null
+        }
         onBusyChange={setBusy}
       />
 

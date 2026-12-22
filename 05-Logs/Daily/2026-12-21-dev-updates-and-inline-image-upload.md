@@ -57,4 +57,8 @@ Saved under `05-Logs/Development/drafts-2026-12-21/`:
   - Removed outer `.composer-arrange` wrapper box, inner textarea borders, and image borders to eliminate bubble-within-bubble nesting.
   - Replaced the native `Choose File` bar in `CoverImageField` with a compact single-row `+ Choose image` trigger.
   - Removed idle glow shadows on `.formatting-toolbar` buttons, hid the Write toolbar while in Arrange mode, removed the sticky `.composer-actions` overlap bar, fixed mobile `.composer-block__text` min-height, and kept `Show hidden` + `+ New Development Post` side-by-side on mobile.
+- Compact layout & admin-gating polish:
+  - Moved `+ Import .md` to the top row opposite `+ Cover image` (`composer-file-row`) across `DevLogForm`, `PostForm`, `GenericPostForm`, and `PostEditForm` so the entire modal fits on one screen on both desktop and mobile.
+  - Replaced the `DevLogForm` quick-update checkbox row with a compact `+ Template` pill beside `Body` (opposite `[Write | Arrange]`), and aligned hover/active/focus highlights with Errl Forum neon cyan/violet/pink accents.
+  - Audited admin-only controls across all section pages and gated `New Announcement` on `/announcements` strictly behind `isAdmin` (matching `/devlog`).
 - Ran `npm run lint` (0 errors, 0 warnings), `npm run build` (55/55 routes), and `npm run build:cf` (OpenNext Cloudflare Worker bundle).
