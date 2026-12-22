@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from 'react';
 import { setNativeValue } from '../lib/formatting';
+import { extractDroppedFiles } from '../lib/inlineImages';
 
 const MAX_SIZE = 5 * 1024 * 1024;
 const ALLOWED_EXTENSIONS = ['.md', '.markdown'];
@@ -9,6 +10,7 @@ const ALLOWED_EXTENSIONS = ['.md', '.markdown'];
 export default function MarkdownUploader({
   targetRef,
   onContentLoaded,
+  onBundleLoaded,
   label = 'Upload Markdown file (optional)',
   helper,
   disabled = false,
@@ -30,14 +32,16 @@ export default function MarkdownUploader({
   };
 
   const handleChange = (event) => {
-    const file = event.target?.files?.[0];
-    if (!file) {
+    const fileList = event.target?.files;
+    if (!fileList || fileList.length === 0) {
       clearSelection();
       return;
     }
+    const { markdownFile, imageFiles } = extractDroppedFiles(fileList);
+    const file = markdownFile || fileList[0];
     const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
     if (!ALLOWED_EXTENSIONS.includes(extension)) {
-      setError('Please select a .md or .markdown file.');
+      setError('Please select a .md or .markdown file (you can also include screenshots).');
       setFileName(null);
       if (inputRef.current) inputRef.current.value = '';
       setLoading(false);
@@ -52,16 +56,20 @@ export default function MarkdownUploader({
       return;
     }
     setError(null);
-    setFileName(file.name);
+    setFileName(imageFiles.length > 0 ? `${file.name} + ${imageFiles.length} img` : file.name);
     setLoading(true);
     const reader = new FileReader();
     reader.onload = (loadEvent) => {
       const content = String(loadEvent.target?.result || '');
-      if (targetRef?.current) {
-        setNativeValue(targetRef.current, content);
-        targetRef.current.dispatchEvent(new Event('input', { bubbles: true }));
+      if (onBundleLoaded) {
+        onBundleLoaded({ content, imageFiles });
+      } else {
+        if (targetRef?.current) {
+          setNativeValue(targetRef.current, content);
+          targetRef.current.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        onContentLoaded?.(content);
       }
-      onContentLoaded?.(content);
       setLoading(false);
     };
     reader.onerror = () => {
@@ -75,13 +83,14 @@ export default function MarkdownUploader({
   if (compact) {
     return (
       <div className="md-upload-compact">
-        <label htmlFor={inputId} className="composer-chip-btn" title="Import a .md or .markdown file into the body">
+        <label htmlFor={inputId} className="composer-chip-btn" title="Import a .md file — or multi-select a .md file + its screenshots together">
           <span>{loading ? 'Loading…' : fileName ? `✓ ${fileName}` : '+ Import .md'}</span>
           <input
             id={inputId}
             ref={inputRef}
             type="file"
-            accept=".md,.markdown"
+            accept=".md,.markdown,image/*"
+            multiple
             onChange={handleChange}
             disabled={disabled}
             className="cover-image-field__native"

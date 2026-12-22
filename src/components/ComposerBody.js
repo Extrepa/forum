@@ -8,6 +8,7 @@ import {
   cleanAltFromFileName,
   dataTransferHasFiles,
   extractImageFiles,
+  extractLeadingTitle,
   isPendingUploadUrl,
   newBlockId,
   parseBodyBlocks,
@@ -379,13 +380,40 @@ export default function ComposerBody({
     </div>
   );
 
-  const handleMarkdownImported = (content) => {
+  const applyMarkdownBundle = useCallback(({ content, imageFiles = [] }) => {
+    const { title: extractedTitle, body: cleanBody } = extractLeadingTitle(content);
+    const form = taRef.current?.closest?.('form');
+    if (extractedTitle && form) {
+      const titleEl = form.querySelector('[name="title"]');
+      if (titleEl && !String(titleEl.value || '').trim()) {
+        setNativeValue(titleEl, extractedTitle);
+        titleEl.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    }
+    compRef.current?.setValue?.(cleanBody);
+    if (taRef.current) {
+      setNativeValue(taRef.current, cleanBody);
+      taRef.current.dispatchEvent(new Event('input', { bubbles: true }));
+    }
     if (mode === 'arrange') {
-      const parsed = parseBodyBlocks(content);
+      const parsed = parseBodyBlocks(cleanBody);
       blocksRef.current = parsed;
       setBlocks(parsed);
     }
-  };
+    if (allowImages && imageFiles.length > 0) {
+      setTimeout(() => {
+        compRef.current?.insertImages?.(imageFiles);
+      }, 0);
+    }
+  }, [allowImages, compRef, mode, taRef]);
+
+  const handleMarkdownDrop = useCallback((markdownFile, imageFiles = []) => {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      applyMarkdownBundle({ content: String(ev.target?.result || ''), imageFiles });
+    };
+    reader.readAsText(markdownFile);
+  }, [applyMarkdownBundle]);
 
   return (
     <div className="composer-body text-field">
@@ -412,7 +440,7 @@ export default function ComposerBody({
             <div className="composer-file-row__right">
               <MarkdownUploader
                 targetRef={taRef}
-                onContentLoaded={handleMarkdownImported}
+                onBundleLoaded={applyMarkdownBundle}
                 compact
               />
             </div>
@@ -536,6 +564,7 @@ export default function ComposerBody({
           defaultValue={defaultValue}
           allowImageDrop={allowImages}
           onUploadingChange={setTextUploading}
+          onMarkdownDrop={allowMarkdownImport ? handleMarkdownDrop : undefined}
           style={{ minHeight }}
         />
       </div>
