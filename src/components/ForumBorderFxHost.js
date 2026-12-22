@@ -139,37 +139,44 @@ function getHeaderAvatarSrc() {
   return img && img.getAttribute('src') ? img.getAttribute('src') : null;
 }
 
-function createForumErrlHeadBadge(defsEl, radiusPx = 10) {
+function createForumErrlHeadBadge(defsEl, radiusPx = 11) {
   const g = document.createElementNS(SVG_NS, 'g');
-  const halo = document.createElementNS(SVG_NS, 'circle');
-  halo.setAttribute('r', String(radiusPx));
-  halo.setAttribute('fill', '#041017');
-  halo.setAttribute('stroke', '#34e1ff');
-  halo.setAttribute('stroke-width', '1.6');
-  halo.setAttribute('filter', 'url(#errl-hdr-snake-glow)');
-  g.appendChild(halo);
+  const face = document.createElementNS(SVG_NS, 'circle');
+  face.setAttribute('r', String(radiusPx));
+  face.setAttribute('fill', '#041017');
+  face.setAttribute('stroke', '#34e1ff');
+  face.setAttribute('stroke-width', '1.8');
+  face.setAttribute('filter', 'url(#errl-hdr-snake-glow)');
+  g.appendChild(face);
 
-  const sourceSvg = document.querySelector('.forum-logo-face-wrapper svg');
-  if (sourceSvg && defsEl) {
-    if (!defsEl.querySelector('#errl-hdr-face-sym')) {
-      const sym = document.createElementNS(SVG_NS, 'symbol');
-      sym.setAttribute('id', 'errl-hdr-face-sym');
-      sym.setAttribute('viewBox', sourceSvg.getAttribute('viewBox') || '0 0 100 100');
-      Array.from(sourceSvg.children).forEach((child) => {
-        if (child.tagName.toLowerCase() === 'defs') return;
-        sym.appendChild(child.cloneNode(true));
-      });
-      defsEl.appendChild(sym);
-    }
-    const use = document.createElementNS(SVG_NS, 'use');
-    use.setAttribute('href', '#errl-hdr-face-sym');
-    const size = radiusPx * 1.75;
-    use.setAttribute('x', String(-size / 2));
-    use.setAttribute('y', String(-size / 2));
-    use.setAttribute('width', String(size));
-    use.setAttribute('height', String(size));
-    g.appendChild(use);
-  }
+  const s = radiusPx / 10;
+  const eyeL = document.createElementNS(SVG_NS, 'ellipse');
+  eyeL.setAttribute('cx', String((-3.1 * s).toFixed(1)));
+  eyeL.setAttribute('cy', String((-1.6 * s).toFixed(1)));
+  eyeL.setAttribute('rx', String((1.55 * s).toFixed(1)));
+  eyeL.setAttribute('ry', String((2.6 * s).toFixed(1)));
+  eyeL.setAttribute('fill', '#34e1ff');
+  g.appendChild(eyeL);
+
+  const eyeR = document.createElementNS(SVG_NS, 'ellipse');
+  eyeR.setAttribute('cx', String((3.1 * s).toFixed(1)));
+  eyeR.setAttribute('cy', String((-1.6 * s).toFixed(1)));
+  eyeR.setAttribute('rx', String((1.55 * s).toFixed(1)));
+  eyeR.setAttribute('ry', String((2.6 * s).toFixed(1)));
+  eyeR.setAttribute('fill', '#34e1ff');
+  g.appendChild(eyeR);
+
+  const mouth = document.createElementNS(SVG_NS, 'path');
+  mouth.setAttribute(
+    'd',
+    `M ${(-3.6 * s).toFixed(1)} ${(3.1 * s).toFixed(1)} Q 0 ${(6.0 * s).toFixed(1)} ${(3.6 * s).toFixed(1)} ${(3.1 * s).toFixed(1)}`
+  );
+  mouth.setAttribute('fill', 'none');
+  mouth.setAttribute('stroke', '#ff34f5');
+  mouth.setAttribute('stroke-width', String((1.65 * s).toFixed(2)));
+  mouth.setAttribute('stroke-linecap', 'round');
+  g.appendChild(mouth);
+
   return g;
 }
 
