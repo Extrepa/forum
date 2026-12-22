@@ -21,6 +21,35 @@ function parseMentionTrigger(text, cursorPos) {
   return { query: afterAt, startIndex: lastAt };
 }
 
+function cleanAltFromFileName(name) {
+  const base = String(name || 'image')
+    .replace(/\.[^.]+$/, '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/[\[\]()]/g, '')
+    .trim();
+  return base || 'image';
+}
+
+function extractImageFiles(dataTransfer) {
+  if (!dataTransfer) return [];
+  const files = [];
+  if (dataTransfer.files && dataTransfer.files.length > 0) {
+    for (const f of Array.from(dataTransfer.files)) {
+      if (f && f.type && f.type.startsWith('image/')) {
+        files.push(f);
+      }
+    }
+  } else if (dataTransfer.items && dataTransfer.items.length > 0) {
+    for (const item of Array.from(dataTransfer.items)) {
+      if (item.kind === 'file' && item.type && item.type.startsWith('image/')) {
+        const f = item.getAsFile();
+        if (f) files.push(f);
+      }
+    }
+  }
+  return files;
+}
+
 const MentionableTextarea = forwardRef(function MentionableTextarea({
   value: controlledValue,
   onChange: controlledOnChange,
@@ -31,21 +60,136 @@ const MentionableTextarea = forwardRef(function MentionableTextarea({
   innerRef,
   className,
   forMentions = true, // true = forum-wide users (posts/comments), false = messageable only (DMs)
+  allowImageDrop = true,
   ...rest
 }, ref) {
   const isControlled = controlledValue !== undefined && controlledOnChange !== undefined;
   const [internalValue, setInternalValue] = useState(defaultValue ?? '');
   const value = isControlled ? controlledValue : internalValue;
   const setValue = isControlled ? controlledOnChange : (v) => setInternalValue(typeof v === 'string' ? v : '');
+  const latestValueRef = useRef(value);
+  latestValueRef.current = value;
+
   const [mentionUsers, setMentionUsers] = useState([]);
   const [mentionTrigger, setMentionTrigger] = useState(null);
   const [mentionLoading, setMentionLoading] = useState(false);
   const [mentionIndex, setMentionIndex] = useState(0);
+  const [isDraggingImage, setIsDraggingImage] = useState(false);
+  const [uploadingCount, setUploadingCount] = useState(0);
+  const [uploadError, setUploadError] = useState('');
+  const dragDepthRef = useRef(0);
   const mentionDebounceRef = useRef(null);
   const textareaRef = useRef(null);
   const containerRef = useRef(null);
 
   const textareaRefOrInner = innerRef || textareaRef;
+
+  const commitValue = useCallback((nextVal) => {
+    latestValueRef.current = nextVal;
+    setValue(nextVal);
+  }, [setValue]);
+
+  const uploadAndInsertImages = useCallback(async (files) => {
+    if (!allowImageDrop || !files || files.length === 0) return;
+    setUploadError('');
+
+    const ta = textareaRefOrInner?.current;
+    const current = ta ? (ta.value ?? '') : (latestValueRef.current ?? '');
+    latestValueRef.current = current;
+    const startPos = ta ? (ta.selectionStart ?? current.length) : current.length;
+    const endPos = ta ? (ta.selectionEnd ?? startPos) : startPos;
+
+    // Insert placeholders immediately at the cursor so the user can keep typing
+    const jobs = files.map((file, idx) => {
+      const alt = cleanAltFromFileName(file.name);
+      const token = `uploading-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 7)}`;
+      const placeholderText = `![Uploading ${alt}...](${token})`;
+      return { file, alt, placeholderText };
+    });
+
+    const before = current.slice(0, startPos);
+    const after = current.slice(endPos);
+    const needsLeadingNewline = before.length > 0 && !before.endsWith('\n');
+    const needsTrailingNewline = after.length > 0 && !after.startsWith('\n');
+    const block =
+      (needsLeadingNewline ? '\n\n' : '') +
+      jobs.map((j) => j.placeholderText).join('\n\n') +
+      (needsTrailingNewline ? '\n\n' : '');
+
+    commitValue(before + block + after);
+    setUploadingCount((c) => c + jobs.length);
+
+    for (const job of jobs) {
+      try {
+        const fd = new FormData();
+        fd.append('image', job.file);
+        const res = await fetch('/api/media/upload', {
+          method: 'POST',
+          body: fd,
+          credentials: 'same-origin',
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data?.url) {
+          throw new Error(data?.error || 'Image upload failed.');
+        }
+        const replacement = `![${job.alt}](${data.url})`;
+        const now = latestValueRef.current ?? '';
+        commitValue(now.replace(job.placeholderText, replacement));
+      } catch (err) {
+        const now = latestValueRef.current ?? '';
+        commitValue(now.replace(job.placeholderText, '').replace(/\n{3,}/g, '\n\n'));
+        setUploadError(err?.message || 'Failed to upload image.');
+      } finally {
+        setUploadingCount((c) => Math.max(0, c - 1));
+      }
+    }
+  }, [allowImageDrop, commitValue, textareaRefOrInner]);
+
+  const handleDragEnter = (e) => {
+    if (!allowImageDrop) return;
+    if (e.dataTransfer?.types && Array.from(e.dataTransfer.types).includes('Files')) {
+      e.preventDefault();
+      dragDepthRef.current += 1;
+      setIsDraggingImage(true);
+    }
+  };
+
+  const handleDragOver = (e) => {
+    if (!allowImageDrop) return;
+    if (e.dataTransfer?.types && Array.from(e.dataTransfer.types).includes('Files')) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      if (!isDraggingImage) setIsDraggingImage(true);
+    }
+  };
+
+  const handleDragLeave = (e) => {
+    if (!allowImageDrop) return;
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) {
+      setIsDraggingImage(false);
+    }
+  };
+
+  const handleDrop = (e) => {
+    if (!allowImageDrop) return;
+    dragDepthRef.current = 0;
+    setIsDraggingImage(false);
+    const images = extractImageFiles(e.dataTransfer);
+    if (images.length > 0) {
+      e.preventDefault();
+      uploadAndInsertImages(images);
+    }
+  };
+
+  const handlePaste = (e) => {
+    if (!allowImageDrop) return;
+    const images = extractImageFiles(e.clipboardData);
+    if (images.length > 0) {
+      e.preventDefault();
+      uploadAndInsertImages(images);
+    }
+  };
 
   useImperativeHandle(ref, () => ({
     setValue: (v) => setValue(typeof v === 'string' ? v : ''),
@@ -150,18 +294,49 @@ const MentionableTextarea = forwardRef(function MentionableTextarea({
   const showMentionPopover = mentionTrigger && (mentionUsers.length > 0 || mentionLoading);
 
   return (
-    <div ref={containerRef} style={{ position: 'relative', width: '100%' }}>
+    <div
+      ref={containerRef}
+      style={{ position: 'relative', width: '100%' }}
+      onDragEnter={handleDragEnter}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
       <textarea
         ref={textareaRefOrInner}
         value={value}
         onChange={handleChange}
         onKeyDown={handleKeyDown}
+        onPaste={handlePaste}
         placeholder={placeholder}
         rows={rows}
         className={className}
         style={{ ...style, width: '100%' }}
         {...rest}
       />
+      {isDraggingImage && (
+        <div className="textarea-drop-overlay">
+          Drop image to upload &amp; insert
+        </div>
+      )}
+      {uploadingCount > 0 && (
+        <div className="textarea-upload-status" role="status" aria-live="polite">
+          Uploading {uploadingCount > 1 ? `${uploadingCount} images` : 'image'}…
+        </div>
+      )}
+      {uploadError && (
+        <div className="textarea-upload-error" role="alert">
+          <span>{uploadError}</span>
+          <button
+            type="button"
+            className="ghost"
+            style={{ padding: '2px 8px', fontSize: 11 }}
+            onClick={() => setUploadError('')}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
       {showMentionPopover && (
         <div
           className="messages-compose-userlist"

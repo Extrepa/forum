@@ -3504,6 +3504,58 @@ textarea {
   height: auto;
 }
 
+.post-body img.post-inline-image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 12px 0;
+  border-radius: 10px;
+  border: 1px solid rgba(52, 225, 255, 0.24);
+  background: rgba(4, 16, 23, 0.6);
+}
+
+.post-body-scrollable img.post-inline-image {
+  max-height: 220px;
+  width: auto;
+  object-fit: contain;
+}
+
+.textarea-drop-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  border: 2px dashed rgba(52, 225, 255, 0.85);
+  background: rgba(4, 16, 23, 0.82);
+  color: #7df3ff;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+}
+
+.textarea-upload-status {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #7df3ff;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.textarea-upload-error {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #ff7aa8;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 /* Keep post body inside list items within viewport; ensure markdown wraps (no mid-word clip) */
 .list-item .post-body,
 .list-item .post-body-scrollable {
