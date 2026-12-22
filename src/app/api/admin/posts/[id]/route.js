@@ -152,15 +152,22 @@ export async function DELETE(request, { params }) {
     const now = Date.now();
     try {
       await db
-        .prepare(`UPDATE ${table} SET is_deleted = 1, edited_at = ?, updated_by_user_id = ? WHERE id = ?`)
-        .bind(now, user.id, id)
+        .prepare(`UPDATE ${table} SET is_deleted = 1, updated_at = ?, edited_at = ?, updated_by_user_id = ? WHERE id = ?`)
+        .bind(now, now, user.id, id)
         .run();
     } catch (e) {
-      // Older schemas may not have edited_at/updated_by_user_id yet.
-      await db
-        .prepare(`UPDATE ${table} SET is_deleted = 1 WHERE id = ?`)
-        .bind(id)
-        .run();
+      try {
+        await db
+          .prepare(`UPDATE ${table} SET is_deleted = 1, updated_at = ? WHERE id = ?`)
+          .bind(now, id)
+          .run();
+      } catch {
+        // Older schemas may not have updated_at/edited_at yet.
+        await db
+          .prepare(`UPDATE ${table} SET is_deleted = 1 WHERE id = ?`)
+          .bind(id)
+          .run();
+      }
     }
 
     await deleteNotificationsForTarget(db, type, id);

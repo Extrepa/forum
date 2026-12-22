@@ -316,40 +316,67 @@ async function loadDeletedContent(db, limit = 50) {
     {
       type: 'forum_thread',
       sql: `SELECT forum_threads.id, forum_threads.title, forum_threads.body, forum_threads.created_at,
+                   forum_threads.updated_at,
                    forum_threads.is_pinned, forum_threads.is_hidden, forum_threads.is_locked, forum_threads.is_deleted,
                    ${forumShitpostSelect},
                    users.username AS author_name
             FROM forum_threads
             JOIN users ON users.id = forum_threads.author_user_id
             WHERE (forum_threads.moved_to_id IS NULL OR forum_threads.moved_to_id = '') AND forum_threads.is_deleted = 1
-            ORDER BY forum_threads.created_at DESC
-            LIMIT ?`
+            ORDER BY COALESCE(forum_threads.updated_at, forum_threads.created_at) DESC
+            LIMIT ?`,
+      fallbackSql: `SELECT forum_threads.id, forum_threads.title, forum_threads.body, forum_threads.created_at,
+                           forum_threads.is_pinned, forum_threads.is_hidden, forum_threads.is_locked, forum_threads.is_deleted,
+                           ${forumShitpostSelect},
+                           users.username AS author_name
+                    FROM forum_threads
+                    JOIN users ON users.id = forum_threads.author_user_id
+                    WHERE (forum_threads.moved_to_id IS NULL OR forum_threads.moved_to_id = '') AND forum_threads.is_deleted = 1
+                    ORDER BY forum_threads.created_at DESC
+                    LIMIT ?`
     },
     {
       type: 'timeline_update',
       sql: `SELECT timeline_updates.id, timeline_updates.title, timeline_updates.body, timeline_updates.created_at,
+                   timeline_updates.updated_at,
                    timeline_updates.is_pinned, timeline_updates.is_hidden, timeline_updates.is_locked, timeline_updates.is_deleted,
                    users.username AS author_name
             FROM timeline_updates
             JOIN users ON users.id = timeline_updates.author_user_id
             WHERE timeline_updates.is_deleted = 1
-            ORDER BY timeline_updates.created_at DESC
-            LIMIT ?`
+            ORDER BY COALESCE(timeline_updates.updated_at, timeline_updates.created_at) DESC
+            LIMIT ?`,
+      fallbackSql: `SELECT timeline_updates.id, timeline_updates.title, timeline_updates.body, timeline_updates.created_at,
+                           timeline_updates.is_pinned, timeline_updates.is_hidden, timeline_updates.is_locked, timeline_updates.is_deleted,
+                           users.username AS author_name
+                    FROM timeline_updates
+                    JOIN users ON users.id = timeline_updates.author_user_id
+                    WHERE timeline_updates.is_deleted = 1
+                    ORDER BY timeline_updates.created_at DESC
+                    LIMIT ?`
     },
     {
       type: 'post',
-      sql: `SELECT posts.id, posts.title, posts.body, posts.created_at,
+      sql: `SELECT posts.id, posts.title, posts.body, posts.created_at, posts.updated_at,
                    posts.type, posts.is_private, posts.is_pinned, posts.is_hidden, posts.is_locked, posts.is_deleted,
                    users.username AS author_name
             FROM posts
             JOIN users ON users.id = posts.author_user_id
             WHERE posts.is_deleted = 1
-            ORDER BY posts.created_at DESC
-            LIMIT ?`
+            ORDER BY COALESCE(posts.updated_at, posts.created_at) DESC
+            LIMIT ?`,
+      fallbackSql: `SELECT posts.id, posts.title, posts.body, posts.created_at,
+                           posts.type, posts.is_private, posts.is_pinned, posts.is_hidden, posts.is_locked, posts.is_deleted,
+                           users.username AS author_name
+                    FROM posts
+                    JOIN users ON users.id = posts.author_user_id
+                    WHERE posts.is_deleted = 1
+                    ORDER BY posts.created_at DESC
+                    LIMIT ?`
     },
     {
       type: 'event',
-      sql: `SELECT events.id, events.title, events.details AS body, events.created_at,
+      sql: `SELECT events.id, events.title, events.details AS body, events.created_at, events.updated_at,
                    events.is_pinned, events.is_hidden, events.is_deleted,
                    0 AS is_locked,
                    events.starts_at,
@@ -357,49 +384,92 @@ async function loadDeletedContent(db, limit = 50) {
             FROM events
             JOIN users ON users.id = events.author_user_id
             WHERE events.is_deleted = 1
-            ORDER BY events.created_at DESC
-            LIMIT ?`
+            ORDER BY COALESCE(events.updated_at, events.created_at) DESC
+            LIMIT ?`,
+      fallbackSql: `SELECT events.id, events.title, events.details AS body, events.created_at,
+                           events.is_pinned, events.is_hidden, events.is_deleted,
+                           0 AS is_locked,
+                           events.starts_at,
+                           users.username AS author_name
+                    FROM events
+                    JOIN users ON users.id = events.author_user_id
+                    WHERE events.is_deleted = 1
+                    ORDER BY events.created_at DESC
+                    LIMIT ?`
     },
     {
       type: 'music_post',
-      sql: `SELECT music_posts.id, music_posts.title, music_posts.body, music_posts.created_at,
+      sql: `SELECT music_posts.id, music_posts.title, music_posts.body, music_posts.created_at, music_posts.updated_at,
                    music_posts.url, music_posts.is_pinned, music_posts.is_hidden, music_posts.is_deleted,
                    0 AS is_locked,
                    users.username AS author_name
             FROM music_posts
             JOIN users ON users.id = music_posts.author_user_id
             WHERE music_posts.is_deleted = 1
-            ORDER BY music_posts.created_at DESC
-            LIMIT ?`
+            ORDER BY COALESCE(music_posts.updated_at, music_posts.created_at) DESC
+            LIMIT ?`,
+      fallbackSql: `SELECT music_posts.id, music_posts.title, music_posts.body, music_posts.created_at,
+                           music_posts.url, music_posts.is_pinned, music_posts.is_hidden, music_posts.is_deleted,
+                           0 AS is_locked,
+                           users.username AS author_name
+                    FROM music_posts
+                    JOIN users ON users.id = music_posts.author_user_id
+                    WHERE music_posts.is_deleted = 1
+                    ORDER BY music_posts.created_at DESC
+                    LIMIT ?`
     },
     {
       type: 'project',
-      sql: `SELECT projects.id, projects.title, projects.description AS body, projects.created_at,
+      sql: `SELECT projects.id, projects.title, projects.description AS body, projects.created_at, projects.updated_at,
                    projects.status, projects.updates_enabled, projects.is_pinned, projects.is_hidden, projects.is_deleted,
                    0 AS is_locked,
                    users.username AS author_name
             FROM projects
             JOIN users ON users.id = projects.author_user_id
             WHERE projects.is_deleted = 1
-            ORDER BY projects.created_at DESC
-            LIMIT ?`
+            ORDER BY COALESCE(projects.updated_at, projects.created_at) DESC
+            LIMIT ?`,
+      fallbackSql: `SELECT projects.id, projects.title, projects.description AS body, projects.created_at,
+                           projects.status, projects.updates_enabled, projects.is_pinned, projects.is_hidden, projects.is_deleted,
+                           0 AS is_locked,
+                           users.username AS author_name
+                    FROM projects
+                    JOIN users ON users.id = projects.author_user_id
+                    WHERE projects.is_deleted = 1
+                    ORDER BY projects.created_at DESC
+                    LIMIT ?`
     },
     {
       type: 'dev_log',
-      sql: `SELECT dev_logs.id, dev_logs.title, dev_logs.body, dev_logs.created_at,
+      sql: `SELECT dev_logs.id, dev_logs.title, dev_logs.body, dev_logs.created_at, dev_logs.updated_at,
                    dev_logs.is_pinned, dev_logs.is_hidden, dev_logs.is_locked, dev_logs.is_deleted,
                    users.username AS author_name
             FROM dev_logs
             JOIN users ON users.id = dev_logs.author_user_id
             WHERE dev_logs.is_deleted = 1
-            ORDER BY dev_logs.created_at DESC
-            LIMIT ?`
+            ORDER BY COALESCE(dev_logs.updated_at, dev_logs.created_at) DESC
+            LIMIT ?`,
+      fallbackSql: `SELECT dev_logs.id, dev_logs.title, dev_logs.body, dev_logs.created_at,
+                           dev_logs.is_pinned, dev_logs.is_hidden, dev_logs.is_locked, dev_logs.is_deleted,
+                           users.username AS author_name
+                    FROM dev_logs
+                    JOIN users ON users.id = dev_logs.author_user_id
+                    WHERE dev_logs.is_deleted = 1
+                    ORDER BY dev_logs.created_at DESC
+                    LIMIT ?`
     }
   ];
 
   const perSource = Math.max(8, Math.ceil(limit / 7));
   const results = await Promise.all(
-    sources.map((source) => safeAll(db, source.sql, [perSource]))
+    sources.map(async (source) => {
+      try {
+        const out = await db.prepare(source.sql).bind(perSource).all();
+        return out?.results || [];
+      } catch {
+        return safeAll(db, source.fallbackSql, [perSource]);
+      }
+    })
   );
 
   const combined = [];
