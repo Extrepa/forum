@@ -3,6 +3,7 @@ import { UiPrefsProvider } from '../components/UiPrefsProvider';
 import { BoomboxPrefsProvider } from '../components/BoomboxPrefsProvider';
 import SiteHeader from '../components/SiteHeader';
 import ScrollToTopButton from '../components/ScrollToTopButton';
+import PostImageLightbox from '../components/PostImageLightbox';
 import { getSessionUserWithRole, isAdminUser } from '../lib/admin';
 import { getEasterEgg, getForumStrings } from '../lib/forum-texts';
 import { updateUserLastSeen } from '../lib/auth';
@@ -258,6 +259,7 @@ export default async function RootLayout({ children }) {
               </div>
             </footer>
             <ScrollToTopButton />
+            <PostImageLightbox />
           </div>
           </BoomboxPrefsProvider>
         </UiPrefsProvider>
