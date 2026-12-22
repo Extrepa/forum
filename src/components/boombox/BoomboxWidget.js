@@ -13,6 +13,8 @@ const DEFAULT_STATE = {
   activeIndex: 0,
 };
 
+const BOOMBOX_WAVE_KEY = 'errl_boombox_wave_border';
+
 function clamp(n, min, max) {
   return Math.max(min, Math.min(max, n));
 }
@@ -36,6 +38,10 @@ function parseTrackUrl(input) {
 
 export default function BoomboxWidget() {
   const panelRef = useRef(null);
+  const innerPanelRef = useRef(null);
+  const waveSvgRef = useRef(null);
+  const wavePathRef = useRef(null);
+  const micRef = useRef({ active: false, ctx: null, analyser: null, stream: null, data: null });
   const dragRef = useRef({
     dragging: false,
     pointerId: null,
@@ -48,6 +54,182 @@ export default function BoomboxWidget() {
   const [state, setState] = useState(DEFAULT_STATE);
   const [input, setInput] = useState('');
   const [error, setError] = useState(null);
+  const [waveEnabled, setWaveEnabled] = useState(false);
+  const [micActive, setMicActive] = useState(false);
+
+  useEffect(() => {
+    try {
+      setWaveEnabled(window.localStorage.getItem(BOOMBOX_WAVE_KEY) === '1');
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const stopMic = () => {
+    const m = micRef.current;
+    m.active = false;
+    if (m.stream) {
+      try { m.stream.getTracks().forEach((t) => t.stop()); } catch {}
+      m.stream = null;
+    }
+    if (m.ctx) {
+      try { m.ctx.close(); } catch {}
+      m.ctx = null;
+    }
+    m.analyser = null;
+    m.data = null;
+    setMicActive(false);
+  };
+
+  const toggleWave = () => {
+    setWaveEnabled((prev) => {
+      const next = !prev;
+      try { window.localStorage.setItem(BOOMBOX_WAVE_KEY, next ? '1' : '0'); } catch {}
+      if (!next) stopMic();
+      return next;
+    });
+  };
+
+  const toggleMic = async () => {
+    if (micRef.current.active) {
+      stopMic();
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setError('Microphone API unavailable in this browser.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioContextCtor();
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      const source = ctx.createMediaStreamSource(stream);
+      source.connect(analyser);
+      micRef.current = {
+        active: true,
+        ctx,
+        analyser,
+        stream,
+        data: new Uint8Array(analyser.frequencyBinCount),
+      };
+      setMicActive(true);
+      setError(null);
+    } catch {
+      setError('Mic permission declined — using simulated wave.');
+      stopMic();
+    }
+  };
+
+  useEffect(() => () => stopMic(), []);
+
+  useEffect(() => {
+    if (!waveEnabled || state.minimized) return undefined;
+    if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return undefined;
+    }
+    const box = innerPanelRef.current;
+    const svg = waveSvgRef.current;
+    const path = wavePathRef.current;
+    if (!box || !svg || !path) return undefined;
+
+    let boxW = box.clientWidth;
+    let boxH = box.clientHeight;
+    let boxR = parseFloat(window.getComputedStyle(box).borderTopLeftRadius) || 18;
+
+    const syncGeom = () => {
+      boxW = box.clientWidth;
+      boxH = box.clientHeight;
+      boxR = parseFloat(window.getComputedStyle(box).borderTopLeftRadius) || 18;
+      if (boxW > 20 && boxH > 20) {
+        svg.setAttribute('viewBox', `0 0 ${boxW} ${boxH}`);
+      }
+    };
+    syncGeom();
+
+    let ro = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(syncGeom);
+      ro.observe(box);
+    }
+
+    let time = 0;
+    let rafId = null;
+    const tick = () => {
+      if (!document.hidden && boxW > 20 && boxH > 20) {
+        time += 0.09;
+        let amp = 2.6 + Math.sin(time * 0.65) * 0.9;
+        const m = micRef.current;
+        if (m.active && m.analyser && m.data) {
+          m.analyser.getByteFrequencyData(m.data);
+          let sum = 0;
+          for (let i = 0; i < m.data.length; i += 1) sum += m.data[i];
+          amp = Math.max(0.8, (sum / m.data.length / 255) * 9.5);
+        }
+
+        const inset = Math.min(9, 4 + amp * 0.5);
+        const pX = inset;
+        const pY = inset;
+        const pW = Math.max(12, boxW - inset * 2);
+        const pH = Math.max(12, boxH - inset * 2);
+        const effR = Math.max(0, Math.min(boxR - inset, pW / 2, pH / 2));
+
+        const pts = [];
+        const step = 9;
+        for (let x = pX + effR; x <= pX + pW - effR; x += step) pts.push({ x, y: pY, nx: 0, ny: -1 });
+        const trC = { x: pX + pW - effR, y: pY + effR };
+        for (let a = -90; a <= 0; a += 18) {
+          const rad = (a * Math.PI) / 180;
+          pts.push({ x: trC.x + effR * Math.cos(rad), y: trC.y + effR * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad) });
+        }
+        for (let y = pY + effR; y <= pY + pH - effR; y += step) pts.push({ x: pX + pW, y, nx: 1, ny: 0 });
+        const brC = { x: pX + pW - effR, y: pY + pH - effR };
+        for (let a = 0; a <= 90; a += 18) {
+          const rad = (a * Math.PI) / 180;
+          pts.push({ x: brC.x + effR * Math.cos(rad), y: brC.y + effR * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad) });
+        }
+        for (let x = pX + pW - effR; x >= pX + effR; x -= step) pts.push({ x, y: pY + pH, nx: 0, ny: 1 });
+        const blC = { x: pX + effR, y: pY + pH - effR };
+        for (let a = 90; a <= 180; a += 18) {
+          const rad = (a * Math.PI) / 180;
+          pts.push({ x: blC.x + effR * Math.cos(rad), y: blC.y + effR * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad) });
+        }
+        for (let y = pY + pH - effR; y >= pY + effR; y -= step) pts.push({ x: pX, y, nx: -1, ny: 0 });
+        const tlC = { x: pX + effR, y: pY + effR };
+        for (let a = 180; a < 270; a += 18) {
+          const rad = (a * Math.PI) / 180;
+          pts.push({ x: tlC.x + effR * Math.cos(rad), y: tlC.y + effR * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad) });
+        }
+
+        let totalDist = 0;
+        const dists = [0];
+        for (let i = 1; i < pts.length; i += 1) {
+          totalDist += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+          dists.push(totalDist);
+        }
+        const cycles = Math.max(2, Math.round((totalDist * 0.075) / (2 * Math.PI)));
+        const adjFreq = (cycles * 2 * Math.PI) / Math.max(1, totalDist);
+
+        let d = '';
+        for (let i = 0; i < pts.length; i += 1) {
+          const w = Math.sin(dists[i] * adjFreq + time) * amp;
+          const fx = pts[i].x + pts[i].nx * w;
+          const fy = pts[i].y + pts[i].ny * w;
+          d += i === 0 ? `M ${fx.toFixed(1)},${fy.toFixed(1)} ` : `L ${fx.toFixed(1)},${fy.toFixed(1)} `;
+        }
+        d += 'Z';
+        path.setAttribute('d', d);
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+
+    return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      if (ro) ro.disconnect();
+    };
+  }, [waveEnabled, state.minimized]);
 
   useEffect(() => {
     const saved = loadBoomboxState();
@@ -175,7 +357,29 @@ export default function BoomboxWidget() {
       style={{ left: state.pos.x, top: state.pos.y }}
       aria-label="Errl Boombox"
     >
-      <div className="errl-boombox__panel neon-outline-card">
+      <div
+        ref={innerPanelRef}
+        className={`errl-boombox__panel neon-outline-card${waveEnabled && !state.minimized ? ' errl-boombox__panel--wave' : ''}`}
+      >
+        {waveEnabled && !state.minimized && (
+          <svg ref={waveSvgRef} className="errl-boombox__wave-svg" aria-hidden="true">
+            <defs>
+              <linearGradient id="errl-boombox-wave-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#ec4899" />
+                <stop offset="50%" stopColor="#8b5cf6" />
+                <stop offset="100%" stopColor="#06b6d4" />
+              </linearGradient>
+            </defs>
+            <path
+              ref={wavePathRef}
+              fill="none"
+              stroke="url(#errl-boombox-wave-grad)"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        )}
         <div
           className="errl-boombox__dragbar"
           onPointerDown={onPointerDown}
@@ -196,9 +400,32 @@ export default function BoomboxWidget() {
             )}
           </div>
           <div className="errl-boombox__btns">
+            {!state.minimized && (
+              <button
+                className={`errl-boombox__btn${waveEnabled ? ' errl-boombox__btn--active' : ''}`}
+                onClick={toggleWave}
+                onPointerDown={(e) => e.stopPropagation()}
+                type="button"
+                title="Toggle experimental Audio Wave border"
+              >
+                Wave
+              </button>
+            )}
+            {waveEnabled && !state.minimized && (
+              <button
+                className={`errl-boombox__btn${micActive ? ' errl-boombox__btn--active' : ''}`}
+                onClick={toggleMic}
+                onPointerDown={(e) => e.stopPropagation()}
+                type="button"
+                title="Optional: drive Wave border with live microphone"
+              >
+                {micActive ? 'Mic On' : 'Mic'}
+              </button>
+            )}
             <button
               className="errl-boombox__btn"
               onClick={toggleMin}
+              onPointerDown={(e) => e.stopPropagation()}
               type="button"
             >
               {state.minimized ? 'Open' : 'Min'}

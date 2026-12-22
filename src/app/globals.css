@@ -13719,3 +13719,136 @@ a.guest-pulse-pill:hover {
     flex: 0 0 auto !important;
   }
 }
+
+/* ==========================================================================
+   Experimental Forum Border FX (Opt-in via Account Settings -> Additional Features)
+   Scoped to main chrome; .list-item feed rows stay calm/static for scroll speed.
+   ========================================================================== */
+
+@property --errl-border-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes errlBorderSpin {
+  from { --errl-border-angle: 0deg; }
+  to { --errl-border-angle: 360deg; }
+}
+
+@keyframes errlBorderDiffractJump {
+  0% { --errl-border-angle: 0deg; }
+  22% { --errl-border-angle: 78deg; }
+  25% { --errl-border-angle: 195deg; }
+  58% { --errl-border-angle: 285deg; }
+  61% { --errl-border-angle: 45deg; }
+  100% { --errl-border-angle: 360deg; }
+}
+
+/* 1. Diffraction (rotating conic prism with fracture jumps) */
+[data-border-fx="diffraction"] header::before,
+[data-border-fx="diffraction"] .card::before,
+[data-border-fx="diffraction"] .profile-card::before,
+[data-border-fx="diffraction"] .account-edit-card::before,
+[data-border-fx="diffraction"] .tabs-pill::before,
+[data-border-fx="diffraction"] .modal-content::before,
+[data-border-fx="diffraction"] .post-action-menu__popover::before {
+  padding: 2px;
+  background: conic-gradient(
+    from var(--errl-border-angle),
+    #ff00ff,
+    #00ffff,
+    #ffff00,
+    #00f5a0,
+    #ff00ff
+  ) !important;
+  background-size: 100% 100% !important;
+  opacity: 0.92 !important;
+  filter: contrast(1.25) saturate(1.35);
+  animation: errlBorderDiffractJump 7s linear infinite !important;
+}
+
+/* 2. Gradient Jumper (repeating conic with periodic center jump via --border-fx-cx/cy) */
+[data-border-fx="jumper"] header::before,
+[data-border-fx="jumper"] .card::before,
+[data-border-fx="jumper"] .profile-card::before,
+[data-border-fx="jumper"] .account-edit-card::before,
+[data-border-fx="jumper"] .tabs-pill::before,
+[data-border-fx="jumper"] .modal-content::before,
+[data-border-fx="jumper"] .post-action-menu__popover::before {
+  padding: 2px;
+  background: repeating-conic-gradient(
+    from var(--errl-border-angle) at var(--border-fx-cx, 50%) var(--border-fx-cy, 50%),
+    #0ea5e9 0deg,
+    #8b5cf6 60deg,
+    #ec4899 120deg,
+    #34e1ff 180deg
+  ) !important;
+  background-size: 100% 100% !important;
+  opacity: 0.9 !important;
+  animation: errlBorderSpin 6s linear infinite !important;
+}
+
+/* 3. Static Noise (shared SVG feTurbulence filter) */
+[data-border-fx="static"] header::before,
+[data-border-fx="static"] .card::before,
+[data-border-fx="static"] .profile-card::before,
+[data-border-fx="static"] .account-edit-card::before,
+[data-border-fx="static"] .tabs-pill::before,
+[data-border-fx="static"] .modal-content::before,
+[data-border-fx="static"] .post-action-menu__popover::before {
+  padding: 3px;
+  background: linear-gradient(120deg, #ffffff, #34e1ff, #ff34f5, #ffffff) !important;
+  background-size: 200% 200% !important;
+  opacity: 0.88 !important;
+  filter: url(#errl-forum-static-filter) brightness(1.3);
+  animation: neonChase 6s linear infinite !important;
+}
+
+/* 4. Neon Snake (CSS comet trail around perimeter — zero per-card JS) */
+[data-border-fx="snake-css"] header::before,
+[data-border-fx="snake-css"] .card::before,
+[data-border-fx="snake-css"] .profile-card::before,
+[data-border-fx="snake-css"] .account-edit-card::before,
+[data-border-fx="snake-css"] .tabs-pill::before,
+[data-border-fx="snake-css"] .modal-content::before,
+[data-border-fx="snake-css"] .post-action-menu__popover::before {
+  padding: 2px;
+  background: conic-gradient(
+    from var(--errl-border-angle),
+    rgba(139, 92, 246, 0.25) 0deg,
+    rgba(139, 92, 246, 0.25) 245deg,
+    #ff0080 275deg,
+    #ffb800 300deg,
+    #00f5a0 325deg,
+    #34e1ff 348deg,
+    #ffffff 358deg,
+    rgba(139, 92, 246, 0.25) 360deg
+  ) !important;
+  background-size: 100% 100% !important;
+  opacity: 0.95 !important;
+  animation: errlBorderSpin 3.6s linear infinite !important;
+}
+
+/* Optional true SVG Bubble Snake on header.site-header */
+.errl-header-snake-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-border-fx] header::before,
+  [data-border-fx] .card::before,
+  [data-border-fx] .profile-card::before,
+  [data-border-fx] .account-edit-card::before,
+  [data-border-fx] .tabs-pill::before,
+  [data-border-fx] .modal-content::before,
+  [data-border-fx] .post-action-menu__popover::before {
+    animation: none !important;
+  }
+}

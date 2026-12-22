@@ -181,3 +181,31 @@
 .errl-boombox--minimized .errl-boombox__body {
   display: none;
 }
+
+.errl-boombox__panel {
+  position: relative;
+}
+
+.errl-boombox__panel--wave {
+  border-color: transparent;
+}
+
+.errl-boombox__panel--wave::before {
+  opacity: 0.15 !important;
+}
+
+.errl-boombox__wave-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 4;
+  overflow: visible;
+}
+
+.errl-boombox__btn--active {
+  border-color: rgba(52, 225, 255, 0.65);
+  background: rgba(52, 225, 255, 0.18);
+  color: #eafcff;
+}
