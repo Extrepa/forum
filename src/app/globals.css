@@ -10584,15 +10584,14 @@ main, .stack, .card, .list, .list-item, .list.list--tight, .post-body-scrollable
 .guest-pulse-badge {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  padding: 2px 7px;
   border-radius: 999px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #a8ebff;
-  border: 1px solid rgba(52, 225, 255, 0.3);
-  background: rgba(52, 225, 255, 0.1);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #ffb8fb;
+  border: 1px solid rgba(255, 52, 245, 0.35);
+  background: rgba(255, 52, 245, 0.14);
+  flex-shrink: 0;
 }
 
 .guest-pulse-title {

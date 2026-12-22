@@ -91,3 +91,12 @@ Saved under `05-Logs/Development/drafts-2026-12-21/`:
   - Added `is_deleted` and `deleted_at` columns to `dm_conversations` (plus `deleted_at` to `dm_messages`) and switched `DELETE /api/messages/conversations/[id]` from immediate hard-delete to 30-day soft-delete, filtering out deleted conversations across DM list, read, reply, and create routes.
   - Added a dedicated **`Trash`** tab in `/admin` (`AdminConsole.js`) surfacing soft-deleted **Posts**, **Comments & Replies**, and **DM Conversations** with days remaining until auto-purge, **Restore**, **Delete permanently**, and **Purge expired (>30d)** actions.
   - Enabled automatic opportunistic purging of trashed items older than 30 days on `/admin` load via `purgeExpiredTrash(db)`.
+
+---
+
+## 7. Quick-Link Deep-Edit, Guest Mood Copy & Neon Section Badges
+- **Profile / Avatar / Mood quick-link auto-edit (`HomeWelcomeHero.js`, `src/app/account/page.js`, `AccountTabsClient.js`):**
+  - Wired `Avatar` (`/account?tab=profile&subtab=avatar&edit=1`) and `Mood` / `Set a mood` (`/account?tab=profile&subtab=mood&edit=1`) to open directly with their respective editors already active (`autoEdit` prop initializing/syncing `isEditingAvatar` and `isEditingExtras`).
+- **Guest homepage `"Live inside the Errl Forum"` polish (`src/app/page.js`, `src/app/globals.css`):**
+  - Updated the guest mood vital chip from `username: ✨ Sparkly` to natural context copy (`username is feeling ✨ Sparkly`, or `username's mood: ✨` when emoji-only).
+  - Updated `.guest-pulse-badge` to match the neon pink/magenta `.home-recent-preview__section-badge` pill styling from the signed-in homepage hero.

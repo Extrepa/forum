@@ -1427,6 +1427,8 @@ export default async function HomePage({ searchParams }) {
                 ) : null}
                 {guestPreview.activeUsers?.find((u) => u.profile_mood_text || u.profile_mood_emoji) ? (() => {
                   const moodUser = guestPreview.activeUsers.find((u) => u.profile_mood_text || u.profile_mood_emoji);
+                  const moodText = (moodUser.profile_mood_text || '').trim();
+                  const moodEmoji = (moodUser.profile_mood_emoji || '').trim();
                   return (
                     <div className="guest-pulse-vital-chip">
                       <span>
@@ -1434,9 +1436,18 @@ export default async function HomePage({ searchParams }) {
                           name={moodUser.username}
                           preferredColorIndex={moodUser.preferred_username_color_index ?? null}
                         />
-                        {': '}
-                        {moodUser.profile_mood_emoji ? `${moodUser.profile_mood_emoji} ` : ''}
-                        {moodUser.profile_mood_text || ''}
+                        {moodText ? (
+                          <>
+                            {' is feeling '}
+                            {moodEmoji ? `${moodEmoji} ` : ''}
+                            {moodText}
+                          </>
+                        ) : (
+                          <>
+                            {"'s mood: "}
+                            {moodEmoji}
+                          </>
+                        )}
                       </span>
                     </div>
                   );
