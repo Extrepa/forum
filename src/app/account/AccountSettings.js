@@ -1302,31 +1302,43 @@ export default function AccountSettings({ user: initialUser }) {
                     {borderFxMode === 'static' && (
                       <>
                         <label className="border-fx-tune__row">
-                          <span>Roughness</span>
-                          <input type="range" min="0.05" max="0.95" step="0.05" value={borderFxOpts.staticFreq} onChange={(e) => patchBorderFxOpts({ staticFreq: Number(e.target.value) })} />
+                          <span>Target</span>
+                          <select className="account-native-select" value={borderFxOpts.staticTarget || 'border'} onChange={(e) => patchBorderFxOpts({ staticTarget: e.target.value })}>
+                            <option value="border">Border only</option>
+                            <option value="header">Header only</option>
+                            <option value="border-crt">Border + Subtle CRT</option>
+                          </select>
+                        </label>
+                        <label className="border-fx-tune__row">
+                          <span>Density</span>
+                          <input type="range" min="0.15" max="0.95" step="0.05" value={borderFxOpts.staticFreq} onChange={(e) => patchBorderFxOpts({ staticFreq: Number(e.target.value) })} />
                           <span className="border-fx-tune__val">{borderFxOpts.staticFreq}</span>
                         </label>
                         <label className="border-fx-tune__row">
                           <span>Thickness</span>
-                          <input type="range" min="1" max="8" step="1" value={borderFxOpts.staticWidth} onChange={(e) => patchBorderFxOpts({ staticWidth: Number(e.target.value) })} />
+                          <input type="range" min="1" max="6" step="1" value={borderFxOpts.staticWidth} onChange={(e) => patchBorderFxOpts({ staticWidth: Number(e.target.value) })} />
                           <span className="border-fx-tune__val">{borderFxOpts.staticWidth}px</span>
                         </label>
                         <label className="border-fx-tune__row">
                           <span>Brightness</span>
-                          <input type="range" min="0.5" max="3" step="0.1" value={borderFxOpts.staticBrightness} onChange={(e) => patchBorderFxOpts({ staticBrightness: Number(e.target.value) })} />
+                          <input type="range" min="0.5" max="2.2" step="0.1" value={borderFxOpts.staticBrightness} onChange={(e) => patchBorderFxOpts({ staticBrightness: Number(e.target.value) })} />
                           <span className="border-fx-tune__val">{borderFxOpts.staticBrightness}</span>
                         </label>
-                        <label className="border-fx-tune__row">
-                          <span>Color</span>
-                          <input type="color" value={borderFxOpts.staticColor} onChange={(e) => patchBorderFxOpts({ staticColor: e.target.value })} style={{ width: 28, height: 24, padding: 0, border: '1px solid rgba(255,255,255,0.2)', borderRadius: 4, background: 'transparent' }} />
-                        </label>
                         <label className="border-fx-tune__row"><span>Monochrome</span><input type="checkbox" checked={borderFxOpts.staticMono} onChange={(e) => patchBorderFxOpts({ staticMono: e.target.checked })} /></label>
-                        <label className="border-fx-tune__row"><span>Neon color cycle</span><input type="checkbox" checked={borderFxOpts.staticAnimated} onChange={(e) => patchBorderFxOpts({ staticAnimated: e.target.checked })} /></label>
-                        <label className="border-fx-tune__row">
-                          <span>Anim Speed</span>
-                          <input type="range" min="0" max="100" step="1" value={borderFxOpts.staticAnimSpeed} onChange={(e) => patchBorderFxOpts({ staticAnimSpeed: Number(e.target.value) })} />
-                          <span className="border-fx-tune__val">{borderFxOpts.staticAnimSpeed}</span>
-                        </label>
+                        {!borderFxOpts.staticMono && (
+                          <label className="border-fx-tune__row">
+                            <span>Tint</span>
+                            <input type="color" value={borderFxOpts.staticColor} onChange={(e) => patchBorderFxOpts({ staticColor: e.target.value })} style={{ width: 28, height: 24, padding: 0, border: '1px solid rgba(255,255,255,0.2)', borderRadius: 4, background: 'transparent' }} />
+                          </label>
+                        )}
+                        <label className="border-fx-tune__row"><span>Animate grain</span><input type="checkbox" checked={borderFxOpts.staticAnimated} onChange={(e) => patchBorderFxOpts({ staticAnimated: e.target.checked })} /></label>
+                        {borderFxOpts.staticAnimated && (
+                          <label className="border-fx-tune__row">
+                            <span>Anim Speed</span>
+                            <input type="range" min="0" max="100" step="5" value={borderFxOpts.staticAnimSpeed} onChange={(e) => patchBorderFxOpts({ staticAnimSpeed: Number(e.target.value) })} />
+                            <span className="border-fx-tune__val">{borderFxOpts.staticAnimSpeed}</span>
+                          </label>
+                        )}
                       </>
                     )}
                     {borderFxMode === 'snake-css' && (

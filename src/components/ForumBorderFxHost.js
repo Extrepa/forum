@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 export const FORUM_BORDER_FX_KEY = 'errl_forum_border_fx';
 export const FORUM_HEADER_SNAKE_KEY = 'errl_forum_header_snake';
-export const FORUM_BORDER_FX_OPTS_KEY = 'errl_forum_border_fx_opts_v1';
+export const FORUM_BORDER_FX_OPTS_KEY = 'errl_forum_border_fx_opts_v2';
 export const BORDER_FX_EVENT = 'errl:border-fx-changed';
 
 const VALID_MODES = new Set(['off', 'diffraction', 'jumper', 'static', 'snake-css']);
@@ -28,39 +28,41 @@ export const JUMPER_PALETTES = {
   cyber: '#02070a 0deg, #22d3ee 45deg, #02070a 90deg, #e879f9 135deg, #02070a 180deg, #22d3ee 225deg, #02070a 270deg, #e879f9 315deg, #02070a 360deg',
 };
 
+// Minimal, low-intensity defaults
 export const DEFAULT_BORDER_FX_OPTS = {
   // Diffraction
   diffPalette: 0,
-  diffWidth: 2,
-  diffSpeed: 3,
+  diffWidth: 1.5,
+  diffSpeed: 1,
   diffMirror: false,
-  diffDiffract: true,
+  diffDiffract: false,
   diffReverse: false,
   // Gradient Jumper
   jumpPalette: 'cool',
-  jumpWidth: 2,
-  jumpSpeed: 3,
+  jumpWidth: 1.5,
+  jumpSpeed: 1,
   jumpMirror: false,
-  jumpDiffract: true,
-  jumpEnabled: true,
-  jumpIntervalSec: 2.5,
-  // Static Noise
-  staticFreq: 0.65,
-  staticWidth: 3,
-  staticBrightness: 1.3,
-  staticColor: '#ffffff',
+  jumpDiffract: false,
+  jumpEnabled: false,
+  jumpIntervalSec: 6.0,
+  // Static Noise (lightweight canvas grain tile — Safari-safe, zero feTurbulence)
+  staticTarget: 'border', // 'border' | 'header' | 'border-crt'
+  staticFreq: 0.45,
+  staticWidth: 2,
+  staticBrightness: 1.0,
+  staticColor: '#34e1ff',
   staticMono: true,
-  staticAnimated: true,
-  staticAnimSpeed: 50,
+  staticAnimated: false,
+  staticAnimSpeed: 30,
   // CSS Neon Snake
-  cssSnakeWidth: 2,
-  cssSnakeSpeed: 3,
+  cssSnakeWidth: 1.5,
+  cssSnakeSpeed: 1.2,
   cssSnakeReverse: false,
   // Header SVG Bubble Snake
   snakeHead: 'errl', // 'errl' | 'avatar' | 'both' | 'bubbles'
-  snakeCount: 24,
-  snakeSpeed: 1.6,
-  snakeRailWidth: 2,
+  snakeCount: 12,
+  snakeSpeed: 0.7,
+  snakeRailWidth: 1,
   snakeAutoGrow: false,
   snakeHyperCycle: false,
 };
@@ -110,6 +112,49 @@ function prefersReducedMotion() {
   );
 }
 
+function makeNoiseTileDataUrl(roughness = 0.45, mono = true, tintHex = '#34e1ff') {
+  if (typeof document === 'undefined') return '';
+  const size = 48;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return '';
+
+  const img = ctx.createImageData(size, size);
+  const data = img.data;
+  const density = Math.max(0.15, Math.min(0.95, Number(roughness) || 0.45));
+
+  const hex = (tintHex || '#34e1ff').replace('#', '');
+  const tr = parseInt(hex.slice(0, 2), 16) || 52;
+  const tg = parseInt(hex.slice(2, 4), 16) || 225;
+  const tb = parseInt(hex.slice(4, 6), 16) || 255;
+
+  for (let i = 0; i < data.length; i += 4) {
+    const r = Math.random();
+    if (r > density) {
+      data[i] = 8;
+      data[i + 1] = 16;
+      data[i + 2] = 22;
+      data[i + 3] = 80;
+    } else if (mono) {
+      const v = Math.floor(135 + Math.random() * 120);
+      data[i] = v;
+      data[i + 1] = v;
+      data[i + 2] = v;
+      data[i + 3] = 230;
+    } else {
+      const k = 0.55 + Math.random() * 0.45;
+      data[i] = Math.min(255, Math.floor(tr * k + Math.random() * 45));
+      data[i + 1] = Math.min(255, Math.floor(tg * k + Math.random() * 45));
+      data[i + 2] = Math.min(255, Math.floor(tb * k + Math.random() * 45));
+      data[i + 3] = 230;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas.toDataURL('image/png');
+}
+
 function buildRoundedRectPath(w, h, inset, r) {
   const pX = inset;
   const pY = inset;
@@ -139,13 +184,13 @@ function getHeaderAvatarSrc() {
   return img && img.getAttribute('src') ? img.getAttribute('src') : null;
 }
 
-function createForumErrlHeadBadge(defsEl, radiusPx = 11) {
+function createForumErrlHeadBadge(defsEl, radiusPx = 10) {
   const g = document.createElementNS(SVG_NS, 'g');
   const face = document.createElementNS(SVG_NS, 'circle');
   face.setAttribute('r', String(radiusPx));
   face.setAttribute('fill', '#041017');
   face.setAttribute('stroke', '#34e1ff');
-  face.setAttribute('stroke-width', '1.8');
+  face.setAttribute('stroke-width', '1.7');
   face.setAttribute('filter', 'url(#errl-hdr-snake-glow)');
   g.appendChild(face);
 
@@ -173,7 +218,7 @@ function createForumErrlHeadBadge(defsEl, radiusPx = 11) {
   );
   mouth.setAttribute('fill', 'none');
   mouth.setAttribute('stroke', '#ff34f5');
-  mouth.setAttribute('stroke-width', String((1.65 * s).toFixed(2)));
+  mouth.setAttribute('stroke-width', String((1.6 * s).toFixed(2)));
   mouth.setAttribute('stroke-linecap', 'round');
   g.appendChild(mouth);
 
@@ -217,18 +262,10 @@ function createForumAvatarHeadBadge(defsEl, clipId, radiusPx = 10) {
   return g;
 }
 
-/**
- * Global opt-in host for experimental Forum Border FX:
- * - Applies data-border-fx & CSS custom properties on <html> for CSS-only modes.
- * - Mounts one shared SVG turbulence filter when 'static' is active.
- * - Updates --border-fx-cx / --border-fx-cy on :root when 'jumper' is active.
- * - Optionally attaches a single true SVG Bubble Snake (with Errl / Avatar head) to header.site-header.
- */
 export default function ForumBorderFxHost() {
   const [mode, setMode] = useState('off');
   const [headerSnake, setHeaderSnake] = useState(false);
   const [opts, setOpts] = useState(DEFAULT_BORDER_FX_OPTS);
-  const turbRef = useRef(null);
 
   useEffect(() => {
     const sync = () => {
@@ -245,7 +282,6 @@ export default function ForumBorderFxHost() {
     };
   }, []);
 
-  // Apply data-border-fx attribute & CSS variables on <html> + optional jumper/static timers
   useEffect(() => {
     const root = document.documentElement;
     const clearVars = () => {
@@ -257,7 +293,10 @@ export default function ForumBorderFxHost() {
         '--border-fx-filter',
         '--border-fx-cx',
         '--border-fx-cy',
+        '--border-fx-noise-url',
       ].forEach((v) => root.style.removeProperty(v));
+      root.removeAttribute('data-border-fx-target');
+      root.removeAttribute('data-border-fx-anim');
     };
 
     if (!mode || mode === 'off') {
@@ -273,8 +312,8 @@ export default function ForumBorderFxHost() {
       const stops = opts.diffMirror
         ? [...pal.stops, ...[...pal.stops].reverse().slice(1)]
         : pal.stops;
-      const dur = Math.max(1.2, 16 / Math.max(0.5, Number(opts.diffSpeed || 3)));
-      root.style.setProperty('--border-fx-width', `${opts.diffWidth || 2}px`);
+      const dur = Math.max(1.5, 18 / Math.max(0.4, Number(opts.diffSpeed || 1)));
+      root.style.setProperty('--border-fx-width', `${opts.diffWidth || 1.5}px`);
       root.style.setProperty('--border-fx-dur', `${dur.toFixed(2)}s`);
       root.style.setProperty('--border-fx-dir', opts.diffReverse ? 'reverse' : 'normal');
       root.style.setProperty('--border-fx-bg', `conic-gradient(from var(--errl-border-angle), ${stops.join(', ')})`);
@@ -286,14 +325,14 @@ export default function ForumBorderFxHost() {
       const type = opts.jumpDiffract ? 'repeating-conic-gradient' : 'conic-gradient';
       const base = JUMPER_PALETTES[opts.jumpPalette] || JUMPER_PALETTES.cool;
       const colors = opts.jumpMirror ? `${base}, ${base}` : base;
-      const dur = Math.max(1.2, 16 / Math.max(0.5, Number(opts.jumpSpeed || 3)));
-      root.style.setProperty('--border-fx-width', `${opts.jumpWidth || 2}px`);
+      const dur = Math.max(1.5, 18 / Math.max(0.4, Number(opts.jumpSpeed || 1)));
+      root.style.setProperty('--border-fx-width', `${opts.jumpWidth || 1.5}px`);
       root.style.setProperty('--border-fx-dur', `${dur.toFixed(2)}s`);
       root.style.setProperty('--border-fx-bg', `${type}(from var(--errl-border-angle) at var(--border-fx-cx, 50%) var(--border-fx-cy, 50%), ${colors})`);
       root.style.setProperty('--border-fx-filter', 'none');
 
       if (opts.jumpEnabled && !prefersReducedMotion()) {
-        const ms = Math.max(600, Math.round(Number(opts.jumpIntervalSec || 2.5) * 1000));
+        const ms = Math.max(800, Math.round(Number(opts.jumpIntervalSec || 6) * 1000));
         const id = window.setInterval(() => {
           if (document.hidden) return;
           root.style.setProperty('--border-fx-cx', `${(22 + Math.random() * 56).toFixed(1)}%`);
@@ -307,30 +346,22 @@ export default function ForumBorderFxHost() {
     }
 
     if (mode === 'static') {
-      const dur = Math.max(0.25, 5 - (Number(opts.staticAnimSpeed || 50) / 100) * 4.7);
-      root.style.setProperty('--border-fx-width', `${opts.staticWidth || 3}px`);
-      root.style.setProperty('--border-fx-dur', opts.staticAnimated ? `${dur.toFixed(2)}s` : '0s');
-      root.style.setProperty(
-        '--border-fx-bg',
-        opts.staticAnimated
-          ? 'linear-gradient(120deg, #00ffff, #ff00ff, #ffff00, #00ffff)'
-          : (opts.staticColor || '#ffffff')
-      );
-      root.style.setProperty('--border-fx-filter', `url(#errl-forum-static-filter) brightness(${opts.staticBrightness || 1.3})`);
-
-      if (!prefersReducedMotion()) {
-        const id = window.setInterval(() => {
-          if (document.hidden || !turbRef.current) return;
-          turbRef.current.setAttribute('seed', String(Math.floor(Math.random() * 100)));
-        }, 110);
-        return () => window.clearInterval(id);
+      const dataUrl = makeNoiseTileDataUrl(opts.staticFreq, opts.staticMono, opts.staticColor);
+      const dur = Math.max(0.35, 2.2 - (Number(opts.staticAnimSpeed || 30) / 100) * 1.8);
+      root.setAttribute('data-border-fx-target', opts.staticTarget || 'border');
+      root.setAttribute('data-border-fx-anim', opts.staticAnimated ? '1' : '0');
+      root.style.setProperty('--border-fx-width', `${opts.staticWidth || 2}px`);
+      root.style.setProperty('--border-fx-dur', `${dur.toFixed(2)}s`);
+      root.style.setProperty('--border-fx-filter', `brightness(${opts.staticBrightness || 1.0})`);
+      if (dataUrl) {
+        root.style.setProperty('--border-fx-noise-url', `url("${dataUrl}")`);
       }
       return undefined;
     }
 
     if (mode === 'snake-css') {
-      const dur = Math.max(1.0, 10 / Math.max(0.5, Number(opts.cssSnakeSpeed || 3)));
-      root.style.setProperty('--border-fx-width', `${opts.cssSnakeWidth || 2}px`);
+      const dur = Math.max(1.2, 12 / Math.max(0.4, Number(opts.cssSnakeSpeed || 1.2)));
+      root.style.setProperty('--border-fx-width', `${opts.cssSnakeWidth || 1.5}px`);
       root.style.setProperty('--border-fx-dur', `${dur.toFixed(2)}s`);
       root.style.setProperty('--border-fx-dir', opts.cssSnakeReverse ? 'reverse' : 'normal');
       root.style.setProperty('--border-fx-filter', 'none');
@@ -340,7 +371,7 @@ export default function ForumBorderFxHost() {
     return undefined;
   }, [mode, opts]);
 
-  // Optional true SVG Bubble Snake on the single .site-header element (with Errl / Avatar head!)
+  // Optional true SVG Bubble Snake riding RIGHT ON header.site-header's outer border
   useEffect(() => {
     if (!headerSnake || prefersReducedMotion()) return undefined;
     const header = document.querySelector('header.site-header');
@@ -350,13 +381,13 @@ export default function ForumBorderFxHost() {
     svg.classList.add('errl-header-snake-svg');
     svg.setAttribute('aria-hidden', 'true');
     const defs = document.createElementNS(SVG_NS, 'defs');
-    defs.innerHTML = `<filter id="errl-hdr-snake-glow"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+    defs.innerHTML = `<filter id="errl-hdr-snake-glow"><feGaussianBlur stdDeviation="1.8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
     svg.appendChild(defs);
 
     const path = document.createElementNS(SVG_NS, 'path');
     path.setAttribute('fill', 'none');
     path.setAttribute('stroke', '#8b5cf6');
-    path.setAttribute('stroke-width', String(opts.snakeRailWidth || 2));
+    path.setAttribute('stroke-width', String(opts.snakeRailWidth || 1));
     path.setAttribute('opacity', '0.45');
     path.setAttribute('filter', 'url(#errl-hdr-snake-glow)');
     svg.appendChild(path);
@@ -367,16 +398,16 @@ export default function ForumBorderFxHost() {
     const headsGroup = document.createElementNS(SVG_NS, 'g');
     svg.appendChild(headsGroup);
 
-    let currentCount = Math.max(1, Math.min(100, Math.round(opts.snakeCount || 24)));
+    let currentCount = Math.max(1, Math.min(100, Math.round(opts.snakeCount || 12)));
     let circles = [];
     const buildCircles = (n) => {
       group.innerHTML = '';
       circles = [];
       for (let i = n - 1; i >= 0; i -= 1) {
         const c = document.createElementNS(SVG_NS, 'circle');
-        const r = 4.2 - (i / Math.max(n, 1)) * 2.2;
+        const r = 3.8 - (i / Math.max(n, 1)) * 2.0;
         c.setAttribute('r', r.toFixed(2));
-        c.setAttribute('fill', `hsl(${(i * 15) % 360}, 100%, 62%)`);
+        c.setAttribute('fill', `hsl(${(i * 18) % 360}, 100%, 62%)`);
         c.setAttribute('opacity', '0.85');
         group.appendChild(c);
         circles.push({ el: c, index: i });
@@ -387,16 +418,16 @@ export default function ForumBorderFxHost() {
     const headMode = opts.snakeHead || 'errl';
     const heads = [];
     if (headMode === 'errl') {
-      const el = createForumErrlHeadBadge(defs, 10);
+      const el = createForumErrlHeadBadge(defs, 9.5);
       headsGroup.appendChild(el);
       heads.push({ el, offsetFrac: 0 });
     } else if (headMode === 'avatar') {
-      const el = createForumAvatarHeadBadge(defs, 'errl-hdr-av-clip', 10);
+      const el = createForumAvatarHeadBadge(defs, 'errl-hdr-av-clip', 9.5);
       headsGroup.appendChild(el);
       heads.push({ el, offsetFrac: 0 });
     } else if (headMode === 'both') {
-      const errlEl = createForumErrlHeadBadge(defs, 10);
-      const avEl = createForumAvatarHeadBadge(defs, 'errl-hdr-av-clip-both', 10);
+      const errlEl = createForumErrlHeadBadge(defs, 9.5);
+      const avEl = createForumAvatarHeadBadge(defs, 'errl-hdr-av-clip-both', 9.5);
       headsGroup.appendChild(errlEl);
       headsGroup.appendChild(avEl);
       heads.push({ el: errlEl, offsetFrac: 0 });
@@ -412,7 +443,8 @@ export default function ForumBorderFxHost() {
       if (w < 40 || h < 20) return;
       svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
       const radius = parseFloat(window.getComputedStyle(header).borderTopLeftRadius) || 18;
-      path.setAttribute('d', buildRoundedRectPath(w, h, 3, radius));
+      // Trace RIGHT ON the exact outer border (0.5px inset)
+      path.setAttribute('d', buildRoundedRectPath(w, h, 0.5, radius));
       try {
         pathLen = path.getTotalLength();
       } catch {
@@ -432,7 +464,7 @@ export default function ForumBorderFxHost() {
     let rafId = null;
     const tick = () => {
       if (!document.hidden && pathLen > 0) {
-        let effSpeed = Number(opts.snakeSpeed || 1.6);
+        let effSpeed = Number(opts.snakeSpeed || 0.7);
         if (opts.snakeHyperCycle) {
           if (!hyperStart) hyperStart = Date.now();
           const progress = ((Date.now() - hyperStart) % 60000) / 60000;
@@ -455,9 +487,9 @@ export default function ForumBorderFxHost() {
           buildCircles(currentCount);
         }
 
-        phase = (phase + effSpeed * 2.1) % pathLen;
-        const spacing = Math.min(12, (pathLen * 0.42) / Math.max(circles.length, 1));
-        const headLead = heads.length > 0 ? 11 : 0;
+        phase = (phase + effSpeed * 1.9) % pathLen;
+        const spacing = Math.min(11, (pathLen * 0.4) / Math.max(circles.length, 1));
+        const headLead = heads.length > 0 ? 10 : 0;
 
         for (let k = 0; k < circles.length; k += 1) {
           const item = circles[k];
@@ -487,27 +519,10 @@ export default function ForumBorderFxHost() {
     };
   }, [headerSnake, opts.snakeHead, opts.snakeCount, opts.snakeSpeed, opts.snakeRailWidth, opts.snakeAutoGrow, opts.snakeHyperCycle]);
 
-  if (mode !== 'static') return null;
+  // Subtle CRT grain veil only when user explicitly chooses Static -> Border + CRT
+  if (mode === 'static' && opts.staticTarget === 'border-crt') {
+    return <div className="errl-forum-static-crt" aria-hidden="true" />;
+  }
 
-  return (
-    <svg
-      width="0"
-      height="0"
-      aria-hidden="true"
-      style={{ position: 'fixed', width: 0, height: 0, pointerEvents: 'none' }}
-    >
-      <defs>
-        <filter id="errl-forum-static-filter">
-          <feTurbulence
-            ref={turbRef}
-            type="fractalNoise"
-            baseFrequency={String(opts.staticFreq || 0.65)}
-            numOctaves="2"
-            seed="1"
-          />
-          {opts.staticMono ? <feColorMatrix type="saturate" values="0" /> : null}
-        </filter>
-      </defs>
-    </svg>
-  );
+  return null;
 }

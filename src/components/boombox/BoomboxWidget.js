@@ -14,17 +14,17 @@ const DEFAULT_STATE = {
 };
 
 const BOOMBOX_WAVE_KEY = 'errl_boombox_wave_border';
-const BOOMBOX_WAVE_OPTS_KEY = 'errl_boombox_wave_opts_v1';
+const BOOMBOX_WAVE_OPTS_KEY = 'errl_boombox_wave_opts_v2';
 
 const DEFAULT_WAVE_OPTS = {
   shape: 'sine',
   band: 'mid',
   style: 'neon', // 'neon' | 'rainbow' | 'heat' | 'color'
   color: '#ec4899',
-  gain: 1.0,
-  freq: 1.0,
-  thickness: 2.5,
-  pulseCorners: true,
+  gain: 0.5,
+  freq: 0.8,
+  thickness: 1.5,
+  pulseCorners: false,
 };
 
 function getWaveY(type, val, amp) {
@@ -221,7 +221,7 @@ export default function BoomboxWidget() {
         }
         amp = Math.min(9.5, amp * Number(opts.gain || 1));
 
-        const inset = Math.min(9, 4 + amp * 0.5);
+        const inset = 0.5;
         const pX = inset;
         const pY = inset;
         const pW = Math.max(12, boxW - inset * 2);
