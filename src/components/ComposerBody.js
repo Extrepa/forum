@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import MentionableTextarea from './MentionableTextarea';
 import MarkdownUploader from './MarkdownUploader';
-import { wrapSelection } from '../lib/formatting';
+import { setNativeValue, wrapSelection } from '../lib/formatting';
 import {
   cleanAltFromFileName,
   dataTransferHasFiles,
@@ -14,6 +14,14 @@ import {
   serializeBlocks,
   uploadInlineImage,
 } from '../lib/inlineImages';
+import {
+  clearDraft,
+  draftKeyForForm,
+  formatDraftAge,
+  loadDraft,
+  readFormDraft,
+  saveDraft,
+} from '../lib/postDrafts';
 
 /**
  * Shared post-body editor used by every create/edit composer.
@@ -47,7 +55,7 @@ export default function ComposerBody({
   const blocksRef = useRef([]);
   const dragFromRef = useRef(null);
 
-  const [mode, setMode] = useState('write');
+  const [mode, setMode] = useState('write'); // 'write' | 'arrange' | 'preview'
   const [blocks, setBlocks] = useState([]);
   const [colorsOpen, setColorsOpen] = useState(false);
   const [textUploading, setTextUploading] = useState(0);
@@ -56,10 +64,120 @@ export default function ComposerBody({
   const [overGap, setOverGap] = useState(null);
   const [draggingIndex, setDraggingIndex] = useState(null);
 
+  // Live Preview state
+  const [previewHtml, setPreviewHtml] = useState('');
+  const [previewTitle, setPreviewTitle] = useState('');
+  const [previewCoverUrl, setPreviewCoverUrl] = useState('');
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState('');
+
+  // Draft persistence state
+  const [savedDraft, setSavedDraft] = useState(null);
+  const [draftStatus, setDraftStatus] = useState('');
+  const draftKeyRef = useRef(null);
+  const autosaveTimerRef = useRef(null);
+  const statusTimerRef = useRef(null);
+
   const busy = textUploading > 0 || arrangeUploading > 0;
   useEffect(() => {
     onBusyChange?.(busy);
   }, [busy, onBusyChange]);
+
+  const flashDraftStatus = useCallback((text) => {
+    setDraftStatus(text);
+    if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
+    statusTimerRef.current = setTimeout(() => setDraftStatus(''), 2500);
+  }, []);
+
+  // Wire per-form draft auto-save, initial restore prompt, and clear-on-submit
+  useEffect(() => {
+    const form = taRef.current?.closest?.('form');
+    if (!form) return undefined;
+    const key = draftKeyForForm(form, name);
+    draftKeyRef.current = key;
+
+    const existing = loadDraft(key);
+    if (existing) {
+      const currentBody = String(taRef.current?.value || '').trim();
+      const draftBody = String(existing.body || '').trim();
+      const draftTitle = String(existing.title || '').trim();
+      if ((draftBody && draftBody !== currentBody) || (draftTitle && !currentBody)) {
+        setSavedDraft(existing);
+      }
+    }
+
+    const scheduleAutoSave = () => {
+      if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
+      autosaveTimerRef.current = setTimeout(() => {
+        const snapshot = readFormDraft(form, name);
+        saveDraft(key, snapshot);
+      }, 900);
+    };
+
+    const handleFormSubmit = () => {
+      if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
+      clearDraft(key);
+      setSavedDraft(null);
+    };
+
+    form.addEventListener('input', scheduleAutoSave);
+    form.addEventListener('submit', handleFormSubmit);
+    return () => {
+      form.removeEventListener('input', scheduleAutoSave);
+      form.removeEventListener('submit', handleFormSubmit);
+      if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
+      if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
+    };
+  }, [name, taRef]);
+
+  const handleManualSaveDraft = () => {
+    const form = taRef.current?.closest?.('form');
+    const key = draftKeyRef.current || draftKeyForForm(form, name);
+    if (!form || !key) return;
+    const snapshot = readFormDraft(form, name);
+    if (saveDraft(key, snapshot)) {
+      setSavedDraft(null);
+      flashDraftStatus('Draft saved ✓');
+    } else {
+      flashDraftStatus('Nothing to save yet');
+    }
+  };
+
+  const handleRestoreDraft = () => {
+    if (!savedDraft) return;
+    const form = taRef.current?.closest?.('form');
+    if (form) {
+      const titleEl = form.querySelector('[name="title"]');
+      if (titleEl && savedDraft.title !== undefined) {
+        setNativeValue(titleEl, savedDraft.title);
+        titleEl.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      if (savedDraft.extras && typeof savedDraft.extras === 'object') {
+        Object.entries(savedDraft.extras).forEach(([field, val]) => {
+          const el = form.querySelector(`[name="${field}"]`);
+          if (el && val !== undefined) {
+            setNativeValue(el, val);
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+        });
+      }
+    }
+    const restoredBody = String(savedDraft.body || '');
+    compRef.current?.setValue?.(restoredBody);
+    if (mode === 'arrange') {
+      const parsed = parseBodyBlocks(restoredBody);
+      blocksRef.current = parsed;
+      setBlocks(parsed);
+    }
+    setSavedDraft(null);
+    flashDraftStatus('Draft restored ✓');
+  };
+
+  const handleDiscardDraft = () => {
+    if (draftKeyRef.current) clearDraft(draftKeyRef.current);
+    setSavedDraft(null);
+    flashDraftStatus('Draft cleared');
+  };
 
   const apply = (before, after) => {
     wrapSelection(taRef.current, before, after);
@@ -80,6 +198,45 @@ export default function ComposerBody({
     setOverGap(null);
     setDraggingIndex(null);
     window.requestAnimationFrame(() => taRef.current?.focus?.());
+  };
+
+  const enterPreview = async () => {
+    if (busy) return;
+    const form = taRef.current?.closest?.('form');
+    const titleVal = String(form?.querySelector?.('[name="title"]')?.value || '').trim();
+    const coverEl = form?.querySelector?.('[data-cover-preview-url]');
+    const coverUrl = coverEl ? String(coverEl.getAttribute('data-cover-preview-url') || '') : '';
+    const bodyVal = String(taRef.current?.value || '').trim();
+
+    setPreviewTitle(titleVal);
+    setPreviewCoverUrl(coverUrl);
+    setPreviewError('');
+    setMode('preview');
+
+    if (!bodyVal) {
+      setPreviewHtml('');
+      setPreviewLoading(false);
+      return;
+    }
+
+    setPreviewLoading(true);
+    try {
+      const res = await fetch('/api/markdown/preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ body: bodyVal }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error || 'Could not load preview.');
+      }
+      setPreviewHtml(String(data.html || ''));
+    } catch (err) {
+      setPreviewError(err?.message || 'Could not load preview.');
+    } finally {
+      setPreviewLoading(false);
+    }
   };
 
   // ---- Arrange-mode block operations ---------------------------------------
@@ -232,6 +389,22 @@ export default function ComposerBody({
 
   return (
     <div className="composer-body text-field">
+      {savedDraft ? (
+        <div className="composer-draft-banner" role="status">
+          <span className="composer-draft-banner__text">
+            Saved draft ({formatDraftAge(savedDraft.savedAt)})
+          </span>
+          <span className="composer-draft-banner__actions">
+            <button type="button" className="composer-mini-pill composer-mini-pill--accent" onClick={handleRestoreDraft}>
+              Restore
+            </button>
+            <button type="button" className="composer-mini-pill composer-mini-pill--danger" onClick={handleDiscardDraft}>
+              Discard
+            </button>
+          </span>
+        </div>
+      ) : null}
+
       {coverSlot || allowMarkdownImport ? (
         <div className="composer-file-row">
           <div className="composer-file-row__left">{coverSlot}</div>
@@ -251,18 +424,26 @@ export default function ComposerBody({
         <div className="composer-body__header-left">
           <span className="muted composer-body__label">{label}</span>
           {headerExtra && mode === 'write' ? headerExtra : null}
+          <button
+            type="button"
+            className="composer-mini-pill"
+            onClick={handleManualSaveDraft}
+            title="Save a local draft of this post so you can come back to it later"
+          >
+            {draftStatus || 'Save draft'}
+          </button>
         </div>
-        {allowImages ? (
-          <div className="composer-mode-toggle" role="tablist" aria-label="Body editor mode">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'write'}
-              className={mode === 'write' ? 'is-active' : ''}
-              onClick={enterWrite}
-            >
-              Write
-            </button>
+        <div className="composer-mode-toggle" role="tablist" aria-label="Body editor mode">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'write'}
+            className={mode === 'write' ? 'is-active' : ''}
+            onClick={enterWrite}
+          >
+            Write
+          </button>
+          {allowImages ? (
             <button
               type="button"
               role="tab"
@@ -274,8 +455,19 @@ export default function ComposerBody({
             >
               Arrange
             </button>
-          </div>
-        ) : null}
+          ) : null}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'preview'}
+            className={mode === 'preview' ? 'is-active' : ''}
+            onClick={enterPreview}
+            disabled={busy}
+            title={busy ? 'Wait for image uploads to finish' : 'See how your post will look before publishing'}
+          >
+            Preview
+          </button>
+        </div>
       </div>
 
       {mode === 'write' ? (
@@ -463,6 +655,33 @@ export default function ComposerBody({
               {renderGap(index + 1)}
             </div>
           ))}
+        </div>
+      ) : null}
+
+      {mode === 'preview' ? (
+        <div className="composer-preview" data-snapshot-ignore="true">
+          <div className="composer-preview__eyebrow muted">
+            Post preview — how it will look when published
+          </div>
+          {previewCoverUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img className="composer-preview__cover" src={previewCoverUrl} alt="Cover preview" />
+          ) : null}
+          {previewTitle ? (
+            <h3 className="composer-preview__title">{previewTitle}</h3>
+          ) : null}
+          {previewLoading ? (
+            <div className="muted composer-preview__empty">Rendering preview…</div>
+          ) : previewError ? (
+            <div className="textarea-upload-error" role="alert">{previewError}</div>
+          ) : previewHtml ? (
+            <div
+              className="post-body composer-preview__body"
+              dangerouslySetInnerHTML={{ __html: previewHtml }}
+            />
+          ) : (
+            <div className="muted composer-preview__empty">Nothing in the body yet — switch to Write to start drafting.</div>
+          )}
         </div>
       ) : null}
 

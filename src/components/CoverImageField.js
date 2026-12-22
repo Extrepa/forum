@@ -38,7 +38,7 @@ export default function CoverImageField({
   };
 
   return (
-    <div className="cover-image-field">
+    <div className="cover-image-field" data-cover-preview-url={preview?.url || ''}>
       <div className="cover-image-field__row">
         <label htmlFor={inputId} className="composer-chip-btn" title={tooltip}>
           <span>{preview ? `✓ ${label}` : `+ ${label}${required ? ' *' : ''}`}</span>
