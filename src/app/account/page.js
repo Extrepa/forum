@@ -18,6 +18,7 @@ export default async function AccountPage({ searchParams }) {
 
   const activeTab = params?.tab || 'profile';
   const profileSubTab = params?.subtab || null;
+  const autoEdit = params?.edit === '1' || params?.edit === 'true';
 
   return (
     <div className="stack">
@@ -26,6 +27,7 @@ export default async function AccountPage({ searchParams }) {
         user={user}
         stats={stats}
         profileSubTab={profileSubTab}
+        autoEdit={autoEdit}
       />
     </div>
   );

@@ -71,14 +71,14 @@ const TAB_COLOR_SEQUENCE = [
   '#CCFF00'
 ];
 
-export default function AccountTabsClient({ activeTab, user, stats: initialStats, profileSubTab }) {
+export default function AccountTabsClient({ activeTab, user, stats: initialStats, profileSubTab, autoEdit = false }) {
   const router = useRouter();
   const [stats, setStats] = useState(initialStats);
   const [profileShowRole, setProfileShowRole] = useState(initialStats?.profileShowRole ?? true);
   const [profileSongProviderGlow, setProfileSongProviderGlow] = useState(initialStats?.profileSongProviderGlow ?? true);
-  const [isEditingUsername, setIsEditingUsername] = useState(false);
-  const [isEditingSocials, setIsEditingSocials] = useState(false);
-  const [isEditingAvatar, setIsEditingAvatar] = useState(false);
+  const [isEditingUsername, setIsEditingUsername] = useState(Boolean(autoEdit && profileSubTab === 'username'));
+  const [isEditingSocials, setIsEditingSocials] = useState(Boolean(autoEdit && profileSubTab === 'socials'));
+  const [isEditingAvatar, setIsEditingAvatar] = useState(Boolean(autoEdit && profileSubTab === 'avatar'));
   const [newUsername, setNewUsername] = useState(user?.username || '');
   const [usernameStatus, setUsernameStatus] = useState({ type: 'idle', message: null });
   const [selectedColorIndex, setSelectedColorIndex] = useState(user?.preferred_username_color_index ?? null);
@@ -100,7 +100,7 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
   });
   const FEATURED_SOCIALS_MAX = 5;
   const [openDropdowns, setOpenDropdowns] = useState({});
-  const [isEditingExtras, setIsEditingExtras] = useState(false);
+  const [isEditingExtras, setIsEditingExtras] = useState(Boolean(autoEdit && profileSubTab === 'mood'));
   const [profileMoodText, setProfileMoodText] = useState(initialStats?.profileMoodText ?? '');
   const [profileMoodEmoji, setProfileMoodEmoji] = useState(initialStats?.profileMoodEmoji ?? '');
   const [profileHeadline, setProfileHeadline] = useState(initialStats?.profileHeadline ?? '');
@@ -778,7 +778,13 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
     if (profileSubTab) {
       setEditProfileSubTab(profileSubTab);
     }
-  }, [profileSubTab]);
+    if (autoEdit && profileSubTab) {
+      if (profileSubTab === 'avatar') setIsEditingAvatar(true);
+      else if (profileSubTab === 'mood') setIsEditingExtras(true);
+      else if (profileSubTab === 'username') setIsEditingUsername(true);
+      else if (profileSubTab === 'socials') setIsEditingSocials(true);
+    }
+  }, [profileSubTab, autoEdit]);
   const renderTabLabel = (tab) => {
     if (tab.id === 'username') {
       return (

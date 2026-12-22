@@ -162,7 +162,7 @@ export default function HomeWelcomeHero({
           ) : (
             <p className="home-welcome-hero__subline muted">
               Good to see you back in the drip.{' '}
-              <Link href="/account?tab=profile" prefetch={false} className="home-welcome-hero__inline-link">
+              <Link href="/account?tab=profile&subtab=mood&edit=1" prefetch={false} className="home-welcome-hero__inline-link">
                 Set a mood
               </Link>
             </p>
@@ -172,8 +172,8 @@ export default function HomeWelcomeHero({
         <div className="home-welcome-hero__actions">
           <div className="home-welcome-hero__quick-links">
             <Link href={profileHref} prefetch={false} className="home-quick-link">Profile</Link>
-            <Link href="/account?tab=profile&subtab=avatar" prefetch={false} className="home-quick-link">Avatar</Link>
-            <Link href="/account?tab=profile" prefetch={false} className="home-quick-link">Mood</Link>
+            <Link href="/account?tab=profile&subtab=avatar&edit=1" prefetch={false} className="home-quick-link">Avatar</Link>
+            <Link href="/account?tab=profile&subtab=mood&edit=1" prefetch={false} className="home-quick-link">Mood</Link>
           </div>
         </div>
       </div>
