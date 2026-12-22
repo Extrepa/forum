@@ -1,23 +1,14 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import MarkdownUploader from './MarkdownUploader';
-import MentionableTextarea from './MentionableTextarea';
-import { wrapSelection, insertAtCursor } from '../lib/formatting';
+import ComposerBody from './ComposerBody';
+import CoverImageField from './CoverImageField';
 
 export default function DevLogForm({ logId, initialData, allowImageUploads = true }) {
   const bodyRef = useRef(null);
   const bodyComponentRef = useRef(null);
   const [quickUpdate, setQuickUpdate] = useState(false);
-  const [colorsOpen, setColorsOpen] = useState(false);
-
-  const apply = (before, after) => {
-    wrapSelection(bodyRef.current, before, after);
-  };
-
-  const insert = (text) => {
-    insertAtCursor(bodyRef.current, text);
-  };
+  const [busy, setBusy] = useState(false);
 
   const getBody = () => String(bodyRef.current?.value || '').trim();
   const setBody = (text) => {
@@ -49,7 +40,41 @@ export default function DevLogForm({ logId, initialData, allowImageUploads = tru
         />
       </label>
 
-      <details className="muted">
+      {allowImageUploads ? (
+        <CoverImageField label="Cover image" />
+      ) : (
+        <div className="muted image-note">Image uploads are temporarily disabled by the admin.</div>
+      )}
+
+      <ComposerBody
+        label="Body"
+        placeholder="Write your post... (Markdown supported)"
+        required
+        defaultValue={initialData?.body || ''}
+        bodyRef={bodyRef}
+        componentRef={bodyComponentRef}
+        minHeight={320}
+        allowImages={allowImageUploads}
+        onBusyChange={setBusy}
+        headerExtra={
+          <label className="composer-inline-toggle">
+            <input
+              type="checkbox"
+              checked={quickUpdate}
+              onChange={(e) => {
+                const next = e.target.checked;
+                setQuickUpdate(next);
+                if (next && !getBody()) {
+                  setBody(updateTemplate);
+                }
+              }}
+            />
+            <span className="muted">Start from quick-update template</span>
+          </label>
+        }
+      />
+
+      <details className="muted composer-links">
         <summary>Links (optional)</summary>
         <div className="stack" style={{ marginTop: 10 }}>
           <label>
@@ -81,75 +106,12 @@ export default function DevLogForm({ logId, initialData, allowImageUploads = tru
           </label>
         </div>
       </details>
-      {allowImageUploads ? (
-        <label>
-          <div className="muted">Image (optional)</div>
-          <input name="image" type="file" accept="image/*" />
-        </label>
-      ) : (
-        <div className="muted image-note">Image uploads are temporarily disabled by the admin.</div>
-      )}
-      <MarkdownUploader
-        targetRef={bodyRef}
-        helper="Upload a markdown file to populate the body faster."
-      />
-      <label className="text-field">
-        <div className="muted">Body</div>
-        <label className="form-inline-toggle">
-          <span className="muted">Quick update (optional)</span>
-          <input
-            type="checkbox"
-            checked={quickUpdate}
-            onChange={(e) => {
-              const next = e.target.checked;
-              setQuickUpdate(next);
-              if (next && !getBody()) {
-                setBody(updateTemplate);
-              }
-            }}
-          />
-        </label>
-        <div className="formatting-toolbar">
-          <button type="button" title="Bold" onClick={() => apply('**', '**')}>B</button>
-          <button type="button" title="Italic" onClick={() => apply('*', '*')}>I</button>
-          <button type="button" title="Underline" onClick={() => apply('<u>', '</u>')}>U</button>
-          <button type="button" title="Bullet list" onClick={() => insert('\n- ')}>-</button>
-          <button type="button" title="Numbered list" onClick={() => insert('\n1. ')}>1.</button>
-          <button type="button" title="Quote" onClick={() => insert('\n> ')}>&gt;</button>
-          <button type="button" title="Inline code" onClick={() => apply('`', '`')}>`</button>
-          <button type="button" title="Code block" onClick={() => insert('\n\n```\\n\\n```\\n')}>```</button>
-          <button type="button" title="Heading 2" onClick={() => apply('## ', '')}>H2</button>
-          <button type="button" title="Heading 3" onClick={() => apply('### ', '')}>H3</button>
-          <button type="button" title="Link" onClick={() => apply('[text](', ')')}>[]</button>
-          <button type="button" title="Highlight" onClick={() => apply('<mark>', '</mark>')}>HL</button>
-          <button
-            type="button"
-            title="Colors"
-            onClick={() => setColorsOpen((v) => !v)}
-            aria-expanded={colorsOpen ? 'true' : 'false'}
-          >
-            Clr
-          </button>
-          {colorsOpen ? (
-            <span className="color-palette">
-              <button type="button" title="Pink" onClick={() => { apply('<span class=\"text-pink\">', '</span>'); setColorsOpen(false); }}>P</button>
-              <button type="button" title="Blue" onClick={() => { apply('<span class=\"text-blue\">', '</span>'); setColorsOpen(false); }}>B</button>
-              <button type="button" title="Green" onClick={() => { apply('<span class=\"text-green\">', '</span>'); setColorsOpen(false); }}>G</button>
-              <button type="button" title="Muted" onClick={() => { apply('<span class=\"text-muted\">', '</span>'); setColorsOpen(false); }}>M</button>
-            </span>
-          ) : null}
-        </div>
-        <MentionableTextarea
-          ref={bodyComponentRef}
-          innerRef={bodyRef}
-          name="body"
-          placeholder="Write your post... (Markdown supported)"
-          required
-          defaultValue={initialData?.body || ''}
-          style={{ minHeight: 320 }}
-        />
-      </label>
-      <button type="submit">{isEdit ? 'Update Post' : 'Create Post'}</button>
+
+      <div className="composer-actions">
+        <button type="submit" disabled={busy}>
+          {busy ? 'Uploading images…' : isEdit ? 'Update Post' : 'Create Post'}
+        </button>
+      </div>
     </form>
   );
 }

@@ -13,6 +13,7 @@ function snapshotFormState(root) {
 
   fields.forEach((field, index) => {
     if (field.disabled) return;
+    if (field.closest('[data-snapshot-ignore]')) return;
 
     const tag = field.tagName.toLowerCase();
     const type = field.type || tag;

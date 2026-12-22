@@ -12,7 +12,7 @@ export default function NewPostModalButton({
   className = 'create-post-modal',
   maxWidth,
   maxHeight,
-  inHeader = true,
+  inHeader = false,
   children
 }) {
   const [open, setOpen] = useState(false);
@@ -32,8 +32,16 @@ export default function NewPostModalButton({
       </button>
     </HeaderActionSlot>
   ) : (
-    <button type="button" onClick={() => setOpen(true)} disabled={disabled}>
-      {label}
+    <button
+      type="button"
+      onClick={() => setOpen(true)}
+      disabled={disabled}
+      className="global-new-post-btn global-new-post-btn--compact section-new-post-btn"
+      title={disabled ? 'Complete account setup to create posts' : label}
+      aria-label={label}
+    >
+      <span className="global-new-post-btn__plus" aria-hidden="true">+</span>
+      <span className="global-new-post-btn__label">{label}</span>
     </button>
   );
 
