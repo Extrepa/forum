@@ -26,6 +26,7 @@ function getRoleLabel(role) {
 export default function HomeWelcomeHero({
   user,
   stats,
+  latestPosts,
   latestPost,
   usernameColorIndex,
   latestAuthorColorIndex,
@@ -62,6 +63,46 @@ export default function HomeWelcomeHero({
   const moodEmoji = stats?.profileMoodEmoji || user.profile_mood_emoji || '';
   const moodText = stats?.profileMoodText || user.profile_mood_text || '';
   const headline = stats?.profileHeadline || '';
+  const posts =
+    Array.isArray(latestPosts) && latestPosts.length > 0
+      ? latestPosts
+      : latestPost
+        ? [latestPost]
+        : [];
+  const primaryPost = posts[0] || null;
+  const isMulti = posts.length > 1;
+
+  const renderPostMeta = (post) => {
+    const isActivityBump = post.activityType === 'reply' || post.activityType === 'comment';
+    const activityVerb = post.activityType === 'comment' ? 'new comment' : 'new reply';
+    return (
+      <div className="home-recent-preview__meta">
+        <span>
+          by{' '}
+          <Username
+            name={post.author}
+            colorIndex={post.authorColorIndex ?? latestAuthorColorIndex}
+            preferredColorIndex={post.authorColorPreference}
+          />
+        </span>
+        {isActivityBump && post.activityAuthor ? (
+          <>
+            <span aria-hidden="true">·</span>
+            <span className="home-recent-preview__activity-note">
+              {activityVerb} by{' '}
+              <Username
+                name={post.activityAuthor}
+                colorIndex={post.activityAuthorColorIndex ?? post.authorColorIndex ?? latestAuthorColorIndex}
+                preferredColorIndex={post.activityAuthorColorPreference}
+              />
+            </span>
+          </>
+        ) : null}
+        <span aria-hidden="true">·</span>
+        <span>{post.timeAgo}</span>
+      </div>
+    );
+  };
 
   return (
     <section className="card home-welcome-hero" aria-label="Welcome back">
@@ -176,7 +217,7 @@ export default function HomeWelcomeHero({
         </div>
       </div>
 
-      {latestPost ? (
+      {primaryPost ? (
         <div className={`home-recent-preview${recentOpen ? ' is-open' : ''}`}>
           <div className="home-recent-preview__bar">
             <button
@@ -186,12 +227,23 @@ export default function HomeWelcomeHero({
               aria-expanded={recentOpen}
               aria-controls="home-recent-preview-body"
             >
-              <span className="home-recent-preview__eyebrow">Latest Post</span>
-              <span className="home-recent-preview__section-badge">{latestPost.section}</span>
+              <span className="home-recent-preview__eyebrow">
+                {isMulti ? 'Latest Posts' : 'Latest Post'}
+              </span>
+              {isMulti ? (
+                <span className="home-recent-preview__count-badge">{posts.length} in 24h</span>
+              ) : (
+                <span className="home-recent-preview__section-badge">{primaryPost.section}</span>
+              )}
               {!recentOpen ? (
-                <span className="home-recent-preview__collapsed-title">{latestPost.title}</span>
+                <>
+                  <span className="home-recent-preview__collapsed-title">{primaryPost.title}</span>
+                  {isMulti ? (
+                    <span className="home-recent-preview__more-count">+{posts.length - 1} more</span>
+                  ) : null}
+                </>
               ) : null}
-              <span className="home-recent-preview__time">{latestPost.timeAgo}</span>
+              <span className="home-recent-preview__time">{primaryPost.timeAgo}</span>
               <span className="home-recent-preview__chevron" aria-hidden="true">
                 {recentOpen ? '▾' : '▸'}
               </span>
@@ -199,33 +251,51 @@ export default function HomeWelcomeHero({
           </div>
 
           {recentOpen ? (
-            <div id="home-recent-preview-body" className="home-recent-preview__body">
-              <div className="home-recent-preview__main">
-                <Link href={latestPost.href} prefetch={false} className="home-recent-preview__title">
-                  {latestPost.title}
-                </Link>
-                <div className="home-recent-preview__meta">
-                  <span>
-                    by{' '}
-                    <Username
-                      name={latestPost.author}
-                      colorIndex={latestAuthorColorIndex}
-                      preferredColorIndex={latestPost.authorColorPreference}
-                    />
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span>{latestPost.timeAgo}</span>
+            isMulti ? (
+              <div
+                id="home-recent-preview-body"
+                className="home-recent-preview__body home-recent-preview__body--list"
+              >
+                {posts.map((post) => (
+                  <div key={post.href} className="home-recent-preview__item">
+                    <div className="home-recent-preview__main">
+                      <div className="home-recent-preview__item-head">
+                        <span className="home-recent-preview__section-badge">{post.section}</span>
+                        <Link href={post.href} prefetch={false} className="home-recent-preview__title">
+                          {post.title}
+                        </Link>
+                      </div>
+                      {renderPostMeta(post)}
+                      {post.excerpt ? (
+                        <p className="home-recent-preview__excerpt">{post.excerpt}</p>
+                      ) : null}
+                    </div>
+                    <div className="home-recent-preview__cta">
+                      <Link href={post.href} prefetch={false} className="home-recent-preview__open-btn">
+                        Open post →
+                      </Link>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div id="home-recent-preview-body" className="home-recent-preview__body">
+                <div className="home-recent-preview__main">
+                  <Link href={primaryPost.href} prefetch={false} className="home-recent-preview__title">
+                    {primaryPost.title}
+                  </Link>
+                  {renderPostMeta(primaryPost)}
+                  {primaryPost.excerpt ? (
+                    <p className="home-recent-preview__excerpt">{primaryPost.excerpt}</p>
+                  ) : null}
                 </div>
-                {latestPost.excerpt ? (
-                  <p className="home-recent-preview__excerpt">{latestPost.excerpt}</p>
-                ) : null}
+                <div className="home-recent-preview__cta">
+                  <Link href={primaryPost.href} prefetch={false} className="home-recent-preview__open-btn">
+                    Open post →
+                  </Link>
+                </div>
               </div>
-              <div className="home-recent-preview__cta">
-                <Link href={latestPost.href} prefetch={false} className="home-recent-preview__open-btn">
-                  Open post →
-                </Link>
-              </div>
-            </div>
+            )
           ) : null}
         </div>
       ) : null}
