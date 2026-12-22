@@ -4,8 +4,10 @@ import { useState, useEffect, useRef, useCallback, useImperativeHandle, useMemo,
 import Username from './Username';
 import {
   cleanAltFromFileName,
+  extractDroppedFiles,
   extractImageFiles,
   dataTransferHasFiles,
+  replaceImagePlaceholdersByFilename,
   uploadInlineImage,
 } from '../lib/inlineImages';
 
@@ -39,6 +41,7 @@ const MentionableTextarea = forwardRef(function MentionableTextarea({
   forMentions = true, // true = forum-wide users (posts/comments), false = messageable only (DMs)
   allowImageDrop = true,
   onUploadingChange,
+  onMarkdownDrop,
   ...rest
 }, ref) {
   const isControlled = controlledValue !== undefined && controlledOnChange !== undefined;
@@ -80,35 +83,55 @@ const MentionableTextarea = forwardRef(function MentionableTextarea({
     const startPos = ta ? (ta.selectionStart ?? current.length) : current.length;
     const endPos = ta ? (ta.selectionEnd ?? startPos) : startPos;
 
-    // Insert placeholders immediately at the cursor so the user can keep typing
-    const jobs = files.map((file, idx) => {
+    // Split files into those matching an existing filename reference in the body
+    // vs. brand-new images to insert at the cursor.
+    const matchedJobs = [];
+    const cursorJobs = [];
+    files.forEach((file, idx) => {
       const alt = cleanAltFromFileName(file.name);
       const token = `uploading-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 7)}`;
       const placeholderText = `![Uploading ${alt}...](${token})`;
-      return { file, alt, placeholderText };
+      const probe = replaceImagePlaceholdersByFilename(current, file.name, token);
+      if (probe.matched) {
+        matchedJobs.push({ file, alt, token, placeholderText, inPlace: true });
+      } else {
+        cursorJobs.push({ file, alt, token, placeholderText, inPlace: false });
+      }
     });
 
-    const before = current.slice(0, startPos);
-    const after = current.slice(endPos);
-    const needsLeadingNewline = before.length > 0 && !before.endsWith('\n');
-    const needsTrailingNewline = after.length > 0 && !after.startsWith('\n');
-    const block =
-      (needsLeadingNewline ? '\n\n' : '') +
-      jobs.map((j) => j.placeholderText).join('\n\n') +
-      (needsTrailingNewline ? '\n\n' : '');
+    const jobs = [...matchedJobs, ...cursorJobs];
+    let nextBody = current;
+    if (cursorJobs.length > 0) {
+      const before = current.slice(0, startPos);
+      const after = current.slice(endPos);
+      const needsLeadingNewline = before.length > 0 && !before.endsWith('\n');
+      const needsTrailingNewline = after.length > 0 && !after.startsWith('\n');
+      const block =
+        (needsLeadingNewline ? '\n\n' : '') +
+        cursorJobs.map((j) => j.placeholderText).join('\n\n') +
+        (needsTrailingNewline ? '\n\n' : '');
+      nextBody = before + block + after;
+    }
 
-    commitValue(before + block + after);
+    commitValue(nextBody);
     setUploadingCount((c) => c + jobs.length);
 
     for (const job of jobs) {
       try {
         const url = await uploadInlineImage(job.file);
-        const replacement = `![${job.alt}](${url})`;
         const now = latestValueRef.current ?? '';
-        commitValue(now.replace(job.placeholderText, replacement));
+        if (job.inPlace) {
+          const replaced = replaceImagePlaceholdersByFilename(now, job.file.name, url);
+          commitValue(replaced.text);
+        } else {
+          const replacement = `![${job.alt}](${url})`;
+          commitValue(now.replace(job.placeholderText, replacement));
+        }
       } catch (err) {
         const now = latestValueRef.current ?? '';
-        commitValue(now.replace(job.placeholderText, '').replace(/\n{3,}/g, '\n\n'));
+        if (!job.inPlace) {
+          commitValue(now.replace(job.placeholderText, '').replace(/\n{3,}/g, '\n\n'));
+        }
         setUploadError(err?.message || 'Failed to upload image.');
       } finally {
         setUploadingCount((c) => Math.max(0, c - 1));
@@ -143,13 +166,18 @@ const MentionableTextarea = forwardRef(function MentionableTextarea({
   };
 
   const handleDrop = (e) => {
-    if (!allowImageDrop) return;
+    if (!allowImageDrop && !onMarkdownDrop) return;
     dragDepthRef.current = 0;
     setIsDraggingImage(false);
-    const images = extractImageFiles(e.dataTransfer);
-    if (images.length > 0) {
+    const { markdownFile, imageFiles } = extractDroppedFiles(e.dataTransfer);
+    if (markdownFile && onMarkdownDrop) {
       e.preventDefault();
-      uploadAndInsertImages(images);
+      onMarkdownDrop(markdownFile, imageFiles);
+      return;
+    }
+    if (allowImageDrop && imageFiles.length > 0) {
+      e.preventDefault();
+      uploadAndInsertImages(imageFiles);
     }
   };
 

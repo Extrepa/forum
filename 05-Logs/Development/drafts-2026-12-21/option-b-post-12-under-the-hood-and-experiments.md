@@ -13,7 +13,8 @@ Building Errl in the open means trying weird, ambitious ideas—and being willin
 - **Why we rolled it back:** It pulled in ~1.1 MB of heavy 3D runtime on first load, made mobile label legibility and hit-testing fragile, and taxed older phones/GPUs just to render the home nav.
 - **Where it landed:** We reverted `/` back to the crisp, instant **classic DOM orbiting bubble nav** (upgraded with elastic pairwise separation and 4-axis Phone-panel avoidance), archived all Metaball code, and added clean 301 redirects from `/fx/metaball-lab/*` to `/studio/`.
 
-> **[Optional Attach: `screenshots/09-portal-phone-mobile.png`]** — *Classic DOM orbiting nav + compact Errl Phone on mobile after reverting Metaball nav (pairs great with a May 2026 throwback shot from `archive/cleanup-20261205/drive-screenshots-20260506/` if you want a before/after!).*
+![Classic DOM orbiting nav and compact Errl Phone on mobile after reverting Metaball nav](/api/media/inline/dev-update-2026-12-21/09-portal-phone-mobile.png)
+*Classic DOM orbiting nav + compact Errl Phone on mobile after reverting Metaball nav.*
 
 ### Cinematic Arrival (`ENTER`) Gate → Optional Preview
 - **What we tried:** A full-screen cinematic Arrival overlay gating the homepage before revealing Errl.
