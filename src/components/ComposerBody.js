@@ -34,6 +34,7 @@ export default function ComposerBody({
   componentRef,
   allowImages = true,
   allowMarkdownImport = true,
+  coverSlot = null,
   headerExtra = null,
   onBusyChange,
 }) {
@@ -221,10 +222,36 @@ export default function ComposerBody({
     </div>
   );
 
+  const handleMarkdownImported = (content) => {
+    if (mode === 'arrange') {
+      const parsed = parseBodyBlocks(content);
+      blocksRef.current = parsed;
+      setBlocks(parsed);
+    }
+  };
+
   return (
     <div className="composer-body text-field">
+      {coverSlot || allowMarkdownImport ? (
+        <div className="composer-file-row">
+          <div className="composer-file-row__left">{coverSlot}</div>
+          {allowMarkdownImport ? (
+            <div className="composer-file-row__right">
+              <MarkdownUploader
+                targetRef={taRef}
+                onContentLoaded={handleMarkdownImported}
+                compact
+              />
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
       <div className="composer-body__header">
-        <span className="muted composer-body__label">{label}</span>
+        <div className="composer-body__header-left">
+          <span className="muted composer-body__label">{label}</span>
+          {headerExtra && mode === 'write' ? headerExtra : null}
+        </div>
         {allowImages ? (
           <div className="composer-mode-toggle" role="tablist" aria-label="Body editor mode">
             <button
@@ -250,8 +277,6 @@ export default function ComposerBody({
           </div>
         ) : null}
       </div>
-
-      {headerExtra && mode === 'write' ? <div className="composer-body__extra">{headerExtra}</div> : null}
 
       {mode === 'write' ? (
         <div className="formatting-toolbar">
@@ -453,17 +478,6 @@ export default function ComposerBody({
             Dismiss
           </button>
         </div>
-      ) : null}
-
-      {allowMarkdownImport ? (
-        <details className="composer-import">
-          <summary className="muted">Import a Markdown file…</summary>
-          <MarkdownUploader
-            targetRef={taRef}
-            label=""
-            helper="Replaces the body with the file's contents. Switch back to Write/Arrange to review."
-          />
-        </details>
       ) : null}
     </div>
   );

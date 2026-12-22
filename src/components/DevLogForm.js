@@ -4,18 +4,7 @@ import { useRef, useState } from 'react';
 import ComposerBody from './ComposerBody';
 import CoverImageField from './CoverImageField';
 
-export default function DevLogForm({ logId, initialData, allowImageUploads = true }) {
-  const bodyRef = useRef(null);
-  const bodyComponentRef = useRef(null);
-  const [quickUpdate, setQuickUpdate] = useState(false);
-  const [busy, setBusy] = useState(false);
-
-  const getBody = () => String(bodyRef.current?.value || '').trim();
-  const setBody = (text) => {
-    bodyComponentRef.current?.setValue?.(text);
-  };
-
-  const updateTemplate = `### Update
+const UPDATE_TEMPLATE = `### Update
 - 
 
 ### Notes
@@ -24,6 +13,24 @@ export default function DevLogForm({ logId, initialData, allowImageUploads = tru
 ### Links
 - 
 `;
+
+export default function DevLogForm({ logId, initialData, allowImageUploads = true }) {
+  const bodyRef = useRef(null);
+  const bodyComponentRef = useRef(null);
+  const [busy, setBusy] = useState(false);
+
+  const insertTemplate = () => {
+    const existing = String(bodyRef.current?.value || '').trim();
+    if (!existing) {
+      bodyComponentRef.current?.setValue?.(UPDATE_TEMPLATE);
+      bodyRef.current?.focus?.();
+      return;
+    }
+    if (window.confirm('Append the quick-update template to your current text?')) {
+      bodyComponentRef.current?.setValue?.(`${existing}\n\n${UPDATE_TEMPLATE}`);
+      bodyRef.current?.focus?.();
+    }
+  };
 
   const action = logId ? `/api/devlog/${logId}` : '/api/devlog';
   const isEdit = !!logId;
@@ -40,37 +47,32 @@ export default function DevLogForm({ logId, initialData, allowImageUploads = tru
         />
       </label>
 
-      {allowImageUploads ? (
-        <CoverImageField label="Cover image" />
-      ) : (
-        <div className="muted image-note">Image uploads are temporarily disabled by the admin.</div>
-      )}
-
       <ComposerBody
         label="Body"
-        placeholder="Write your post... (Markdown supported)"
+        placeholder="Write your post... (Markdown supported — drag or paste images anywhere)"
         required
         defaultValue={initialData?.body || ''}
         bodyRef={bodyRef}
         componentRef={bodyComponentRef}
-        minHeight={320}
+        minHeight={300}
         allowImages={allowImageUploads}
         onBusyChange={setBusy}
+        coverSlot={
+          allowImageUploads ? (
+            <CoverImageField label="Cover image" />
+          ) : (
+            <span className="muted image-note">Image uploads disabled</span>
+          )
+        }
         headerExtra={
-          <label className="composer-inline-toggle">
-            <input
-              type="checkbox"
-              checked={quickUpdate}
-              onChange={(e) => {
-                const next = e.target.checked;
-                setQuickUpdate(next);
-                if (next && !getBody()) {
-                  setBody(updateTemplate);
-                }
-              }}
-            />
-            <span className="muted">Start from quick-update template</span>
-          </label>
+          <button
+            type="button"
+            className="composer-mini-pill"
+            onClick={insertTemplate}
+            title="Insert the quick-update Markdown template"
+          >
+            + Template
+          </button>
         }
       />
 

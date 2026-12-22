@@ -72,13 +72,6 @@ export default function PostForm({
           ) : null}
         </>
       ) : null}
-      {showImage ? (
-        shouldShowImageInput ? (
-          <CoverImageField label="Cover image" />
-        ) : (
-          <div className="muted image-note">Image uploads are temporarily disabled by the admin.</div>
-        )
-      ) : null}
       {showNomadVisibilityToggle ? (
         <label style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
           <input
@@ -99,6 +92,15 @@ export default function PostForm({
         bodyRef={bodyRef}
         allowImages={allowImageUploads}
         allowMarkdownImport={allowMarkdownUpload}
+        coverSlot={
+          showImage ? (
+            shouldShowImageInput ? (
+              <CoverImageField label="Cover image" />
+            ) : (
+              <span className="muted image-note">Image uploads disabled</span>
+            )
+          ) : null
+        }
         onBusyChange={setBusy}
       />
       <div className="composer-actions">

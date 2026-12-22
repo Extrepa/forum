@@ -128,19 +128,21 @@ export default async function AnnouncementsPage({ searchParams }) {
   return (
     <>
       <TimelineClient headerActions={
-          <>
-            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={searchParams} /> : null}
-            <NewPostModalButton label="New Announcement" title="Post Announcement" disabled={!canCreate}>
-              <PostForm
-                action="/api/timeline"
-                titleLabel="Title"
-                bodyLabel="Update"
-                buttonLabel="Post Announcement"
-                titleRequired={false}
-                showImage={true}
-              />
-            </NewPostModalButton>
-          </>
+          isAdmin ? (
+            <>
+              <ShowHiddenToggleButton showHidden={showHidden} searchParams={searchParams} />
+              <NewPostModalButton label="New Announcement" title="Post Announcement" disabled={!canCreate}>
+                <PostForm
+                  action="/api/timeline"
+                  titleLabel="Title"
+                  bodyLabel="Update"
+                  buttonLabel="Post Announcement"
+                  titleRequired={false}
+                  showImage={true}
+                />
+              </NewPostModalButton>
+            </>
+          ) : null
         } updates={updates} notice={notice} basePath="/announcements" />
     </>
   );

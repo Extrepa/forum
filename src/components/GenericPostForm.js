@@ -148,16 +148,6 @@ export default function GenericPostForm({
         </label>
       ) : null}
 
-      {showImage ? (
-        showImageField ? (
-          <CoverImageField
-            label={selectedType === 'art' ? 'Image' : 'Cover image'}
-            required={selectedType === 'art' || requireImage}
-          />
-        ) : (
-          <div className="muted image-note">Image uploads are temporarily disabled by the admin.</div>
-        )
-      ) : null}
       <ComposerBody
         label={dynamicBodyLabel}
         placeholder={dynamicBodyPlaceholder}
@@ -166,6 +156,18 @@ export default function GenericPostForm({
         minHeight={180}
         allowImages={allowImageUploads}
         allowMarkdownImport={allowMarkdownUpload}
+        coverSlot={
+          showImage ? (
+            showImageField ? (
+              <CoverImageField
+                label={selectedType === 'art' ? 'Image' : 'Cover image'}
+                required={selectedType === 'art' || requireImage}
+              />
+            ) : (
+              <span className="muted image-note">Image uploads disabled</span>
+            )
+          ) : null
+        }
         onBusyChange={setBusy}
       />
 
