@@ -258,14 +258,16 @@ export default async function LobbyPage({ searchParams }) {
       ? 'Title and body are required.'
       : null;
 
-  const canCreate = !!user && !!user.password_hash;
+  const canCreate = !!user && !!(user.password_hash || user.google_sub);
 
   return (
     <>
       <ForumClient headerActions={
           <>
             {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} /> : null}
-            <NewPostModalButton label="New Post" title="New Post" disabled={!canCreate}>
+            {user ? (
+
+              <NewPostModalButton label="New Post" title="New Post" disabled={!canCreate}>
               <PostForm
                 action="/api/threads"
                 titleLabel="Post title"
@@ -274,6 +276,8 @@ export default async function LobbyPage({ searchParams }) {
                 showImage={true}
               />
             </NewPostModalButton>
+
+            ) : null}
           </>
         } 
         announcements={announcements}

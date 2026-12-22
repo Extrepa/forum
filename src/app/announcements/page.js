@@ -123,7 +123,7 @@ export default async function AnnouncementsPage({ searchParams }) {
       ? 'Title and body are required.'
       : null;
 
-  const canCreate = !!user && !!user.password_hash && isAdmin;
+  const canCreate = !!user && !!(user.password_hash || user.google_sub) && isAdmin;
 
   return (
     <>
