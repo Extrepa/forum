@@ -441,10 +441,11 @@ export default function ForumBorderFxHost() {
       const w = header.clientWidth;
       const h = header.clientHeight;
       if (w < 40 || h < 20) return;
-      svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+      const pad = 16;
+      svg.setAttribute('viewBox', `${-pad} ${-pad} ${w + pad * 2} ${h + pad * 2}`);
       const radius = parseFloat(window.getComputedStyle(header).borderTopLeftRadius) || 18;
-      // Trace RIGHT ON the exact outer border (0.5px inset)
-      path.setAttribute('d', buildRoundedRectPath(w, h, 0.5, radius));
+      // Trace RIGHT ON the exact outer border (0px inset) — 16px viewBox pad lets head & bubbles extend outside cleanly
+      path.setAttribute('d', buildRoundedRectPath(w, h, 0, radius));
       try {
         pathLen = path.getTotalLength();
       } catch {

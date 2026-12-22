@@ -190,7 +190,8 @@ export default function BoomboxWidget() {
       boxH = box.clientHeight;
       boxR = parseFloat(window.getComputedStyle(box).borderTopLeftRadius) || 18;
       if (boxW > 20 && boxH > 20) {
-        svg.setAttribute('viewBox', `0 0 ${boxW} ${boxH}`);
+        const pad = 16;
+        svg.setAttribute('viewBox', `${-pad} ${-pad} ${boxW + pad * 2} ${boxH + pad * 2}`);
       }
     };
     syncGeom();
@@ -221,7 +222,7 @@ export default function BoomboxWidget() {
         }
         amp = Math.min(9.5, amp * Number(opts.gain || 1));
 
-        const inset = 0.5;
+        const inset = 0;
         const pX = inset;
         const pY = inset;
         const pW = Math.max(12, boxW - inset * 2);
