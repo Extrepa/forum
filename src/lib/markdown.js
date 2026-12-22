@@ -233,10 +233,12 @@ export function renderMarkdown(input) {
       'pre',
       'code',
       'hr',
-      'a'
+      'a',
+      'img'
     ],
     allowedAttributes: {
       a: ['href', 'target', 'rel', 'class'],
+      img: ['src', 'alt', 'title', 'loading', 'class'],
       div: ['class'],
       strong: ['class'],
       span: ['class']
@@ -244,6 +246,7 @@ export function renderMarkdown(input) {
     allowedClasses: {
       div: ['errl-embed-card'],
       a: ['errl-embed-card__link'],
+      img: ['post-inline-image'],
       strong: ['errl-embed-card__title'],
       span: [
         'text-pink',
@@ -255,6 +258,9 @@ export function renderMarkdown(input) {
         'errl-embed-card__cta'
       ]
     },
+    allowedSchemesByTag: {
+      img: ['https']
+    },
     transformTags: {
       a: (tagName, attribs) => {
         // Only add target="_blank" to external links
@@ -264,6 +270,23 @@ export function renderMarkdown(input) {
           attribs: {
             ...attribs,
             ...(isInternal ? {} : { target: '_blank', rel: 'noopener noreferrer' })
+          }
+        };
+      },
+      img: (tagName, attribs) => {
+        const src = String(attribs.src || '').trim();
+        const isSafe = src.startsWith('/api/media/') || src.startsWith('https://');
+        if (!isSafe) {
+          return { tagName: 'span', attribs: {}, text: '' };
+        }
+        return {
+          tagName: 'img',
+          attribs: {
+            src,
+            alt: String(attribs.alt || ''),
+            ...(attribs.title ? { title: String(attribs.title) } : {}),
+            loading: 'lazy',
+            class: 'post-inline-image'
           }
         };
       }
