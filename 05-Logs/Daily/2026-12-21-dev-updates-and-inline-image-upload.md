@@ -53,4 +53,8 @@ Saved under `05-Logs/Development/drafts-2026-12-21/`:
 - Verified `parseBodyBlocks` / `serializeBlocks` round-trip, code-fence preservation, reordering, and image removal via unit test.
 - Verified drag-drop upload, toolbar `+ Image` picker, Arrange mode reorder/remove/insert, bold toolbar state sync, and modal layout via headless Playwright against local Next.js dev server.
 - Verified `renderMarkdown()` renders `/api/media/inline/...` cleanly and strips `javascript:` image URLs.
+- Ran a desktop (`1280×860`) + mobile (`390×844`) visual QA pass and flattened nested borders/shadows:
+  - Removed outer `.composer-arrange` wrapper box, inner textarea borders, and image borders to eliminate bubble-within-bubble nesting.
+  - Replaced the native `Choose File` bar in `CoverImageField` with a compact single-row `+ Choose image` trigger.
+  - Removed idle glow shadows on `.formatting-toolbar` buttons, hid the Write toolbar while in Arrange mode, removed the sticky `.composer-actions` overlap bar, fixed mobile `.composer-block__text` min-height, and kept `Show hidden` + `+ New Development Post` side-by-side on mobile.
 - Ran `npm run lint` (0 errors, 0 warnings), `npm run build` (55/55 routes), and `npm run build:cf` (OpenNext Cloudflare Worker bundle).

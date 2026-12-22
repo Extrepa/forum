@@ -251,49 +251,50 @@ export default function ComposerBody({
         ) : null}
       </div>
 
-      {headerExtra ? <div className="composer-body__extra">{headerExtra}</div> : null}
+      {headerExtra && mode === 'write' ? <div className="composer-body__extra">{headerExtra}</div> : null}
 
-      <div className="formatting-toolbar">
-        <button type="button" title="Bold" disabled={mode === 'arrange'} onClick={() => apply('**', '**')}>B</button>
-        <button type="button" title="Italic" disabled={mode === 'arrange'} onClick={() => apply('*', '*')}>I</button>
-        <button type="button" title="Underline" disabled={mode === 'arrange'} onClick={() => apply('<u>', '</u>')}>U</button>
-        <button type="button" title="Bullet list" disabled={mode === 'arrange'} onClick={() => apply('\n- ', '')}>-</button>
-        <button type="button" title="Numbered list" disabled={mode === 'arrange'} onClick={() => apply('\n1. ', '')}>1.</button>
-        <button type="button" title="Quote" disabled={mode === 'arrange'} onClick={() => apply('\n> ', '')}>&gt;</button>
-        <button type="button" title="Inline code" disabled={mode === 'arrange'} onClick={() => apply('`', '`')}>`</button>
-        <button type="button" title="Code block" disabled={mode === 'arrange'} onClick={() => apply('\n```\n', '\n```\n')}>```</button>
-        <button type="button" title="Heading 2" disabled={mode === 'arrange'} onClick={() => apply('## ', '')}>H2</button>
-        <button type="button" title="Heading 3" disabled={mode === 'arrange'} onClick={() => apply('### ', '')}>H3</button>
-        <button type="button" title="Link" disabled={mode === 'arrange'} onClick={() => apply('[text](', ')')}>[]</button>
-        <button type="button" title="Highlight" disabled={mode === 'arrange'} onClick={() => apply('<mark>', '</mark>')}>HL</button>
-        <button
-          type="button"
-          title="Colors"
-          disabled={mode === 'arrange'}
-          onClick={() => setColorsOpen((v) => !v)}
-          aria-expanded={colorsOpen ? 'true' : 'false'}
-        >
-          Clr
-        </button>
-        {colorsOpen && mode === 'write' ? (
-          <span className="color-palette">
-            <button type="button" title="Pink" onClick={() => { apply('<span class="text-pink">', '</span>'); setColorsOpen(false); }}>P</button>
-            <button type="button" title="Blue" onClick={() => { apply('<span class="text-blue">', '</span>'); setColorsOpen(false); }}>B</button>
-            <button type="button" title="Green" onClick={() => { apply('<span class="text-green">', '</span>'); setColorsOpen(false); }}>G</button>
-            <button type="button" title="Muted" onClick={() => { apply('<span class="text-muted">', '</span>'); setColorsOpen(false); }}>M</button>
-          </span>
-        ) : null}
-        {allowImages ? (
+      {mode === 'write' ? (
+        <div className="formatting-toolbar">
+          <button type="button" title="Bold" onClick={() => apply('**', '**')}>B</button>
+          <button type="button" title="Italic" onClick={() => apply('*', '*')}>I</button>
+          <button type="button" title="Underline" onClick={() => apply('<u>', '</u>')}>U</button>
+          <button type="button" title="Bullet list" onClick={() => apply('\n- ', '')}>-</button>
+          <button type="button" title="Numbered list" onClick={() => apply('\n1. ', '')}>1.</button>
+          <button type="button" title="Quote" onClick={() => apply('\n> ', '')}>&gt;</button>
+          <button type="button" title="Inline code" onClick={() => apply('`', '`')}>`</button>
+          <button type="button" title="Code block" onClick={() => apply('\n```\n', '\n```\n')}>```</button>
+          <button type="button" title="Heading 2" onClick={() => apply('## ', '')}>H2</button>
+          <button type="button" title="Heading 3" onClick={() => apply('### ', '')}>H3</button>
+          <button type="button" title="Link" onClick={() => apply('[text](', ')')}>[]</button>
+          <button type="button" title="Highlight" onClick={() => apply('<mark>', '</mark>')}>HL</button>
           <button
             type="button"
-            className="composer-image-btn"
-            title="Add image(s) at the cursor — or drag/paste them into the box"
-            onClick={() => openPicker(null)}
+            title="Colors"
+            onClick={() => setColorsOpen((v) => !v)}
+            aria-expanded={colorsOpen ? 'true' : 'false'}
           >
-            + Image
+            Clr
           </button>
-        ) : null}
-      </div>
+          {colorsOpen ? (
+            <span className="color-palette">
+              <button type="button" title="Pink" onClick={() => { apply('<span class="text-pink">', '</span>'); setColorsOpen(false); }}>P</button>
+              <button type="button" title="Blue" onClick={() => { apply('<span class="text-blue">', '</span>'); setColorsOpen(false); }}>B</button>
+              <button type="button" title="Green" onClick={() => { apply('<span class="text-green">', '</span>'); setColorsOpen(false); }}>G</button>
+              <button type="button" title="Muted" onClick={() => { apply('<span class="text-muted">', '</span>'); setColorsOpen(false); }}>M</button>
+            </span>
+          ) : null}
+          {allowImages ? (
+            <button
+              type="button"
+              className="composer-image-btn"
+              title="Add image(s) at the cursor — or drag/paste them into the box"
+              onClick={() => openPicker(null)}
+            >
+              + Image
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
       {allowImages ? (
         <input
