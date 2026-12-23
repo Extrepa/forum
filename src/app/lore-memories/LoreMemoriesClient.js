@@ -59,8 +59,11 @@ export default function LoreMemoriesClient({ posts, notice , headerActions}) {
                     key={p.id}
                     href={`/lore-memories/${p.id}`}
                     className={`list-item ${p.is_unread ? 'thread-unread' : ''}`}
-                    style={{ textDecoration: 'none', color: 'inherit', display: 'block', cursor: 'pointer' }}
+                    style={{ textDecoration: 'none', color: 'inherit', display: 'block', cursor: 'pointer', position: 'relative', overflow: 'hidden' }}
                   >
+                    <span className="list-item-watermark" aria-hidden="true">
+                      {p.type === 'lore' ? 'Lore' : 'Memories'}
+                    </span>
                     <PostMetaBar
                       title={titleWithIcons}
                       author={p.author_name}
@@ -71,14 +74,17 @@ export default function LoreMemoriesClient({ posts, notice , headerActions}) {
                       likes={p.like_count || 0}
                       createdAt={p.created_at}
                       lastActivity={p.last_activity_at || p.created_at}
+                      lastActivityLabel={p.last_activity_label || null}
+                      lastActivityBy={p.last_activity_by || null}
                       titleHref={`/lore-memories/${p.id}`}
                       showTitleLink={false}
                     />
-                    <span className="muted" style={{ fontSize: 12, marginTop: '4px', display: 'block' }}>
-                      {p.type === 'lore' ? 'Lore' : 'Memories'}
-                      {p.is_private ? ' · Members-only' : ''}
-                    </span>
-                    {!condensed && p.bodyHtml ? <div className="post-body post-body-scrollable" style={{ marginTop: '8px', marginBottom: '8px' }} dangerouslySetInnerHTML={{ __html: p.bodyHtml }} /> : null}
+                    {p.is_private ? (
+                      <span className="muted" style={{ fontSize: 11, marginTop: '3px', display: 'inline-block' }}>
+                        🔒 Members-only
+                      </span>
+                    ) : null}
+                    {!condensed && p.bodyHtml ? <div className="post-body post-body-scrollable" style={{ marginTop: '6px', marginBottom: '6px' }} dangerouslySetInnerHTML={{ __html: p.bodyHtml }} /> : null}
                   </a>
                 );
               };

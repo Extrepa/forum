@@ -146,14 +146,22 @@ export async function POST(request, { params }) {
 
   const finalTitle = title || (type === 'bugs' ? 'Bug report' : 'Untitled');
 
+  const now = Date.now();
   try {
     await db
-      .prepare('UPDATE posts SET title = ?, body = ?, image_key = ?, is_private = ?, visibility_scope = ?, section_scope = ?, updated_at = ? WHERE id = ?')
-      .bind(finalTitle, body || null, imageKey, isPrivate, visibilityScope, sectionScope, Date.now(), id)
+      .prepare('UPDATE posts SET title = ?, body = ?, image_key = ?, is_private = ?, visibility_scope = ?, section_scope = ?, updated_at = ?, edited_at = ?, updated_by_user_id = ? WHERE id = ?')
+      .bind(finalTitle, body || null, imageKey, isPrivate, visibilityScope, sectionScope, now, now, user.id, id)
       .run();
   } catch (e) {
-    redirectUrl.searchParams.set('error', 'notready');
-    return NextResponse.redirect(redirectUrl, 303);
+    try {
+      await db
+        .prepare('UPDATE posts SET title = ?, body = ?, image_key = ?, is_private = ?, visibility_scope = ?, section_scope = ?, updated_at = ? WHERE id = ?')
+        .bind(finalTitle, body || null, imageKey, isPrivate, visibilityScope, sectionScope, now, id)
+        .run();
+    } catch (e2) {
+      redirectUrl.searchParams.set('error', 'notready');
+      return NextResponse.redirect(redirectUrl, 303);
+    }
   }
 
   if (isAdminUser(user) && existing.author_user_id !== user.id) {

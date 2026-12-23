@@ -6,7 +6,9 @@ import { getSessionUser } from '../../lib/auth';
 import { isAdminUser } from '../../lib/admin';
 import NewPostModalButton from '../../components/NewPostModalButton';
 import ShowHiddenToggleButton from '../../components/ShowHiddenToggleButton';
+import FeedSortMenu from '../../components/FeedSortMenu';
 import { getSectionHiddenCount } from '../../lib/hiddenCount';
+import { attachEditActivity } from '../../lib/activityMeta';
 import MusicPostForm from '../../components/MusicPostForm';
 import { redirect } from 'next/navigation';
 
@@ -14,6 +16,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function MusicPage({ searchParams }) {
   const resolvedSearchParams = (await searchParams) || {};
+  const sortMode = ['recent', 'hot', 'top'].includes(resolvedSearchParams?.sort) ? resolvedSearchParams.sort : 'recent';
   const user = await getSessionUser();
   const isAdmin = isAdminUser(user);
   const showHidden = isAdmin && resolvedSearchParams?.showHidden === '1';
@@ -21,6 +24,12 @@ export default async function MusicPage({ searchParams }) {
   const hiddenCount = isAdmin ? await getSectionHiddenCount(db, 'music') : 0;
   let results = [];
   const hiddenFilter = showHidden ? '' : 'AND (music_posts.is_hidden = 0 OR music_posts.is_hidden IS NULL)';
+  const orderClause =
+    sortMode === 'top'
+      ? 'ORDER BY is_pinned DESC, like_count DESC, comment_count DESC, music_posts.created_at DESC'
+      : sortMode === 'hot'
+        ? 'ORDER BY is_pinned DESC, last_activity_at DESC, comment_count DESC'
+        : 'ORDER BY is_pinned DESC, music_posts.created_at DESC';
   try {
     const out = await db
       .prepare(
@@ -41,7 +50,7 @@ export default async function MusicPage({ searchParams }) {
          WHERE music_posts.moved_to_id IS NULL
            ${hiddenFilter}
            AND (music_posts.is_deleted = 0 OR music_posts.is_deleted IS NULL)
-         ORDER BY is_pinned DESC, music_posts.created_at DESC
+         ${orderClause}
          LIMIT 50`
       )
       .all();
@@ -114,6 +123,7 @@ export default async function MusicPage({ searchParams }) {
     });
   }
 
+  await attachEditActivity(db, 'music_posts', results);
   // Pre-render markdown and embed info for server component
   const posts = results.map(row => ({
     ...row,
@@ -145,6 +155,7 @@ export default async function MusicPage({ searchParams }) {
     <>
       <MusicClient headerActions={
           <>
+            <FeedSortMenu sortMode={sortMode} basePath={showHidden ? '/music?showHidden=1' : '/music'} />
             {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} /> : null}
             {user ? (
 

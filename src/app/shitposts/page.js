@@ -4,6 +4,7 @@ import { getSessionUser } from '../../lib/auth';
 import { isAdminUser } from '../../lib/admin';
 import NewPostModalButton from '../../components/NewPostModalButton';
 import ShowHiddenToggleButton from '../../components/ShowHiddenToggleButton';
+import FeedSortMenu from '../../components/FeedSortMenu';
 import { getSectionHiddenCount } from '../../lib/hiddenCount';
 import PostForm from '../../components/PostForm';
 import { redirect } from 'next/navigation';
@@ -12,6 +13,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function ShitpostsPage({ searchParams }) {
   const resolvedSearchParams = (await searchParams) || {};
+  const sortMode = ['recent', 'hot', 'top'].includes(resolvedSearchParams?.sort) ? resolvedSearchParams.sort : 'recent';
   const user = await getSessionUser();
   if (!user) {
     redirect('/');
@@ -23,6 +25,12 @@ export default async function ShitpostsPage({ searchParams }) {
   let results = [];
   const hiddenFilter = showHidden ? '' : 'AND (forum_threads.is_hidden = 0 OR forum_threads.is_hidden IS NULL)';
   const baseFilters = `${hiddenFilter} AND (forum_threads.is_deleted = 0 OR forum_threads.is_deleted IS NULL)`;
+  const orderClause =
+    sortMode === 'top'
+      ? 'ORDER BY like_count DESC, reply_count DESC, forum_threads.created_at DESC'
+      : sortMode === 'hot'
+        ? 'ORDER BY last_activity_at DESC, reply_count DESC'
+        : 'ORDER BY forum_threads.created_at DESC';
   try {
     const out = await db
       .prepare(
@@ -39,7 +47,7 @@ export default async function ShitpostsPage({ searchParams }) {
          WHERE forum_threads.is_shitpost = 1
            AND forum_threads.moved_to_id IS NULL
            ${baseFilters}
-         ORDER BY forum_threads.created_at DESC
+         ${orderClause}
          LIMIT 50`
       )
       .all();
@@ -160,6 +168,7 @@ export default async function ShitpostsPage({ searchParams }) {
     <>
       <ShitpostsClient headerActions={
           <>
+            <FeedSortMenu sortMode={sortMode} basePath={showHidden ? '/shitposts?showHidden=1' : '/shitposts'} />
             {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} /> : null}
             {user ? (
 

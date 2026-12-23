@@ -34,8 +34,7 @@ export default function PostForm({
   return (
     <form action={action} method="post" encType="multipart/form-data">
       <label>
-        <div className="muted">{titleLabel}</div>
-        <input name="title" placeholder={titleLabel || 'Title'} required={titleRequired} defaultValue={initialData?.title || ''} />
+        <input name="title" aria-label={titleLabel || 'Post title'} placeholder={titleLabel || 'Post title'} required={titleRequired} defaultValue={initialData?.title || ''} />
       </label>
       {showDate ? (
         <>
@@ -85,8 +84,8 @@ export default function PostForm({
         </label>
       ) : null}
       <ComposerBody
-        label={bodyLabel}
-        placeholder={bodyLabel || 'Share the details...'}
+        label=""
+        placeholder={bodyLabel || 'Share your thoughts...'}
         required={bodyRequired}
         defaultValue={initialData?.body || initialData?.details || ''}
         bodyRef={bodyRef}

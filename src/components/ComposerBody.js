@@ -38,7 +38,7 @@ export default function ComposerBody({
   placeholder,
   required = false,
   defaultValue = '',
-  minHeight = 220,
+  minHeight,
   bodyRef,
   componentRef,
   allowImages = true,
@@ -59,6 +59,7 @@ export default function ComposerBody({
   const [mode, setMode] = useState('write'); // 'write' | 'arrange' | 'preview'
   const [blocks, setBlocks] = useState([]);
   const [colorsOpen, setColorsOpen] = useState(false);
+  const [formatOpen, setFormatOpen] = useState(false);
   const [textUploading, setTextUploading] = useState(0);
   const [arrangeUploading, setArrangeUploading] = useState(0);
   const [error, setError] = useState('');
@@ -450,7 +451,7 @@ export default function ComposerBody({
 
       <div className="composer-body__header">
         <div className="composer-body__header-left">
-          <span className="muted composer-body__label">{label}</span>
+          {label ? <span className="muted composer-body__label">{label}</span> : null}
           {headerExtra && mode === 'write' ? headerExtra : null}
           <button
             type="button"
@@ -500,34 +501,15 @@ export default function ComposerBody({
 
       {mode === 'write' ? (
         <div className="formatting-toolbar">
-          <button type="button" title="Bold" onClick={() => apply('**', '**')}>B</button>
-          <button type="button" title="Italic" onClick={() => apply('*', '*')}>I</button>
-          <button type="button" title="Underline" onClick={() => apply('<u>', '</u>')}>U</button>
-          <button type="button" title="Bullet list" onClick={() => apply('\n- ', '')}>-</button>
-          <button type="button" title="Numbered list" onClick={() => apply('\n1. ', '')}>1.</button>
-          <button type="button" title="Quote" onClick={() => apply('\n> ', '')}>&gt;</button>
-          <button type="button" title="Inline code" onClick={() => apply('`', '`')}>`</button>
-          <button type="button" title="Code block" onClick={() => apply('\n```\n', '\n```\n')}>```</button>
-          <button type="button" title="Heading 2" onClick={() => apply('## ', '')}>H2</button>
-          <button type="button" title="Heading 3" onClick={() => apply('### ', '')}>H3</button>
-          <button type="button" title="Link" onClick={() => apply('[text](', ')')}>[]</button>
-          <button type="button" title="Highlight" onClick={() => apply('<mark>', '</mark>')}>HL</button>
           <button
             type="button"
-            title="Colors"
-            onClick={() => setColorsOpen((v) => !v)}
-            aria-expanded={colorsOpen ? 'true' : 'false'}
+            className={`composer-format-toggle${formatOpen ? ' is-open' : ''}`}
+            title="Toggle text formatting buttons"
+            aria-expanded={formatOpen ? 'true' : 'false'}
+            onClick={() => setFormatOpen((v) => !v)}
           >
-            Clr
+            Aa {formatOpen ? '▴' : '▾'}
           </button>
-          {colorsOpen ? (
-            <span className="color-palette">
-              <button type="button" title="Pink" onClick={() => { apply('<span class="text-pink">', '</span>'); setColorsOpen(false); }}>P</button>
-              <button type="button" title="Blue" onClick={() => { apply('<span class="text-blue">', '</span>'); setColorsOpen(false); }}>B</button>
-              <button type="button" title="Green" onClick={() => { apply('<span class="text-green">', '</span>'); setColorsOpen(false); }}>G</button>
-              <button type="button" title="Muted" onClick={() => { apply('<span class="text-muted">', '</span>'); setColorsOpen(false); }}>M</button>
-            </span>
-          ) : null}
           {allowImages ? (
             <button
               type="button"
@@ -537,6 +519,38 @@ export default function ComposerBody({
             >
               + Image
             </button>
+          ) : null}
+          {formatOpen ? (
+            <>
+              <button type="button" title="Bold" onClick={() => apply('**', '**')}>B</button>
+              <button type="button" title="Italic" onClick={() => apply('*', '*')}>I</button>
+              <button type="button" title="Underline" onClick={() => apply('<u>', '</u>')}>U</button>
+              <button type="button" title="Bullet list" onClick={() => apply('\n- ', '')}>-</button>
+              <button type="button" title="Numbered list" onClick={() => apply('\n1. ', '')}>1.</button>
+              <button type="button" title="Quote" onClick={() => apply('\n> ', '')}>&gt;</button>
+              <button type="button" title="Inline code" onClick={() => apply('`', '`')}>`</button>
+              <button type="button" title="Code block" onClick={() => apply('\n```\n', '\n```\n')}>```</button>
+              <button type="button" title="Heading 2" onClick={() => apply('## ', '')}>H2</button>
+              <button type="button" title="Heading 3" onClick={() => apply('### ', '')}>H3</button>
+              <button type="button" title="Link" onClick={() => apply('[text](', ')')}>[]</button>
+              <button type="button" title="Highlight" onClick={() => apply('<mark>', '</mark>')}>HL</button>
+              <button
+                type="button"
+                title="Colors"
+                onClick={() => setColorsOpen((v) => !v)}
+                aria-expanded={colorsOpen ? 'true' : 'false'}
+              >
+                Clr
+              </button>
+              {colorsOpen ? (
+                <span className="color-palette">
+                  <button type="button" title="Pink" onClick={() => { apply('<span class="text-pink">', '</span>'); setColorsOpen(false); }}>P</button>
+                  <button type="button" title="Blue" onClick={() => { apply('<span class="text-blue">', '</span>'); setColorsOpen(false); }}>B</button>
+                  <button type="button" title="Green" onClick={() => { apply('<span class="text-green">', '</span>'); setColorsOpen(false); }}>G</button>
+                  <button type="button" title="Muted" onClick={() => { apply('<span class="text-muted">', '</span>'); setColorsOpen(false); }}>M</button>
+                </span>
+              ) : null}
+            </>
           ) : null}
         </div>
       ) : null}
@@ -565,7 +579,7 @@ export default function ComposerBody({
           allowImageDrop={allowImages}
           onUploadingChange={setTextUploading}
           onMarkdownDrop={allowMarkdownImport ? handleMarkdownDrop : undefined}
-          style={{ minHeight }}
+          style={minHeight ? { minHeight } : undefined}
         />
       </div>
 

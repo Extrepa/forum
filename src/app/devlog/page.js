@@ -5,7 +5,9 @@ import { isAdminUser } from '../../lib/admin';
 import { getSessionUser } from '../../lib/auth';
 import NewPostModalButton from '../../components/NewPostModalButton';
 import ShowHiddenToggleButton from '../../components/ShowHiddenToggleButton';
+import FeedSortMenu from '../../components/FeedSortMenu';
 import { getSectionHiddenCount } from '../../lib/hiddenCount';
+import { attachEditActivity } from '../../lib/activityMeta';
 import DevLogForm from '../../components/DevLogForm';
 import { redirect } from 'next/navigation';
 
@@ -13,6 +15,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function DevLogPage({ searchParams }) {
   const resolvedSearchParams = (await searchParams) || {};
+  const sortMode = ['recent', 'hot', 'top'].includes(resolvedSearchParams?.sort) ? resolvedSearchParams.sort : 'recent';
   const user = await getSessionUser();
   const isAdmin = isAdminUser(user);
   const showHidden = isAdmin && resolvedSearchParams?.showHidden === '1';
@@ -22,6 +25,12 @@ export default async function DevLogPage({ searchParams }) {
   let results = [];
   let dbUnavailable = false;
   const hiddenFilter = showHidden ? '' : 'AND (dev_logs.is_hidden = 0 OR dev_logs.is_hidden IS NULL)';
+  const orderClause =
+    sortMode === 'top'
+      ? 'ORDER BY is_pinned DESC, like_count DESC, comment_count DESC, dev_logs.created_at DESC'
+      : sortMode === 'hot'
+        ? 'ORDER BY is_pinned DESC, last_activity_at DESC, comment_count DESC'
+        : 'ORDER BY is_pinned DESC, dev_logs.created_at DESC';
   try {
     const out = await db
       .prepare(
@@ -40,7 +49,7 @@ export default async function DevLogPage({ searchParams }) {
          WHERE 1 = 1
            ${hiddenFilter}
            AND (dev_logs.is_deleted = 0 OR dev_logs.is_deleted IS NULL)
-         ORDER BY is_pinned DESC, dev_logs.created_at DESC
+         ${orderClause}
          LIMIT 50`
       )
       .all();
@@ -112,6 +121,7 @@ export default async function DevLogPage({ searchParams }) {
     });
   }
 
+  await attachEditActivity(db, 'dev_logs', results);
   const logs = results.map((row) => ({
     ...row,
     is_locked: row.is_locked || 0,
@@ -139,14 +149,17 @@ export default async function DevLogPage({ searchParams }) {
   return (
     <>
       <DevLogClient headerActions={
-          isAdmin ? (
-            <>
-              <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} />
-              <NewPostModalButton label="New Development Post" title="New Development Post" variant="wide">
-                <DevLogForm />
-              </NewPostModalButton>
-            </>
-          ) : null
+          <>
+            <FeedSortMenu sortMode={sortMode} basePath={showHidden ? '/devlog?showHidden=1' : '/devlog'} />
+            {isAdmin ? (
+              <>
+                <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} />
+                <NewPostModalButton label="New Post" title="New Development Post" variant="wide">
+                  <DevLogForm />
+                </NewPostModalButton>
+              </>
+            ) : null}
+          </>
         } logs={logs} notice={notice} />
     </>
   );

@@ -74,6 +74,8 @@ export default function MusicClient({ posts, notice , headerActions}) {
                       likes={row.like_count || 0}
                       createdAt={row.created_at}
                       lastActivity={row.last_activity_at || row.created_at}
+                      lastActivityLabel={row.last_activity_label || null}
+                      lastActivityBy={row.last_activity_by || null}
                       titleHref={`/music/${row.id}`}
                       showTitleLink={false}
                     />

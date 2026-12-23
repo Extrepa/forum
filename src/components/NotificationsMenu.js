@@ -124,7 +124,17 @@ export default function NotificationsMenu({
   const router = useRouter();
   const [deletingNotificationId, setDeletingNotificationId] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [filterTab, setFilterTab] = useState('all'); // 'all' | 'unread' | 'social' | 'admin'
+  const [confirmClear, setConfirmClear] = useState(false);
   const hasItems = items && items.length > 0;
+  const ADMIN_TYPES = new Set(['admin_signup', 'new_visitor', 'admin_post', 'admin_event', 'broadcast', 'test']);
+  const hasAdminItems = Boolean(items?.some((n) => ADMIN_TYPES.has(n.type)));
+  const filteredItems = (items || []).filter((n) => {
+    if (filterTab === 'unread') return !n.read_at;
+    if (filterTab === 'social') return !ADMIN_TYPES.has(n.type);
+    if (filterTab === 'admin') return ADMIN_TYPES.has(n.type);
+    return true;
+  });
   const panelButtonStyle = {
     fontSize: '11px',
     padding: '6px 11px',
@@ -139,9 +149,12 @@ export default function NotificationsMenu({
   };
   const handleClearAll = async () => {
     if (!hasItems) return;
-    if (typeof window !== 'undefined') {
-      if (!window.confirm('Are you sure?')) return;
+    if (!confirmClear) {
+      setConfirmClear(true);
+      window.setTimeout(() => setConfirmClear(false), 3500);
+      return;
     }
+    setConfirmClear(false);
     if (onClearAll) {
       await onClearAll();
     }
@@ -264,15 +277,68 @@ export default function NotificationsMenu({
           >
             Mark read
           </button>
+          <button
+            type="button"
+            onClick={handleClearAll}
+            disabled={!hasItems}
+            title={confirmClear ? 'Tap again to clear all notifications' : 'Clear all notifications'}
+            style={{
+              fontSize: '10px',
+              padding: '4px 7px',
+              borderRadius: 999,
+              border: `1px solid ${confirmClear ? 'rgba(255, 107, 107, 0.72)' : 'rgba(255, 107, 107, 0.28)'}`,
+              background: confirmClear ? 'rgba(255, 82, 82, 0.24)' : 'rgba(2, 7, 10, 0.35)',
+              color: confirmClear ? '#ffffff' : '#ffb0b0',
+              opacity: hasItems ? 1 : 0.45,
+              cursor: hasItems ? 'pointer' : 'not-allowed',
+              boxShadow: 'none',
+            }}
+          >
+            {confirmClear ? 'Confirm clear?' : 'Clear'}
+          </button>
         </div>
       </div>
 
+      {hasItems ? (
+        <div role="tablist" aria-label="Filter notifications" style={{ display: 'flex', gap: '4px', marginBottom: '8px', flexWrap: 'wrap' }}>
+          {[
+            { id: 'all', label: 'All' },
+            { id: 'unread', label: 'Unread' },
+            { id: 'social', label: 'Activity' },
+            ...(hasAdminItems ? [{ id: 'admin', label: 'Admin' }] : []),
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={filterTab === tab.id}
+              onClick={() => setFilterTab(tab.id)}
+              style={{
+                fontSize: '10px',
+                fontWeight: 600,
+                padding: '3px 8px',
+                borderRadius: 999,
+                border: `1px solid ${filterTab === tab.id ? 'var(--errl-accent, #34e1ff)' : 'rgba(52, 225, 255, 0.2)'}`,
+                background: filterTab === tab.id ? 'rgba(52, 225, 255, 0.16)' : 'rgba(2, 7, 10, 0.35)',
+                color: filterTab === tab.id ? '#ffffff' : 'var(--muted)',
+                cursor: 'pointer',
+                boxShadow: 'none',
+              }}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
       <div style={{ flex: '0 1 auto', overflowY: 'auto', overflowX: 'hidden', maxHeight: 'clamp(140px, calc(100dvh - 190px), 560px)', marginBottom: '10px', position: 'relative', zIndex: 1 }}>
-        {!hasItems ? (
-          <div className="muted" style={{ padding: '12px 10px', textAlign: 'center', overflowWrap: 'break-word', wordWrap: 'break-word', lineHeight: '1.4', fontSize: '12px' }}>No notifications yet.</div>
+        {filteredItems.length === 0 ? (
+          <div className="muted" style={{ padding: '12px 10px', textAlign: 'center', overflowWrap: 'break-word', wordWrap: 'break-word', lineHeight: '1.4', fontSize: '12px' }}>
+            {hasItems ? 'Nothing in this filter.' : 'No notifications yet.'}
+          </div>
         ) : (
           <div className="list" style={{ display: 'flex', flexDirection: 'column', gap: 0, borderRadius: '12px', border: '1px solid rgba(52, 225, 255, 0.24)', overflow: 'hidden', background: 'rgba(2, 5, 10, 0.72)' }}>
-            {items.map((n, index) => {
+            {filteredItems.map((n, index) => {
               const isUnread = !n.read_at;
               const isLastItem = index === items.length - 1;
               let href = '#';
@@ -506,28 +572,6 @@ export default function NotificationsMenu({
             }}
           >
             Messages
-          </button>
-        <button
-            type="button"
-            onClick={handleClearAll}
-            disabled={!hasItems}
-            style={{
-              ...panelButtonStyle,
-              cursor: hasItems ? 'pointer' : 'not-allowed',
-              opacity: hasItems ? 1 : 0.45,
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.borderColor = 'rgba(255, 52, 245, 0.55)';
-              e.currentTarget.style.color = 'var(--ink)';
-              e.currentTarget.style.background = 'rgba(13, 51, 68, 0.45)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.borderColor = 'rgba(52, 225, 255, 0.28)';
-              e.currentTarget.style.color = 'var(--muted)';
-              e.currentTarget.style.background = 'rgba(2, 7, 10, 0.45)';
-            }}
-          >
-            Clear
           </button>
         </div>
         <button 

@@ -10,13 +10,17 @@ const SORT_OPTIONS = [
   { id: 'top', label: 'Top', desc: 'Most liked & discussed' },
 ];
 
-export default function FeedSortMenu({ sortMode = 'recent' }) {
+export default function FeedSortMenu({ sortMode = 'recent', basePath = '/feed', label = 'Sort' }) {
   const [open, setOpen] = useState(false);
   const [coords, setCoords] = useState(null);
   const triggerRef = useRef(null);
   const popoverRef = useRef(null);
 
   const active = SORT_OPTIONS.find((opt) => opt.id === sortMode) || SORT_OPTIONS[0];
+  const buildHref = (id) => {
+    const sep = basePath.includes('?') ? '&' : '?';
+    return `${basePath}${sep}sort=${encodeURIComponent(id)}`;
+  };
 
   const updateCoords = () => {
     const btn = triggerRef.current;
@@ -89,7 +93,7 @@ export default function FeedSortMenu({ sortMode = 'recent' }) {
                 return (
                   <Link
                     key={opt.id}
-                    href={`/feed?sort=${opt.id}`}
+                    href={buildHref(opt.id)}
                     prefetch={false}
                     role="menuitemradio"
                     aria-checked={isActive}

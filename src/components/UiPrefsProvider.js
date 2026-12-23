@@ -2,6 +2,9 @@
 
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 
+const AVATAR_FRAME_KEY = 'errl_avatar_frame_mode_v1';
+const VALID_AVATAR_FRAMES = new Set(['ring', 'glow', 'minimal']);
+
 const UiPrefsContext = createContext({
   loreEnabled: false,
   setLoreEnabled: () => {},
@@ -11,6 +14,8 @@ const UiPrefsContext = createContext({
   setUiBorderColor: () => {},
   uiInvertColors: false,
   setUiInvertColors: () => {},
+  avatarFrameMode: 'ring',
+  setAvatarFrameMode: () => {},
   refresh: async () => {}
 });
 
@@ -25,6 +30,24 @@ export function UiPrefsProvider({
   const [uiColorMode, setUiColorMode] = useState(initialColorMode);
   const [uiBorderColor, setUiBorderColor] = useState(initialBorderColor);
   const [uiInvertColors, setUiInvertColors] = useState(!!initialInvertColors);
+  const [avatarFrameMode, setAvatarFrameModeState] = useState('ring');
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(AVATAR_FRAME_KEY);
+      if (saved && VALID_AVATAR_FRAMES.has(saved)) {
+        setAvatarFrameModeState(saved);
+      }
+    } catch (_) {}
+  }, []);
+
+  const setAvatarFrameMode = (next) => {
+    const valid = VALID_AVATAR_FRAMES.has(next) ? next : 'ring';
+    setAvatarFrameModeState(valid);
+    try {
+      window.localStorage.setItem(AVATAR_FRAME_KEY, valid);
+    } catch (_) {}
+  };
 
   useEffect(() => {
     setLoreEnabled(!!initialLoreEnabled);
@@ -37,12 +60,13 @@ export function UiPrefsProvider({
     const root = document.documentElement;
     root.setAttribute('data-ui-color-mode', uiColorMode.toString());
     root.setAttribute('data-ui-invert', uiInvertColors.toString());
+    root.setAttribute('data-avatar-frame-mode', avatarFrameMode);
     if (uiBorderColor) {
       root.style.setProperty('--ui-border-color', uiBorderColor);
     } else {
       root.style.removeProperty('--ui-border-color');
     }
-  }, [uiColorMode, uiInvertColors, uiBorderColor]);
+  }, [uiColorMode, uiInvertColors, uiBorderColor, avatarFrameMode]);
 
   const refresh = async () => {
     try {
@@ -64,8 +88,9 @@ export function UiPrefsProvider({
     uiColorMode, setUiColorMode,
     uiBorderColor, setUiBorderColor,
     uiInvertColors, setUiInvertColors,
+    avatarFrameMode, setAvatarFrameMode,
     refresh 
-  }), [loreEnabled, uiColorMode, uiBorderColor, uiInvertColors]);
+  }), [loreEnabled, uiColorMode, uiBorderColor, uiInvertColors, avatarFrameMode]);
 
   return <UiPrefsContext.Provider value={value}>{children}</UiPrefsContext.Provider>;
 }

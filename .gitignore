@@ -11,3 +11,4 @@ yarn-error.log*
 .npm/
 .DS_Store
 .wrangler
+test-results/

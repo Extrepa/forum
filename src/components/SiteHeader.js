@@ -6,12 +6,19 @@ import Link from 'next/link';
 import HeaderSetupBanner from './HeaderSetupBanner';
 import ForumLogo from './ForumLogo';
 import AvatarImage from './AvatarImage';
+import ErrlFaceSvg from './ErrlFaceSvg';
 import NotificationsMenu from './NotificationsMenu';
 import GlobalNewPostButton from './GlobalNewPostButton';
 import Username from './Username';
 import { useUiPrefs } from './UiPrefsProvider';
 import { getForumStrings } from '../lib/forum-texts';
 import { subscribeMediaQuery } from '../lib/mediaQueryListener';
+import {
+  FX_INTENSITY_TIERS,
+  applyIntensityTier,
+  detectCurrentIntensityTier,
+} from '../lib/fxIntensityPresets';
+import { BORDER_FX_EVENT } from './ForumBorderFxHost';
 
 function isActivePath(pathname, href) {
   if (!pathname) return false;
@@ -62,6 +69,8 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileSearchValue, setMobileSearchValue] = useState('');
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [drawerPulse, setDrawerPulse] = useState(null);
+  const [drawerIntensity, setDrawerIntensity] = useState('ambient');
 
   const mobileDrawerRef = useRef(null);
   const mobileScrollerRef = useRef(null);
@@ -120,6 +129,31 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [navDisabled, refreshNotifications]);
+
+  useEffect(() => {
+    const syncIntensity = () => setDrawerIntensity(detectCurrentIntensityTier());
+    syncIntensity();
+    window.addEventListener('errl:fx-changed', syncIntensity);
+    window.addEventListener(BORDER_FX_EVENT, syncIntensity);
+    return () => {
+      window.removeEventListener('errl:fx-changed', syncIntensity);
+      window.removeEventListener(BORDER_FX_EVENT, syncIntensity);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!mobileMenuOpen || drawerPulse) return undefined;
+    let cancelled = false;
+    fetch('/api/public/pulse')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data && data.ok) setDrawerPulse(data);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [mobileMenuOpen, drawerPulse]);
 
   useEffect(() => {
     setLibraryOpen(false);
@@ -996,19 +1030,29 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                         />
                       </span>
                     ) : (
-                      <span className="mobile-nav-mini__avatar-fallback" aria-hidden="true">
-                        {String(user.username).charAt(0).toUpperCase() || 'E'}
+                      <span className="mobile-nav-mini__avatar-wrap mobile-nav-mini__avatar-wrap--svg" aria-hidden="true">
+                        <ErrlFaceSvg size={30} />
                       </span>
                     )}
                     <div className="mobile-nav-mini__body">
-                      <span className="mobile-nav-mini__hi">
-                        Hi,{' '}
-                        <Username
-                          name={user.username}
-                          preferredColorIndex={user.preferred_username_color_index}
-                          className="mobile-nav-mini__name"
-                        />
-                      </span>
+                      <div className="mobile-nav-mini__top">
+                        <span className="mobile-nav-mini__hi">
+                          Hi,{' '}
+                          <Username
+                            name={user.username}
+                            preferredColorIndex={user.preferred_username_color_index}
+                            className="mobile-nav-mini__name"
+                          />
+                        </span>
+                        <button
+                          type="button"
+                          className="mobile-nav-mini__signout"
+                          onClick={handleSignOut}
+                          disabled={signingOut}
+                        >
+                          {signingOut ? '…' : 'Sign out'}
+                        </button>
+                      </div>
                       <div className="mobile-nav-mini__links">
                         <Link
                           href={`/profile/${encodeURIComponent(user.username)}`}
@@ -1037,7 +1081,9 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                   </div>
                 ) : (
                   <div className="mobile-nav-mini mobile-nav-mini--guest">
-                    <span className="mobile-nav-mini__avatar-fallback" aria-hidden="true">E</span>
+                    <span className="mobile-nav-mini__avatar-wrap mobile-nav-mini__avatar-wrap--svg" aria-hidden="true">
+                      <ErrlFaceSvg size={30} />
+                    </span>
                     <div className="mobile-nav-mini__body">
                       <span className="mobile-nav-mini__hi">Welcome to Errl Forum</span>
                       <div className="mobile-nav-mini__links">
@@ -1069,58 +1115,70 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
 
               <div className="mobile-nav-drawer__body">
                 <section className="mobile-nav-group mobile-nav-group--core">
-                  <h3 className="mobile-nav-group__title">Portal</h3>
-                  <div className="mobile-nav-grid">
-                    <a href="https://errl.wtf/" className="mobile-nav-card">
-                      <span className="mobile-nav-card__row">
-                        <span className="mobile-nav-card__title">Home</span>
-                        <span className="mobile-nav-card__ext" aria-hidden="true">↗</span>
-                      </span>
-                      <span className="mobile-nav-card__desc">Cosmic landing &amp; Phone</span>
-                    </a>
-                    <a href="https://errl.wtf/gallery/" className="mobile-nav-card">
-                      <span className="mobile-nav-card__row">
-                        <span className="mobile-nav-card__title">Gallery</span>
-                        <span className="mobile-nav-card__ext" aria-hidden="true">↗</span>
-                      </span>
-                      <span className="mobile-nav-card__desc">315 works · 8 collections</span>
-                    </a>
-                    <button
-                      type="button"
-                      className={`mobile-nav-card mobile-nav-card--expand ${mobileStudioOpen ? 'is-open' : ''}`}
-                      aria-expanded={mobileStudioOpen ? 'true' : 'false'}
-                      onClick={() => {
-                        setMobileStudioOpen((prev) => {
-                          const next = !prev;
-                          if (next) {
-                            window.requestAnimationFrame(() => scrollFoldIntoView(mobileStudioRef.current));
-                          }
-                          return next;
-                        });
-                      }}
-                    >
-                      <span className="mobile-nav-card__row">
-                        <span className="mobile-nav-card__title">Studio</span>
-                        <span className="mobile-nav-card__caret" aria-hidden="true">▾</span>
-                      </span>
-                      <span className="mobile-nav-card__desc">Tools, Designer &amp; toys</span>
-                    </button>
-                    <a href="https://errl.wtf/about/" className="mobile-nav-card">
-                      <span className="mobile-nav-card__row">
-                        <span className="mobile-nav-card__title">About</span>
-                        <span className="mobile-nav-card__ext" aria-hidden="true">↗</span>
-                      </span>
-                      <span className="mobile-nav-card__desc">Errl lore &amp; continuum</span>
-                    </a>
-                  </div>
-                  {mobileStudioOpen ? (
-                    <div className="mobile-nav-studio-inline" ref={mobileStudioRef}>
-                      <a href="https://errl.wtf/studio/" className="mobile-nav-pill-link">Studio Hub ↗</a>
-                      <a href="https://errl.wtf/errl-designer/" className="mobile-nav-pill-link">Errl Designer ↗</a>
-                      <a href="https://errl.wtf/studio/bubble-blitz/" className="mobile-nav-pill-link">Bubble Blitz ↗</a>
-                      <a href="https://errl.wtf/studio/limewire-simulator/" className="mobile-nav-pill-link">LimeWire ↗</a>
+                  <details
+                    className="mobile-nav-fold mobile-nav-fold--portal"
+                    onToggle={(e) => {
+                      if (e.currentTarget.open) scrollFoldIntoView(e.currentTarget);
+                    }}
+                  >
+                    <summary className="mobile-nav-fold__summary">
+                      <span className="mobile-nav-fold__label">Portal</span>
+                      <span className="mobile-nav-fold__count">4</span>
+                    </summary>
+                    <div className="mobile-nav-fold__list">
+                      <div className="mobile-nav-grid">
+                        <a href="https://errl.wtf/" className="mobile-nav-card">
+                          <span className="mobile-nav-card__row">
+                            <span className="mobile-nav-card__title">Home</span>
+                            <span className="mobile-nav-card__ext" aria-hidden="true">↗</span>
+                          </span>
+                          <span className="mobile-nav-card__desc">Cosmic landing &amp; Phone</span>
+                        </a>
+                        <a href="https://errl.wtf/gallery/" className="mobile-nav-card">
+                          <span className="mobile-nav-card__row">
+                            <span className="mobile-nav-card__title">Gallery</span>
+                            <span className="mobile-nav-card__ext" aria-hidden="true">↗</span>
+                          </span>
+                          <span className="mobile-nav-card__desc">315 works · 8 collections</span>
+                        </a>
+                        <button
+                          type="button"
+                          className={`mobile-nav-card mobile-nav-card--expand ${mobileStudioOpen ? 'is-open' : ''}`}
+                          aria-expanded={mobileStudioOpen ? 'true' : 'false'}
+                          onClick={() => {
+                            setMobileStudioOpen((prev) => {
+                              const next = !prev;
+                              if (next) {
+                                window.requestAnimationFrame(() => scrollFoldIntoView(mobileStudioRef.current));
+                              }
+                              return next;
+                            });
+                          }}
+                        >
+                          <span className="mobile-nav-card__row">
+                            <span className="mobile-nav-card__title">Studio</span>
+                            <span className="mobile-nav-card__caret" aria-hidden="true">▾</span>
+                          </span>
+                          <span className="mobile-nav-card__desc">Tools, Designer &amp; toys</span>
+                        </button>
+                        <a href="https://errl.wtf/about/" className="mobile-nav-card">
+                          <span className="mobile-nav-card__row">
+                            <span className="mobile-nav-card__title">About</span>
+                            <span className="mobile-nav-card__ext" aria-hidden="true">↗</span>
+                          </span>
+                          <span className="mobile-nav-card__desc">Errl lore &amp; continuum</span>
+                        </a>
+                      </div>
+                      {mobileStudioOpen ? (
+                        <div className="mobile-nav-studio-inline" ref={mobileStudioRef}>
+                          <a href="https://errl.wtf/studio/" className="mobile-nav-pill-link">Studio Hub ↗</a>
+                          <a href="https://errl.wtf/errl-designer/" className="mobile-nav-pill-link">Errl Designer ↗</a>
+                          <a href="https://errl.wtf/studio/bubble-blitz/" className="mobile-nav-pill-link">Bubble Blitz ↗</a>
+                          <a href="https://errl.wtf/studio/limewire-simulator/" className="mobile-nav-pill-link">LimeWire ↗</a>
+                        </div>
+                      ) : null}
                     </div>
-                  ) : null}
+                  </details>
                 </section>
 
                 <section className="mobile-nav-group mobile-nav-group--community">
@@ -1183,6 +1241,123 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                     </div>
                   </details>
 
+                  {Array.isArray(drawerPulse?.latest) && drawerPulse.latest.length > 0 ? (
+                    <details
+                      className="mobile-nav-fold"
+                      onToggle={(e) => {
+                        if (e.currentTarget.open) scrollFoldIntoView(e.currentTarget);
+                      }}
+                    >
+                      <summary className="mobile-nav-fold__summary">
+                        <span className="mobile-nav-fold__label">Recent Forum Posts</span>
+                        <span className="mobile-nav-fold__count">
+                          {drawerPulse.latest.length === 1 ? '1 post' : `${drawerPulse.latest.length} posts`}
+                        </span>
+                      </summary>
+                      <div className="mobile-nav-fold__list mobile-nav-pulse-list">
+                        {drawerPulse.latest.slice(0, 5).map((item, idx) => {
+                          const relHref = String(item.url || '').replace(/^https?:\/\/forum\.errl\.wtf/, '') || '/';
+                          return (
+                            <Link
+                              key={`${relHref}-${idx}`}
+                              href={relHref}
+                              prefetch={false}
+                              className="mobile-nav-pulse-item"
+                              onClick={() => closeMobileDrawer()}
+                            >
+                              <span className="mobile-nav-pulse-item__title">{item.title}</span>
+                              <span className="mobile-nav-pulse-item__meta">
+                                {item.section} · by {item.author}
+                              </span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </details>
+                  ) : null}
+
+                  {drawerPulse?.stats ? (
+                    <details
+                      className="mobile-nav-fold"
+                      onToggle={(e) => {
+                        if (e.currentTarget.open) scrollFoldIntoView(e.currentTarget);
+                      }}
+                    >
+                      <summary className="mobile-nav-fold__summary">
+                        <span className="mobile-nav-fold__label">Community Activity</span>
+                        <span className="mobile-nav-fold__count">
+                          {(drawerPulse.stats.recentPosts24h || 0) + (drawerPulse.stats.recentReplies24h || 0)} · 24h
+                        </span>
+                      </summary>
+                      <div className="mobile-nav-fold__list mobile-nav-pulse-list">
+                        <div className="mobile-nav-pulse-stats">
+                          <div className="mobile-nav-pulse-stat">
+                            <strong>{drawerPulse.stats.members || 0}</strong>
+                            <span>Members</span>
+                          </div>
+                          <div className="mobile-nav-pulse-stat">
+                            <strong>{drawerPulse.stats.totalPosts || 0}</strong>
+                            <span>Posts</span>
+                          </div>
+                          <div className="mobile-nav-pulse-stat">
+                            <strong>{drawerPulse.stats.recentPosts24h || 0}p · {drawerPulse.stats.recentReplies24h || 0}r</strong>
+                            <span>Last 24h</span>
+                          </div>
+                        </div>
+                        {Array.isArray(drawerPulse.activity?.recentReplies) && drawerPulse.activity.recentReplies.length > 0 ? (
+                          drawerPulse.activity.recentReplies.slice(0, 3).map((rep, idx) => {
+                            const relHref = String(rep.url || '').replace(/^https?:\/\/forum\.errl\.wtf/, '') || '/';
+                            return (
+                              <Link
+                                key={`rep-${relHref}-${idx}`}
+                                href={relHref}
+                                prefetch={false}
+                                className="mobile-nav-pulse-item"
+                                onClick={() => closeMobileDrawer()}
+                              >
+                                <span className="mobile-nav-pulse-item__meta">
+                                  @{rep.author} {rep.kind === 'reply' ? 'replied on' : 'commented on'}
+                                </span>
+                                <span className="mobile-nav-pulse-item__title">{rep.postTitle}</span>
+                              </Link>
+                            );
+                          })
+                        ) : null}
+                      </div>
+                    </details>
+                  ) : null}
+
+                  {Array.isArray(drawerPulse?.upcomingEvents) && drawerPulse.upcomingEvents.length > 0 ? (
+                    <details
+                      className="mobile-nav-fold"
+                      onToggle={(e) => {
+                        if (e.currentTarget.open) scrollFoldIntoView(e.currentTarget);
+                      }}
+                    >
+                      <summary className="mobile-nav-fold__summary">
+                        <span className="mobile-nav-fold__label">Upcoming Events</span>
+                        <span className="mobile-nav-fold__count">{drawerPulse.upcomingEvents.length}</span>
+                      </summary>
+                      <div className="mobile-nav-fold__list mobile-nav-pulse-list">
+                        {drawerPulse.upcomingEvents.slice(0, 3).map((ev, idx) => {
+                          const relHref = String(ev.url || '').replace(/^https?:\/\/forum\.errl\.wtf/, '') || '/events';
+                          return (
+                            <Link
+                              key={`ev-${relHref}-${idx}`}
+                              href={relHref}
+                              prefetch={false}
+                              className="mobile-nav-pulse-item"
+                              onClick={() => closeMobileDrawer()}
+                            >
+                              <span className="mobile-nav-pulse-item__title">{ev.title}</span>
+                              {ev.section ? <span className="mobile-nav-pulse-item__meta">{ev.section}</span> : null}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </details>
+                  ) : null}
+
                   {isSignedIn ? (
                     <details
                       className="mobile-nav-fold"
@@ -1237,7 +1412,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                   {isSignedIn ? (
                     <details className="mobile-nav-style">
                       <summary className="mobile-nav-style__summary">
-                        Display style · {uiColorMode === 1 ? 'Mono' : uiColorMode === 2 ? 'Neon' : 'Rainbow'}
+                        Style · {uiColorMode === 1 ? 'Mono' : uiColorMode === 2 ? 'Neon' : 'Rainbow'} · {FX_INTENSITY_TIERS.find((t) => t.id === drawerIntensity)?.label || 'Custom'}
                       </summary>
                       <div className="mobile-nav-style__body">
                         <div className="mobile-nav-style__pills" role="group" aria-label="Site color style">
@@ -1271,6 +1446,36 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                               onChange={(e) => handleDrawerColorMode(2, e.target.value)}
                             />
                           ) : null}
+                        </div>
+                        <div className="mobile-nav-style__sublabel">FX Intensity</div>
+                        <div className="mobile-nav-style__pills" role="group" aria-label="Visual FX intensity">
+                          {FX_INTENSITY_TIERS.map((tier) => (
+                            <button
+                              key={tier.id}
+                              type="button"
+                              title={tier.desc}
+                              className={`mobile-nav-vibe-pill ${drawerIntensity === tier.id ? 'is-active' : ''}`}
+                              onClick={() => {
+                                applyIntensityTier(tier.id);
+                                setDrawerIntensity(tier.id);
+                              }}
+                            >
+                              {tier.label}
+                            </button>
+                          ))}
+                        </div>
+                        <div className="mobile-nav-style__links">
+                          <a href="https://errl.wtf/fx/hue-examples.html" className="mobile-nav-style__lab-link">
+                            Open Theme Lab ↗
+                          </a>
+                          <Link
+                            href="/account?tab=settings"
+                            prefetch={false}
+                            className="mobile-nav-style__lab-link"
+                            onClick={() => closeMobileDrawer()}
+                          >
+                            All FX Settings
+                          </Link>
                         </div>
                       </div>
                     </details>

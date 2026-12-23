@@ -96,20 +96,39 @@ export async function POST(request, { params }) {
     });
   }
 
+  const now = Date.now();
   if (imageKey) {
-    await db
-      .prepare(
-        'UPDATE projects SET title = ?, description = ?, status = ?, github_url = ?, demo_url = ?, image_key = ?, updates_enabled = ?, updated_at = ? WHERE id = ?'
-      )
-      .bind(title, description, status, githubUrl, demoUrl, imageKey, updatesEnabled, Date.now(), params.id)
-      .run();
+    try {
+      await db
+        .prepare(
+          'UPDATE projects SET title = ?, description = ?, status = ?, github_url = ?, demo_url = ?, image_key = ?, updates_enabled = ?, updated_at = ?, edited_at = ?, updated_by_user_id = ? WHERE id = ?'
+        )
+        .bind(title, description, status, githubUrl, demoUrl, imageKey, updatesEnabled, now, now, user.id, params.id)
+        .run();
+    } catch (_) {
+      await db
+        .prepare(
+          'UPDATE projects SET title = ?, description = ?, status = ?, github_url = ?, demo_url = ?, image_key = ?, updates_enabled = ?, updated_at = ? WHERE id = ?'
+        )
+        .bind(title, description, status, githubUrl, demoUrl, imageKey, updatesEnabled, now, params.id)
+        .run();
+    }
   } else {
-    await db
-      .prepare(
-        'UPDATE projects SET title = ?, description = ?, status = ?, github_url = ?, demo_url = ?, updates_enabled = ?, updated_at = ? WHERE id = ?'
-      )
-      .bind(title, description, status, githubUrl, demoUrl, updatesEnabled, Date.now(), params.id)
-      .run();
+    try {
+      await db
+        .prepare(
+          'UPDATE projects SET title = ?, description = ?, status = ?, github_url = ?, demo_url = ?, updates_enabled = ?, updated_at = ?, edited_at = ?, updated_by_user_id = ? WHERE id = ?'
+        )
+        .bind(title, description, status, githubUrl, demoUrl, updatesEnabled, now, now, user.id, params.id)
+        .run();
+    } catch (_) {
+      await db
+        .prepare(
+          'UPDATE projects SET title = ?, description = ?, status = ?, github_url = ?, demo_url = ?, updates_enabled = ?, updated_at = ? WHERE id = ?'
+        )
+        .bind(title, description, status, githubUrl, demoUrl, updatesEnabled, now, params.id)
+        .run();
+    }
   }
 
   if (isAdminUser(user)) {

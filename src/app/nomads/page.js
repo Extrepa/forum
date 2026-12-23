@@ -4,7 +4,9 @@ import { renderMarkdown } from '../../lib/markdown';
 import { isAdminUser, isDripNomad } from '../../lib/admin';
 import NewPostModalButton from '../../components/NewPostModalButton';
 import ShowHiddenToggleButton from '../../components/ShowHiddenToggleButton';
+import FeedSortMenu from '../../components/FeedSortMenu';
 import { getSectionHiddenCount } from '../../lib/hiddenCount';
+import { attachEditActivity } from '../../lib/activityMeta';
 import NomadContentComposer from '../../components/NomadContentComposer';
 import LoreClient from '../lore/LoreClient';
 import { POST_TYPE_KEYS } from '../../lib/contentTypes';
@@ -14,6 +16,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function NomadsPage({ searchParams }) {
   const resolvedSearchParams = (await searchParams) || {};
+  const sortMode = ['recent', 'hot', 'top'].includes(resolvedSearchParams?.sort) ? resolvedSearchParams.sort : 'recent';
   const user = await getSessionUser();
   if (!user) {
     redirect('/');
@@ -31,6 +34,12 @@ export default async function NomadsPage({ searchParams }) {
   let results = [];
   let dbUnavailable = false;
   const hiddenFilter = showHidden ? '' : 'AND (posts.is_hidden = 0 OR posts.is_hidden IS NULL)';
+  const orderClause =
+    sortMode === 'top'
+      ? 'ORDER BY is_pinned DESC, like_count DESC, comment_count DESC, posts.created_at DESC'
+      : sortMode === 'hot'
+        ? 'ORDER BY is_pinned DESC, last_activity_at DESC, comment_count DESC'
+        : 'ORDER BY is_pinned DESC, posts.created_at DESC';
   try {
     const out = await db
       .prepare(
@@ -51,7 +60,7 @@ export default async function NomadsPage({ searchParams }) {
            AND (posts.visibility_scope = 'nomads' OR posts.visibility_scope IS NULL)
            ${hiddenFilter}
            AND (posts.is_deleted = 0 OR posts.is_deleted IS NULL)
-         ORDER BY is_pinned DESC, posts.created_at DESC
+         ${orderClause}
          LIMIT 50`
       )
       .all();
@@ -100,6 +109,7 @@ export default async function NomadsPage({ searchParams }) {
     });
   }
 
+  await attachEditActivity(db, 'posts', results);
   const posts = results.map((row) => ({
     ...row,
     bodyHtml: row.body ? renderMarkdown(row.body) : null
@@ -126,6 +136,7 @@ export default async function NomadsPage({ searchParams }) {
         emptyLabel="No nomad posts yet."
         headerActions={
           <>
+            <FeedSortMenu sortMode={sortMode} basePath={showHidden ? '/nomads?showHidden=1' : '/nomads'} />
             {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} /> : null}
             {user ? (
 

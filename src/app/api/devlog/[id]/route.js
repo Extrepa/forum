@@ -100,28 +100,29 @@ export async function POST(request, { params }) {
     });
   }
 
+  const now = Date.now();
   if (imageKey) {
     try {
       await db
-        .prepare('UPDATE dev_logs SET title = ?, body = ?, image_key = ?, github_url = ?, demo_url = ?, links = ?, updated_at = ? WHERE id = ?')
-        .bind(title, body, imageKey, githubUrl, demoUrl, links, Date.now(), params.id)
+        .prepare('UPDATE dev_logs SET title = ?, body = ?, image_key = ?, github_url = ?, demo_url = ?, links = ?, updated_at = ?, edited_at = ?, updated_by_user_id = ? WHERE id = ?')
+        .bind(title, body, imageKey, githubUrl, demoUrl, links, now, now, user.id, params.id)
         .run();
     } catch (e) {
       await db
         .prepare('UPDATE dev_logs SET title = ?, body = ?, image_key = ?, updated_at = ? WHERE id = ?')
-        .bind(title, body, imageKey, Date.now(), params.id)
+        .bind(title, body, imageKey, now, params.id)
         .run();
     }
   } else {
     try {
       await db
-        .prepare('UPDATE dev_logs SET title = ?, body = ?, github_url = ?, demo_url = ?, links = ?, updated_at = ? WHERE id = ?')
-        .bind(title, body, githubUrl, demoUrl, links, Date.now(), params.id)
+        .prepare('UPDATE dev_logs SET title = ?, body = ?, github_url = ?, demo_url = ?, links = ?, updated_at = ?, edited_at = ?, updated_by_user_id = ? WHERE id = ?')
+        .bind(title, body, githubUrl, demoUrl, links, now, now, user.id, params.id)
         .run();
     } catch (e) {
       await db
         .prepare('UPDATE dev_logs SET title = ?, body = ?, updated_at = ? WHERE id = ?')
-        .bind(title, body, Date.now(), params.id)
+        .bind(title, body, now, params.id)
         .run();
     }
   }
