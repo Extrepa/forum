@@ -1,0 +1,84 @@
+import {
+  BORDER_FX_EVENT,
+  FORUM_BORDER_FX_KEY,
+  FORUM_HEADER_SNAKE_KEY,
+} from '../components/ForumBorderFxHost';
+
+export const FX_INTENSITY_KEY = 'errl_fx_intensity_v1';
+export const FORUM_PORTAL_FX_KEY = 'errl_forum_portal_fx';
+
+/**
+ * Curated Visual Intensity / Performance tiers (ordered fastest -> richest).
+ * Each tier coordinates Portal Backdrop/Bubbles, Experimental Border FX, and Header Snake.
+ */
+export const FX_INTENSITY_TIERS = [
+  {
+    id: 'still',
+    label: 'Still',
+    speedTag: 'Fastest',
+    desc: 'Calm static borders, backdrop bubbles off. Lowest GPU & battery use.',
+    portalBackdrop: false,
+    borderFx: 'off',
+    headerSnake: false,
+  },
+  {
+    id: 'ambient',
+    label: 'Ambient',
+    speedTag: 'Balanced',
+    desc: 'Cosmic backdrop + gentle rising bubbles with default site borders.',
+    portalBackdrop: true,
+    borderFx: 'off',
+    headerSnake: false,
+  },
+  {
+    id: 'pulse',
+    label: 'Pulse',
+    speedTag: 'Lively',
+    desc: 'Cosmic backdrop + animated Diffraction rainbow borders on main cards.',
+    portalBackdrop: true,
+    borderFx: 'diffraction',
+    headerSnake: false,
+  },
+  {
+    id: 'overdrive',
+    label: 'Overdrive',
+    speedTag: 'Max FX',
+    desc: 'Full backdrop + Neon Snake borders + animated Header Bubble Snake.',
+    portalBackdrop: true,
+    borderFx: 'snake-css',
+    headerSnake: true,
+  },
+];
+
+export function detectCurrentIntensityTier() {
+  if (typeof window === 'undefined') return 'ambient';
+  try {
+    const portalFx = window.localStorage.getItem(FORUM_PORTAL_FX_KEY) !== '0';
+    const borderFx = window.localStorage.getItem(FORUM_BORDER_FX_KEY) || 'off';
+    const headerSnake = window.localStorage.getItem(FORUM_HEADER_SNAKE_KEY) === '1';
+
+    if (!portalFx && borderFx === 'off' && !headerSnake) return 'still';
+    if (portalFx && borderFx === 'off' && !headerSnake) return 'ambient';
+    if (portalFx && borderFx === 'diffraction' && !headerSnake) return 'pulse';
+    if (portalFx && borderFx === 'snake-css' && headerSnake) return 'overdrive';
+    return 'custom';
+  } catch {
+    return 'ambient';
+  }
+}
+
+export function applyIntensityTier(tierId) {
+  const tier = FX_INTENSITY_TIERS.find((t) => t.id === tierId);
+  if (!tier || typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(FX_INTENSITY_KEY, tier.id);
+    window.localStorage.setItem(FORUM_PORTAL_FX_KEY, tier.portalBackdrop ? '1' : '0');
+    window.localStorage.setItem(FORUM_BORDER_FX_KEY, tier.borderFx);
+    window.localStorage.setItem(FORUM_HEADER_SNAKE_KEY, tier.headerSnake ? '1' : '0');
+    document.documentElement.dataset.fxIntensity = tier.id;
+    window.dispatchEvent(new Event('errl:fx-changed'));
+    window.dispatchEvent(new Event(BORDER_FX_EVENT));
+  } catch {
+    // ignore storage errors
+  }
+}

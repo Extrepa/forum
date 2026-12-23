@@ -34,12 +34,12 @@ export default function PostHeader({
         display: 'flex', 
         justifyContent: 'space-between', 
         alignItems: 'flex-start', 
-        marginBottom: '12px',
+        marginBottom: '6px',
         flexWrap: 'nowrap',
-        gap: '12px'
+        gap: '10px'
       }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <h2 className="section-title post-detail-title" style={{ marginBottom: '8px', wordBreak: 'break-word' }}>{title}</h2>
+          <h2 className="section-title post-detail-title" style={{ marginBottom: '4px', wordBreak: 'break-word' }}>{title}</h2>
           <div className="list-meta" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
             <Username 
               name={author} 

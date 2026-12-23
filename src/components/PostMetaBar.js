@@ -1,6 +1,7 @@
 'use client';
 
 import Username from './Username';
+import MarqueeText from './MarqueeText';
 import { formatDateTimeShort } from '../lib/dates';
 
 /**
@@ -24,6 +25,8 @@ export default function PostMetaBar({
   lastActivityBy,
   lastActivityByColorIndex,
   lastActivityByPreferredColorIndex,
+  lastActivityLabel = null,
+  adminDeletedNote = null,
   className = '',
   titleHref,
   showTitleLink = true,
@@ -44,7 +47,7 @@ export default function PostMetaBar({
   ].filter(Boolean);
 
   const hasStats = statLines.length > 0 && !hideStats;
-  const hasLastActivity = Boolean(lastActivity && replies > 0);
+  const hasLastActivity = Boolean(lastActivity && (replies > 0 || lastActivityLabel || adminDeletedNote));
 
   const TitleElement = showTitleLink && titleHref ? 'a' : 'span';
   const titleProps = showTitleLink && titleHref ? { href: titleHref } : {};
@@ -68,9 +71,14 @@ export default function PostMetaBar({
 
   const lastActivityEl = hasLastActivity && (
     <span className="post-meta-last-activity post-meta-last-activity-inline muted" style={{ fontSize: '12px' }}>
-      Last activity{lastActivityBy ? (
+      {lastActivityLabel || 'Last activity'}
+      {lastActivityBy ? (
         <> by <Username name={lastActivityBy} colorIndex={lastActivityByColorIndex} preferredColorIndex={lastActivityByPreferredColorIndex} /></>
-      ) : null} at <span suppressHydrationWarning>{formatDateTimeShort(lastActivity)}</span>
+      ) : null}{' '}
+      at <span suppressHydrationWarning>{formatDateTimeShort(lastActivity)}</span>
+      {adminDeletedNote ? (
+        <span style={{ color: '#ff9b9b', marginLeft: '6px' }}>· {adminDeletedNote}</span>
+      ) : null}
     </span>
   );
 
@@ -86,7 +94,9 @@ export default function PostMetaBar({
           className="post-meta-title-link"
           style={showTitleLink ? { textDecoration: 'none', color: 'inherit' } : undefined}
         >
-          <h3 style={{ margin: 0, display: 'inline', fontSize: 'inherit' }}>{title}</h3>
+          <MarqueeText mode="tap">
+            <h3 style={{ margin: 0, display: 'inline', fontSize: 'inherit' }}>{title}</h3>
+          </MarqueeText>
         </TitleElement>
       </div>
 

@@ -186,7 +186,7 @@ export default function CreatePostModal({
     ? 'min(calc(100vw - 24px), 420px)'
     : `min(${resolvedMaxWidth}, calc(100vw - 40px))`;
   const contentMaxHeight = isMobile
-    ? `min(85vh, calc(${viewportHeightUnit} - ${overlayPaddingY * 2}px))`
+    ? `calc(${viewportHeightUnit} - ${overlayPaddingY * 2}px)`
     : `min(${resolvedMaxHeight}, calc(${viewportHeightUnit} - ${overlayPaddingY * 2}px))`;
 
   const modal = (

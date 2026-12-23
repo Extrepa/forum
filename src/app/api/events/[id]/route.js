@@ -93,11 +93,12 @@ export async function POST(request, { params }) {
     });
   }
 
+  const now = Date.now();
   try {
     if (imageKey) {
       await db
         .prepare(
-          'UPDATE events SET title = ?, details = ?, starts_at = ?, ends_at = ?, image_key = ?, visibility_scope = ?, section_scope = ? WHERE id = ?'
+          'UPDATE events SET title = ?, details = ?, starts_at = ?, ends_at = ?, image_key = ?, visibility_scope = ?, section_scope = ?, edited_at = ?, updated_by_user_id = ? WHERE id = ?'
         )
         .bind(
           title,
@@ -107,13 +108,15 @@ export async function POST(request, { params }) {
           imageKey,
           visibilityScope,
           visibilityScope === 'nomads' ? 'nomads' : 'default',
+          now,
+          user.id,
           params.id
         )
         .run();
     } else {
       await db
         .prepare(
-          'UPDATE events SET title = ?, details = ?, starts_at = ?, ends_at = ?, visibility_scope = ?, section_scope = ? WHERE id = ?'
+          'UPDATE events SET title = ?, details = ?, starts_at = ?, ends_at = ?, visibility_scope = ?, section_scope = ?, edited_at = ?, updated_by_user_id = ? WHERE id = ?'
         )
         .bind(
           title,
@@ -122,6 +125,8 @@ export async function POST(request, { params }) {
           endsAt,
           visibilityScope,
           visibilityScope === 'nomads' ? 'nomads' : 'default',
+          now,
+          user.id,
           params.id
         )
         .run();

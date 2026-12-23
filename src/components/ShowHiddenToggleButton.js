@@ -45,9 +45,12 @@ export default function ShowHiddenToggleButton({ showHidden, searchParams, hidde
         className={`section-toggle-btn${isEmpty ? ' is-empty' : ''}`}
         disabled={isEmpty}
         aria-disabled={isEmpty || undefined}
+        aria-label={label}
         title={title}
       >
-        {label}
+        <span className="section-toggle-btn__icon" aria-hidden="true">{showHidden ? '🙈' : '👁'}</span>
+        <span className="section-toggle-btn__text">{label}</span>
+        {hasCount && hiddenCount > 0 ? <span className="section-toggle-btn__badge">{hiddenCount}</span> : null}
       </button>
     </form>
   );

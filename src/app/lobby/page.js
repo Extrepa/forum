@@ -4,6 +4,7 @@ import { getSessionUser } from '../../lib/auth';
 import { getSessionUserWithRole, isAdminUser } from '../../lib/admin';
 import NewPostModalButton from '../../components/NewPostModalButton';
 import ShowHiddenToggleButton from '../../components/ShowHiddenToggleButton';
+import FeedSortMenu from '../../components/FeedSortMenu';
 import { getSectionHiddenCount } from '../../lib/hiddenCount';
 import PostForm from '../../components/PostForm';
 import { redirect } from 'next/navigation';
@@ -215,6 +216,14 @@ export default async function LobbyPage({ searchParams }) {
   const userId = user.id;
   const excludeShitpostsClause = ' AND (forum_threads.is_shitpost = 0 OR forum_threads.is_shitpost IS NULL)';
 
+  const sortMode = ['recent', 'hot', 'top'].includes(resolvedSearchParams?.sort) ? resolvedSearchParams.sort : 'recent';
+  const threadOrderBy =
+    sortMode === 'top'
+      ? 'like_count DESC, reply_count DESC, last_activity_at DESC'
+      : sortMode === 'hot'
+        ? 'reply_count DESC, last_activity_at DESC'
+        : 'last_activity_at DESC';
+
   // Fetch announcements, stickies, and normal threads in parallel
   const [announcements, stickies, threads] = await Promise.all([
     getThreadsWithMetadata(
@@ -236,7 +245,7 @@ export default async function LobbyPage({ searchParams }) {
     getThreadsWithMetadata(
       db,
       `WHERE forum_threads.is_pinned = 0 AND (users.role != 'admin' AND (forum_threads.is_announcement = 0 OR forum_threads.is_announcement IS NULL)) AND (forum_threads.moved_to_id IS NULL OR forum_threads.moved_to_id = '')${excludeShitpostsClause}`,
-      'last_activity_at DESC',
+      threadOrderBy,
       50,
       userId,
       showHidden
@@ -266,6 +275,7 @@ export default async function LobbyPage({ searchParams }) {
     <>
       <ForumClient headerActions={
           <>
+            <FeedSortMenu sortMode={sortMode} basePath={showHidden ? '/lobby?showHidden=1' : '/lobby'} />
             {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} /> : null}
             {user ? (
 

@@ -72,10 +72,18 @@ export async function POST(request, { params }) {
     });
   }
 
-  await db
-    .prepare('UPDATE timeline_updates SET title = ?, body = ?, image_key = ?, updated_at = ? WHERE id = ?')
-    .bind(title, body, imageKey, Date.now(), id)
-    .run();
+  const now = Date.now();
+  try {
+    await db
+      .prepare('UPDATE timeline_updates SET title = ?, body = ?, image_key = ?, updated_at = ?, edited_at = ?, updated_by_user_id = ? WHERE id = ?')
+      .bind(title, body, imageKey, now, now, user.id, id)
+      .run();
+  } catch (_) {
+    await db
+      .prepare('UPDATE timeline_updates SET title = ?, body = ?, image_key = ?, updated_at = ? WHERE id = ?')
+      .bind(title, body, imageKey, now, id)
+      .run();
+  }
 
   if (isAdmin) {
     await logAdminAction({

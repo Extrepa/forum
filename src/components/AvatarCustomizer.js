@@ -339,6 +339,25 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
   const [hoverRedo, setHoverRedo] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [showHint, setShowHint] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isSideBySide, setIsSideBySide] = useState(false);
+  const [isNarrowViewport, setIsNarrowViewport] = useState(false);
+
+  useEffect(() => {
+    const syncViewport = () => {
+      if (typeof window === 'undefined') return;
+      setIsNarrowViewport(window.innerWidth <= 768);
+    };
+    syncViewport();
+    window.addEventListener('resize', syncViewport);
+    return () => window.removeEventListener('resize', syncViewport);
+  }, []);
+
+  const openRegionInspector = (layerId) => {
+    setSelectedLayerId(layerId);
+    setContextMenu({ x: 0, y: 0, layerId });
+  };
+  const isDockedInspector = Boolean(isNarrowViewport || isSideBySide || isFullscreen);
   const lastTapRef = useRef(0);
   const longPressRef = useRef(null);
   const dragStart = useRef({ x: 0, y: 0 });
@@ -998,24 +1017,49 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
     handleLayerChange(selectedLayer.id, { stroke: newColor, strokeFinish: 'solid', strokeGradientUrl: undefined, strokeGradientId: undefined, strokeGradientDirection: undefined });
   };
 
-  return (
-    <div 
-      ref={containerRef}
-      className="avatar-customizer-container card" 
-      style={{ 
+  const containerStyle = isFullscreen
+    ? {
+        position: 'fixed',
+        inset: 0,
+        zIndex: 11000,
+        width: '100vw',
+        maxWidth: '100vw',
+        height: '100dvh',
+        margin: 0,
+        display: 'flex',
+        flexDirection: isSideBySide && !isNarrowViewport ? 'row' : 'column',
+        alignItems: isSideBySide && !isNarrowViewport ? 'stretch' : 'center',
+        justifyContent: 'flex-start',
+        gap: '10px',
+        padding: '12px',
+        borderRadius: 0,
+        boxSizing: 'border-box',
+        background: 'rgba(4, 12, 20, 0.98)',
+        overflowY: 'auto',
+      }
+    : {
         position: 'relative',
         width: '100%',
-        maxWidth: '420px',
+        maxWidth: isSideBySide && !isNarrowViewport ? '720px' : '420px',
         margin: '0 auto',
         height: 'auto',
         display: 'flex',
-        flexDirection: 'column',
+        flexDirection: isSideBySide && !isNarrowViewport ? 'row' : 'column',
+        alignItems: isSideBySide && !isNarrowViewport ? 'flex-start' : 'stretch',
+        gap: isSideBySide && !isNarrowViewport ? '10px' : '0px',
         padding: '8px',
         alignSelf: 'center',
         borderRadius: '12px',
-        boxSizing: 'border-box'
-      }}
+        boxSizing: 'border-box',
+      };
+
+  return (
+    <div 
+      ref={containerRef}
+      className={`avatar-customizer-container card${isFullscreen ? ' is-fullscreen' : ''}${isSideBySide ? ' is-side-by-side' : ''}`}
+      style={containerStyle}
     >
+      <div style={{ flex: '1 1 0', minWidth: 0, width: '100%', maxWidth: isFullscreen && !isSideBySide ? '480px' : '100%', display: 'flex', flexDirection: 'column' }}>
       <div 
         className="canvas-card" 
         style={{ 
@@ -1026,7 +1070,7 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
           position: 'relative',
           aspectRatio: '1 / 1',
           width: '100%',
-          maxHeight: '404px',
+          maxHeight: isFullscreen ? 'min(52dvh, 460px)' : '404px',
           display: 'flex',
           flexDirection: 'column',
           minHeight: 0,
@@ -1077,6 +1121,44 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
             title="Fast-Forward (Ctrl+Y)"
           >
             ⟳
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setIsSideBySide((prev) => {
+                const next = !prev;
+                if (next && !contextMenu) openRegionInspector(selectedLayerId || 'face');
+                return next;
+              });
+            }}
+            title="Toggle side-by-side controls"
+            style={{
+              height: '28px', padding: '0 8px', borderRadius: '999px',
+              border: `1px solid ${isSideBySide ? 'var(--accent)' : 'rgba(52, 225, 255, 0.28)'}`,
+              background: isSideBySide ? 'rgba(52, 225, 255, 0.22)' : 'rgba(2, 7, 10, 0.68)',
+              color: isSideBySide ? '#ffffff' : 'var(--ink)',
+              cursor: 'pointer', fontSize: '10px', fontWeight: 600, minHeight: 0,
+            }}
+          >
+            Split
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setIsFullscreen((prev) => !prev);
+            }}
+            title={isFullscreen ? 'Exit fullscreen' : 'Expand fullscreen'}
+            style={{
+              height: '28px', padding: '0 8px', borderRadius: '999px',
+              border: `1px solid ${isFullscreen ? 'var(--accent)' : 'rgba(52, 225, 255, 0.28)'}`,
+              background: isFullscreen ? 'rgba(52, 225, 255, 0.22)' : 'rgba(2, 7, 10, 0.68)',
+              color: isFullscreen ? '#ffffff' : 'var(--ink)',
+              cursor: 'pointer', fontSize: '10px', fontWeight: 600, minHeight: 0,
+            }}
+          >
+            {isFullscreen ? '✕ Exit' : '⤢ Full'}
           </button>
         </div>
         <button
@@ -1337,6 +1419,51 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
             })}
             {renderAccessorySvg(accessory)}
         </svg>
+
+        {/* Touch-friendly Region Picker Bar (no long-press required on mobile) */}
+        <div
+          role="group"
+          aria-label="Select avatar region to edit"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '5px',
+            padding: '6px 6px 4px',
+            background: 'rgba(4, 14, 22, 0.72)',
+            borderTop: '1px solid rgba(52, 225, 255, 0.16)',
+          }}
+        >
+          {[
+            { id: 'face', label: 'Face' },
+            { id: 'eyeL', label: 'L Eye' },
+            { id: 'eyeR', label: 'R Eye' },
+            { id: 'mouth', label: 'Mouth' },
+          ].map((part) => {
+            const active = Boolean(contextMenu && selectedLayerId === part.id);
+            return (
+              <button
+                key={part.id}
+                type="button"
+                onClick={() => openRegionInspector(part.id)}
+                style={{
+                  flex: '1 1 0',
+                  minWidth: '54px',
+                  minHeight: '26px',
+                  padding: '2px 6px',
+                  borderRadius: '999px',
+                  border: `1px solid ${active ? 'var(--accent)' : 'rgba(52, 225, 255, 0.28)'}`,
+                  background: active ? 'rgba(52, 225, 255, 0.22)' : 'rgba(255,255,255,0.04)',
+                  color: active ? '#ffffff' : '#cfe9f8',
+                  fontSize: '10.5px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                {part.label}
+              </button>
+            );
+          })}
+        </div>
 
         {/* Action Bar */}
         <div
@@ -1607,15 +1734,34 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
         }}
       >
         Desktop: Drag or Arrows • +/- Scale • {'{ }'} Rotate • R-click Customize<br/>
-        Mobile: Drag • Long‑press Customize • Double‑tap Randomize
+        Mobile: Tap a region pill below to edit • Drag to move
+      </div>
       </div>
 
-      {/* Advanced Side Panel (Condensed Context Menu) */}
-      {isMounted && contextMenu && selectedLayer && createPortal(
+      {/* Advanced Side Panel (Docked cleanly on mobile/split/fullscreen; floating portal on desktop) */}
+      {isMounted && contextMenu && selectedLayer && (() => {
+        const panelNode = (
         <div 
           className="card avatar-customizer-panel"
           ref={panelRef}
-          style={{
+          style={isDockedInspector ? {
+            position: 'relative',
+            zIndex: 20,
+            width: isSideBySide && !isNarrowViewport ? '250px' : '100%',
+            flex: isSideBySide && !isNarrowViewport ? '0 0 250px' : '0 0 auto',
+            marginTop: isSideBySide && !isNarrowViewport ? 0 : '8px',
+            boxSizing: 'border-box',
+            background: 'rgba(6, 18, 28, 0.96)',
+            borderRadius: '12px',
+            border: '1px solid var(--accent)',
+            padding: '10px',
+            boxShadow: 'var(--shadow)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px',
+            cursor: 'default',
+            overflow: 'visible'
+          } : {
             position: 'fixed',
             top: `${panelPos.top}px`,
             left: `${panelPos.left}px`,
@@ -1728,7 +1874,7 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
                 {palette.slice(0, 12).map((c, idx) => (
                   <div 
                     key={`${idx}-${c}`} 
-                    onClick={() => handleLayerChange(selectedLayer.id, { color: c, finish: 'solid', imageUrl: undefined })}
+                    onClick={() => handleLayerChange(selectedLayer.id, { color: c, finish: 'solid', imageUrl: undefined, gradientId: undefined, gradientUrl: undefined, gradientDirection: undefined })}
                     title={`Apply Color ${c}`}
                     style={{ 
                       width: '100%',
@@ -2054,7 +2200,7 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
                 {palette.slice(0, 12).map((c, idx) => (
                   <div 
                     key={`${idx}-${c}-outline`} 
-                    onClick={() => handleLayerChange(selectedLayer.id, { stroke: c, strokeFinish: 'solid', strokeGradientUrl: undefined })}
+                    onClick={() => handleLayerChange(selectedLayer.id, { stroke: c, strokeFinish: 'solid', strokeGradientUrl: undefined, strokeGradientId: undefined, strokeGradientDirection: undefined })}
                     title={`Frame Color ${c}`}
                     style={{ 
                       width: '100%', 
@@ -2121,28 +2267,51 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
                   })}
                 </div>
                 {(selectedLayer.strokeFinish || 'solid') === 'gradient' && (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '4px' }}>
-                    {GRADIENTS.map(g => (
-                      <button
-                        key={`outline-${g.id}`}
-                        onClick={() => handleLayerChange(selectedLayer.id, { strokeFinish: 'gradient', strokeGradientId: g.id, strokeGradientDirection: selectedLayer.strokeGradientDirection || 'lr', strokeGradientUrl: `url(#${g.id}-${selectedLayer.strokeGradientDirection || 'lr'})` })}
-                        title={`Stream ${g.name.toUpperCase()} to Frame`}
-                        style={{ 
-                          fontSize: '12px', 
-                          padding: '10px 0', 
-                          background: g.preview, 
-                          border: '1px solid ' + ((selectedLayer.strokeFinish || 'solid') === 'gradient' && getStrokeGradientId(selectedLayer) === g.id ? 'var(--accent)' : 'rgba(52, 225, 255, 0.2)'), 
-                          borderRadius: '8px', 
-                          cursor: 'pointer', 
-                          minHeight: 0,
-                          fontFamily: '"Space Grotesk", sans-serif',
-                          fontWeight: '600',
-                          transition: 'all 0.2s ease',
-                          boxShadow: (selectedLayer.strokeFinish || 'solid') === 'gradient' && getStrokeGradientId(selectedLayer) === g.id ? '0 0 10px rgba(52, 225, 255, 0.35)' : 'none'
-                        }}
-                      />
-                    ))}
-                  </div>
+                  <>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '4px' }}>
+                      {GRADIENTS.map(g => (
+                        <button
+                          key={`outline-${g.id}`}
+                          onClick={() => handleLayerChange(selectedLayer.id, { strokeFinish: 'gradient', strokeGradientId: g.id, strokeGradientDirection: selectedLayer.strokeGradientDirection || 'lr', strokeGradientUrl: `url(#${g.id}-${selectedLayer.strokeGradientDirection || 'lr'})` })}
+                          title={`Stream ${g.name.toUpperCase()} to Frame`}
+                          style={{ 
+                            fontSize: '12px', 
+                            padding: '10px 0', 
+                            background: g.preview, 
+                            border: '1px solid ' + ((selectedLayer.strokeFinish || 'solid') === 'gradient' && getStrokeGradientId(selectedLayer) === g.id ? 'var(--accent)' : 'rgba(52, 225, 255, 0.2)'), 
+                            borderRadius: '8px', 
+                            cursor: 'pointer', 
+                            minHeight: 0,
+                            fontFamily: '"Space Grotesk", sans-serif',
+                            fontWeight: '600',
+                            transition: 'all 0.2s ease',
+                            boxShadow: (selectedLayer.strokeFinish || 'solid') === 'gradient' && getStrokeGradientId(selectedLayer) === g.id ? '0 0 10px rgba(52, 225, 255, 0.35)' : 'none'
+                          }}
+                        />
+                      ))}
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: '2px', alignItems: 'center', marginTop: '2px', minHeight: '12px' }}>
+                      <label style={{ fontSize: '9px', color: 'var(--muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em', lineHeight: 1, padding: 0, margin: 0 }}>DIR</label>
+                      <span style={{ fontSize: '9px', color: 'var(--muted)', fontWeight: '600', textAlign: 'center', lineHeight: 1 }}>ANGLE</span>
+                      <div style={{ display: 'flex', gap: '4px', justifyContent: 'flex-end' }}>
+                        {GRADIENT_DIRECTIONS.map((dir) => {
+                          const activeGradientId = getStrokeGradientId(selectedLayer) || GRADIENTS[0]?.id || 'rainbow';
+                          const activeDirection = selectedLayer.strokeGradientDirection || 'lr';
+                          return (
+                            <button
+                              key={`outline-dir-${dir.id}`}
+                              type="button"
+                              onClick={() => handleLayerChange(selectedLayer.id, { strokeFinish: 'gradient', strokeGradientId: activeGradientId, strokeGradientDirection: dir.id, strokeGradientUrl: `url(#${activeGradientId}-${dir.id})` })}
+                              style={{ width: '24px', height: '24px', minWidth: '24px', maxWidth: '24px', minHeight: '24px', maxHeight: '24px', borderRadius: '6px', border: '1px solid rgba(52, 225, 255, 0.3)', background: activeDirection === dir.id ? 'rgba(52, 225, 255, 0.2)' : 'rgba(2, 7, 10, 0.6)', color: 'var(--accent)', cursor: 'pointer', padding: 0, lineHeight: '24px', fontSize: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', flex: '0 0 auto', overflow: 'hidden' }}
+                              title={`Outline Gradient Direction: ${dir.label}`}
+                            >
+                              {dir.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </>
                 )}
               </div>
 
@@ -2165,9 +2334,10 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
             </>
           )}
 
-        </div>,
-        document.body
-      )}
+        </div>
+        );
+        return isDockedInspector ? panelNode : createPortal(panelNode, document.body);
+      })()}
     
     {/* Hidden Color Input (kept in DOM for reliable programmatic open) */}
     <input 

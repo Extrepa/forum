@@ -63,6 +63,8 @@ export default function BugsRantClient({ posts, notice , headerActions}) {
                       likes={p.like_count || 0}
                       createdAt={p.created_at}
                       lastActivity={p.last_activity_at || p.created_at}
+                      lastActivityLabel={p.last_activity_label || null}
+                      lastActivityBy={p.last_activity_by || null}
                       titleHref={`/${p.type}/${p.id}`}
                       showTitleLink={false}
                     />

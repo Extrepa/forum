@@ -17,6 +17,7 @@ export async function GET(request) {
   }
 
   const db = await getDb();
+  const systemPruneCutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
 
   try {
     const [unreadRes, itemsRes] = await db.batch([
@@ -32,10 +33,15 @@ export async function GET(request) {
            LEFT JOIN posts p ON n.target_type = 'post' AND p.id = n.target_id
            LEFT JOIN users u ON u.id = n.actor_user_id
            WHERE n.user_id = ?
+             AND NOT (
+               n.read_at IS NOT NULL
+               AND n.type IN ('admin_signup', 'new_visitor', 'welcome', 'navigation_tip')
+               AND n.created_at < ?
+             )
            ORDER BY n.created_at DESC
-           LIMIT 10`
+           LIMIT 25`
         )
-        .bind(user.id)
+        .bind(user.id, systemPruneCutoff)
     ]);
 
     return NextResponse.json({
@@ -58,10 +64,15 @@ export async function GET(request) {
            LEFT JOIN posts p ON n.target_type = 'post' AND p.id = n.target_id
            LEFT JOIN users u ON u.id = n.actor_user_id
            WHERE n.user_id = ?
+             AND NOT (
+               n.read_at IS NOT NULL
+               AND n.type IN ('admin_signup', 'new_visitor', 'welcome', 'navigation_tip')
+               AND n.created_at < ?
+             )
            ORDER BY n.created_at DESC
-           LIMIT 10`
+           LIMIT 25`
         )
-        .bind(user.id)
+        .bind(user.id, systemPruneCutoff)
         .all()
     ]);
 

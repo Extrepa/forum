@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import Image from 'next/image';
 import Username from '../../components/Username';
 import { getUsernameColorIndex } from '../../lib/usernameColor';
@@ -78,26 +78,29 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
   const [profileSongProviderGlow, setProfileSongProviderGlow] = useState(initialStats?.profileSongProviderGlow ?? true);
   const [isEditingUsername, setIsEditingUsername] = useState(Boolean(autoEdit && profileSubTab === 'username'));
   const [isEditingSocials, setIsEditingSocials] = useState(Boolean(autoEdit && profileSubTab === 'socials'));
+  const isEditingSocialsRef = useRef(isEditingSocials);
+  useEffect(() => {
+    isEditingSocialsRef.current = isEditingSocials;
+  }, [isEditingSocials]);
   const [isEditingAvatar, setIsEditingAvatar] = useState(Boolean(autoEdit && profileSubTab === 'avatar'));
   const [newUsername, setNewUsername] = useState(user?.username || '');
   const [usernameStatus, setUsernameStatus] = useState({ type: 'idle', message: null });
   const [selectedColorIndex, setSelectedColorIndex] = useState(user?.preferred_username_color_index ?? null);
   const [colorStatus, setColorStatus] = useState({ type: 'idle', message: null });
-  const [socialLinks, setSocialLinks] = useState(() => {
-    const links = initialStats?.profileLinks || [];
-    const platforms = ['github', 'youtube', 'soundcloud', 'discord', 'chatgpt'];
-    const linkMap = {};
-    links.forEach(link => {
-      if (typeof link === 'object' && link.platform && link.url) {
-        linkMap[link.platform] = { url: link.url, featured: Boolean(link.featured) };
-      }
-    });
-    return platforms.map(platform => ({
-      platform,
-      url: linkMap[platform]?.url || '',
-      featured: linkMap[platform]?.featured ?? false
-    }));
-  });
+  const ALL_SOCIAL_PLATFORMS = ['github', 'youtube', 'soundcloud', 'discord', 'chatgpt'];
+  const buildInitialSocialRows = (rawLinks) => {
+    const saved = Array.isArray(rawLinks)
+      ? rawLinks
+          .filter((link) => typeof link === 'object' && link && link.platform && link.url)
+          .map((link) => ({
+            platform: link.platform,
+            url: link.url,
+            featured: Boolean(link.featured),
+          }))
+      : [];
+    return saved.length > 0 ? saved : [{ platform: 'github', url: '', featured: false }];
+  };
+  const [socialLinks, setSocialLinks] = useState(() => buildInitialSocialRows(initialStats?.profileLinks));
   const FEATURED_SOCIALS_MAX = 5;
   const [openDropdowns, setOpenDropdowns] = useState({});
   const [isEditingExtras, setIsEditingExtras] = useState(Boolean(autoEdit && profileSubTab === 'mood'));
@@ -206,19 +209,8 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                 }
               } catch (_) {}
             }
-            if (data.profileLinks) {
-              const platforms = ['github', 'youtube', 'soundcloud', 'discord', 'chatgpt'];
-              const linkMap = {};
-              data.profileLinks.forEach(link => {
-                if (typeof link === 'object' && link.platform && link.url) {
-                  linkMap[link.platform] = { url: link.url, featured: Boolean(link.featured) };
-                }
-              });
-              setSocialLinks(platforms.map(platform => ({
-                platform,
-                url: linkMap[platform]?.url || '',
-                featured: linkMap[platform]?.featured ?? false
-              })));
+            if (data.profileLinks && !isEditingSocialsRef.current) {
+              setSocialLinks(buildInitialSocialRows(data.profileLinks));
             }
           }
         } catch (e) {
@@ -460,19 +452,7 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
     setUsernameStatus({ type: 'idle', message: null });
     setColorStatus({ type: 'idle', message: null });
     setIsEditingSocials(false);
-    const links = initialStats?.profileLinks || [];
-    const platforms = ['github', 'youtube', 'soundcloud', 'discord', 'chatgpt'];
-    const linkMap = {};
-    links.forEach(link => {
-      if (typeof link === 'object' && link.platform && link.url) {
-        linkMap[link.platform] = { url: link.url, featured: Boolean(link.featured) };
-      }
-    });
-    setSocialLinks(platforms.map(platform => ({
-      platform,
-      url: linkMap[platform]?.url || '',
-      featured: linkMap[platform]?.featured ?? false
-    })));
+    setSocialLinks(buildInitialSocialRows(initialStats?.profileLinks));
   };
 
   const handleSaveExtras = async (e) => {
@@ -1591,7 +1571,7 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                           const featuredCount = socialLinks.filter(l => l.featured).length;
                           const atFeaturedMax = featuredCount >= FEATURED_SOCIALS_MAX && !link.featured;
                           return (
-                          <div key={link.platform} style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center', position: 'relative' }}>
+                          <div key={`${link.platform}-${index}`} style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center', position: 'relative' }}>
                             <div style={{ position: 'relative', flexShrink: 0 }} data-dropdown-container>
                               <button
                                 type="button"
@@ -1703,12 +1683,69 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                               />
                               <span>Show on profile card{atFeaturedMax ? ' (max reached)' : ''}</span>
                             </label>
+                            {socialLinks.length > 1 || link.url ? (
+                              <button
+                                type="button"
+                                aria-label="Remove social link"
+                                title="Remove link"
+                                disabled={usernameStatus.type === 'loading'}
+                                onClick={() => {
+                                  setSocialLinks((prev) => {
+                                    const next = prev.filter((_, i) => i !== index);
+                                    return next.length > 0 ? next : [{ platform: 'github', url: '', featured: false }];
+                                  });
+                                }}
+                                style={{
+                                  width: '26px',
+                                  height: '26px',
+                                  padding: 0,
+                                  borderRadius: '6px',
+                                  border: '1px solid rgba(255, 107, 107, 0.35)',
+                                  background: 'rgba(255, 107, 107, 0.08)',
+                                  color: '#ff9b9b',
+                                  fontSize: '14px',
+                                  lineHeight: 1,
+                                  cursor: 'pointer',
+                                  flexShrink: 0,
+                                }}
+                              >
+                                ×
+                              </button>
+                            ) : null}
                           </div>
                           );
                         })}
+                        {socialLinks.length < ALL_SOCIAL_PLATFORMS.length ? (
+                          <button
+                            type="button"
+                            disabled={usernameStatus.type === 'loading'}
+                            onClick={() => {
+                              setSocialLinks((prev) => {
+                                const used = new Set(prev.map((l) => l.platform));
+                                const nextPlatform = ALL_SOCIAL_PLATFORMS.find((p) => !used.has(p)) || 'github';
+                                return [...prev, { platform: nextPlatform, url: '', featured: false }];
+                              });
+                            }}
+                            style={{
+                              alignSelf: 'flex-start',
+                              marginTop: '4px',
+                              padding: '5px 10px',
+                              borderRadius: '999px',
+                              border: '1px dashed rgba(52, 225, 255, 0.45)',
+                              background: 'rgba(52, 225, 255, 0.08)',
+                              color: 'var(--accent, #34e1ff)',
+                              fontSize: '12px',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            + Add link
+                          </button>
+                        ) : null}
                       </div>
                     )}
                   </div>
+                  {!isEditingSocials ? (
                   <button
                     type="button"
                     onClick={() => {
@@ -1752,6 +1789,7 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                   >
                     Edit Socials
                   </button>
+                  ) : null}
                 </div>
                 {isEditingSocials && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', width: '100%', marginTop: '8px' }}>

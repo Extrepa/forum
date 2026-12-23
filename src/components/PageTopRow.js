@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import HeaderActionSlot from './HeaderActionSlot';
+import MarqueeText from './MarqueeText';
 
 export default function PageTopRow({ items, right }) {
   const trail = Array.isArray(items) ? items.filter(Boolean) : [];
@@ -26,9 +27,9 @@ export default function PageTopRow({ items, right }) {
                 <span className="page-top-row-context__sep" aria-hidden="true">›</span>
               </span>
             ))}
-            <span className="page-top-row-context__current" title={currentItem?.label || ''}>
+            <MarqueeText mode="auto" className="page-top-row-context__current" title={currentItem?.label || ''}>
               {currentItem?.label || ''}
-            </span>
+            </MarqueeText>
           </nav>
         </div>
       ) : null}

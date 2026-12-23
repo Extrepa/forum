@@ -27,6 +27,10 @@ import {
   defaultAdminEvents
 } from '../../lib/adminNotificationEvents';
 import { isDripNomadUser } from '../../lib/roles';
+import {
+  FX_INTENSITY_TIERS,
+  applyIntensityTier,
+} from '../../lib/fxIntensityPresets';
 
 /* ---------------------------------------------
    UTILITIES
@@ -564,7 +568,8 @@ export default function AccountSettings({ user: initialUser }) {
     loreEnabled, setLoreEnabled,
     uiColorMode, setUiColorMode,
     uiBorderColor, setUiBorderColor,
-    uiInvertColors, setUiInvertColors
+    uiInvertColors, setUiInvertColors,
+    avatarFrameMode, setAvatarFrameMode
   } = useUiPrefs();
   const { boomboxEnabled, setBoomboxEnabled } = useBoomboxPrefs();
 
@@ -1154,6 +1159,21 @@ export default function AccountSettings({ user: initialUser }) {
                 }
               />
               <Row
+                label="Avatar border style"
+                description="Control whether custom Errl avatars use a circular ring or float unclipped with soft glow like the mini profile."
+                right={
+                  <select
+                    className="account-native-select"
+                    value={avatarFrameMode || 'ring'}
+                    onChange={(e) => setAvatarFrameMode(e.target.value)}
+                  >
+                    <option value="ring">Ring (Default)</option>
+                    <option value="glow">Soft Glow (Unclipped)</option>
+                    <option value="minimal">Minimal (Borderless)</option>
+                  </select>
+                }
+              />
+              <Row
                 label="Portal backdrop &amp; rising bubbles"
                 description="Mirror your Errl Portal cosmic backdrop and Fresnel bubble FX on the Forum."
                 right={
@@ -1197,10 +1217,57 @@ export default function AccountSettings({ user: initialUser }) {
           </SettingsCard>
 
           <SettingsCard
-            title="Additional Features"
-            subtitle="Opt-in experiments."
+            title="Visual Intensity &amp; FX Packages"
+            subtitle="Choose how fast or lively Forum FX run, then fine-tune individual experiments below."
           >
             <div className="stack" style={{ gap: '0' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: '8px', padding: '4px 0 12px' }}>
+                {FX_INTENSITY_TIERS.map((tier) => {
+                  const activeTier =
+                    !portalFxEnabled && borderFxMode === 'off' && !headerSnakeEnabled
+                      ? 'still'
+                      : portalFxEnabled && borderFxMode === 'off' && !headerSnakeEnabled
+                        ? 'ambient'
+                        : portalFxEnabled && borderFxMode === 'diffraction' && !headerSnakeEnabled
+                          ? 'pulse'
+                          : portalFxEnabled && borderFxMode === 'snake-css' && headerSnakeEnabled
+                            ? 'overdrive'
+                            : 'custom';
+                  const isActive = activeTier === tier.id;
+                  return (
+                    <button
+                      key={tier.id}
+                      type="button"
+                      onClick={() => {
+                        applyIntensityTier(tier.id);
+                        setPortalFxEnabled(tier.portalBackdrop);
+                        setBorderFxMode(tier.borderFx);
+                        setHeaderSnakeEnabled(tier.headerSnake);
+                      }}
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'flex-start',
+                        gap: '3px',
+                        padding: '10px 11px',
+                        borderRadius: '10px',
+                        border: `1px solid ${isActive ? 'var(--accent, #34e1ff)' : 'rgba(255,255,255,0.14)'}`,
+                        background: isActive ? 'rgba(52, 225, 255, 0.14)' : 'rgba(255,255,255,0.03)',
+                        color: 'var(--ink)',
+                        textAlign: 'left',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: '6px' }}>
+                        <strong style={{ fontSize: '13px', color: isActive ? '#ffffff' : 'var(--ink)' }}>{tier.label}</strong>
+                        <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '999px', background: 'rgba(52, 225, 255, 0.14)', color: '#9af4ff', fontWeight: 600 }}>{tier.speedTag}</span>
+                      </span>
+                      <span style={{ fontSize: '11px', lineHeight: 1.35, color: 'var(--muted)' }}>{tier.desc}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <Divider />
               <Row 
                 label="Errl Boombox" 
                 description="Draggable music player for YouTube, SoundCloud, and Spotify links. Off by default. Includes an optional Audio Wave border."
