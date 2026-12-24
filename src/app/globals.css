@@ -12051,7 +12051,9 @@ main {
 }
 
 .mobile-nav-drawer {
-  --drawer-width: min(24rem, 88dvw, 100dvw - 20px);
+  /* Fluid width: full-bleed on phones (no peek sliver), viewport-proportional
+     on larger screens instead of a fixed 24rem cap that wastes the screen. */
+  --drawer-width: 100dvw;
   --drawer-backdrop: 0;
   inset: 0;
   width: auto;
@@ -12070,6 +12072,52 @@ main {
 .mobile-nav-drawer *::before,
 .mobile-nav-drawer *::after {
   box-sizing: border-box;
+}
+
+/* Tablet/desktop: grow with the viewport (62vw, 560px floor, 1100px ceiling)
+   and let the inner grids use the extra room instead of stretching 2-col cards. */
+@media (min-width: 768px) {
+  .mobile-nav-drawer {
+    --drawer-width: clamp(560px, 62vw, 1100px);
+  }
+
+  .mobile-nav-drawer__head,
+  .mobile-nav-drawer__search-wrap,
+  .mobile-nav-drawer__body,
+  .mobile-nav-drawer__foot {
+    padding-left: 0.95rem;
+    padding-right: 0.95rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .mobile-nav-drawer__head,
+  .mobile-nav-drawer__search-wrap,
+  .mobile-nav-drawer__body,
+  .mobile-nav-drawer__foot {
+    padding-left: 1.25rem;
+    padding-right: 1.25rem;
+  }
+
+  .mobile-nav-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .mobile-nav-studio-inline {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .mobile-nav-card__desc {
+    white-space: normal;
+  }
+
+  .errl-settings-compact--drawer .errl-fx-card {
+    min-height: 88px;
+  }
+
+  .errl-settings-compact--drawer .errl-fx-card__name {
+    font-size: 15px;
+  }
 }
 
 .mobile-nav-drawer::backdrop {
