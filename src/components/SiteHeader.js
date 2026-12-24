@@ -1472,7 +1472,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                             title="Invert colors"
                             on={uiInvertColors}
                             onToggle={handleDrawerInvert}
-                            icon="\u25d0"
+                            icon="◐"
                           />
                         </div>
                         <div className="mobile-nav-style__links">

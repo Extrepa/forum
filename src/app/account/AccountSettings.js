@@ -1235,7 +1235,7 @@ export default function AccountSettings({ user: initialUser }) {
                     description="True SVG rainbow bubble trail featuring Errl &amp; your Avatar orbiting the top navigation bar."
                     on={headerSnakeEnabled}
                     onToggle={handleHeaderSnake}
-                    icon="\u221e"
+                    icon="∞"
                   />
                 </div>
               </div>
