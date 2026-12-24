@@ -31,6 +31,15 @@ import {
   FX_INTENSITY_TIERS,
   applyIntensityTier,
 } from '../../lib/fxIntensityPresets';
+import {
+  AvatarFramePicker,
+  BorderFxChips,
+  BoomboxEqIcon,
+  FxTierPicker,
+  SegmentedPills,
+  ThemeSwatches,
+  ToggleChip,
+} from '../../components/CompactFxControls';
 
 /* ---------------------------------------------
    UTILITIES
@@ -919,6 +928,76 @@ export default function AccountSettings({ user: initialUser }) {
     } catch (_) {}
   };
 
+  /* --- Compact FX adapter: presentation controls call these, which keep
+         the existing handlers, storage keys, events, and API payloads. --- */
+
+  const handleFxTier = (tier) => {
+    applyIntensityTier(tier.id);
+    setPortalFxEnabled(tier.portalBackdrop);
+    setBorderFxMode(tier.borderFx);
+    setHeaderSnakeEnabled(tier.headerSnake);
+  };
+
+  const handleColorTheme = (mode) => {
+    const payload = { colorTheme: mode };
+    if (mode === 2 && !(uiBorderColor && /^#[0-9A-Fa-f]{6}$/.test(uiBorderColor))) {
+      payload.borderColor = '#34e1ff';
+    }
+    handleSaveSiteUi(payload);
+  };
+
+  const handleNeonColor = (hex) => {
+    setCustomNeonHexInput(hex);
+    setUiBorderColor(hex);
+    handleSaveSiteUi({ borderColor: hex });
+  };
+
+  const handleNeonHexBlur = () => {
+    const v = customNeonHexInput.trim();
+    const withHash = v.startsWith('#') ? v : v ? '#' + v : '';
+    const normalized = /^#[0-9A-Fa-f]{6}$/.test(withHash) ? withHash : (uiBorderColor && /^#[0-9A-Fa-f]{6}$/.test(uiBorderColor) ? uiBorderColor : '#34e1ff');
+    setCustomNeonHexInput(normalized);
+    if (normalized !== (uiBorderColor || '#34e1ff')) {
+      setUiBorderColor(normalized);
+      handleSaveSiteUi({ borderColor: normalized });
+    }
+  };
+
+  const handlePortalFx = (next) => {
+    setPortalFxEnabled(next);
+    try {
+      window.localStorage.setItem('errl_forum_portal_fx', next ? '1' : '0');
+      window.dispatchEvent(new Event('errl:fx-changed'));
+    } catch (_) {}
+  };
+
+  const handleBorderFxMode = (next) => {
+    setBorderFxMode(next);
+    try {
+      window.localStorage.setItem('errl_forum_border_fx', next);
+      window.dispatchEvent(new Event('errl:border-fx-changed'));
+    } catch (_) {}
+  };
+
+  const handleHeaderSnake = (next) => {
+    setHeaderSnakeEnabled(next);
+    try {
+      window.localStorage.setItem('errl_forum_header_snake', next ? '1' : '0');
+      window.dispatchEvent(new Event('errl:border-fx-changed'));
+    } catch (_) {}
+  };
+
+  const activeTier =
+    !portalFxEnabled && borderFxMode === 'off' && !headerSnakeEnabled
+      ? 'still'
+      : portalFxEnabled && borderFxMode === 'off' && !headerSnakeEnabled
+        ? 'ambient'
+        : portalFxEnabled && borderFxMode === 'diffraction' && !headerSnakeEnabled
+          ? 'pulse'
+          : portalFxEnabled && borderFxMode === 'snake-css' && headerSnakeEnabled
+            ? 'overdrive'
+            : 'custom';
+
   /* --- RENDER HELPERS --- */
   
   if (!user) return <div className="muted">Loading account...</div>;
@@ -1042,177 +1121,90 @@ export default function AccountSettings({ user: initialUser }) {
             subtitle="Compact settings."
           >
             <div className="stack" style={{ gap: '0' }}>
-              <div className="muted" style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em', marginTop: '4px', marginBottom: '4px' }}>Site behavior</div>
-                <Row 
-                  label="Default landing page" 
-                right={
-                    <select 
-                      className="account-native-select"
-                      value={siteUi.defaultLandingPage}
-                      onChange={(e) => handleSaveSiteUi({ defaultLandingPage: e.target.value })}
-                    >
-                    {["feed", "home"].map(opt => <option key={opt} value={opt}>{opt.charAt(0).toUpperCase() + opt.slice(1)}</option>)}
-                  </select>
-                }
-              />
-              <Row 
-                label="Lore mode" 
-                description="Swap plain microcopy for Errl-flavored text."
-                right={
-                  <input 
-                    type="checkbox" 
-                    checked={siteUi.loreMode} 
-                    onChange={(e) => handleSaveSiteUi({ loreMode: e.target.checked })}
-                    disabled={process.env.NEXT_PUBLIC_ERRL_USE_LORE === 'true'}
+              <div className="errl-settings-group">
+                <h4 className="errl-settings-label">Site behavior</h4>
+                <div className="errl-settings-field">
+                  <span className="errl-settings-field__title">Default landing page</span>
+                  <SegmentedPills
+                    ariaLabel="Default landing page"
+                    options={[
+                      { value: 'feed', label: 'Feed' },
+                      { value: 'home', label: 'Home' },
+                    ]}
+                    value={siteUi.defaultLandingPage}
+                    onSelect={(value) => handleSaveSiteUi({ defaultLandingPage: value })}
                   />
-                }
-              />
+                </div>
+                <ToggleChip
+                  dataToggle="lore"
+                  title="Lore mode"
+                  description="Swap plain microcopy for Errl-flavored text."
+                  on={siteUi.loreMode}
+                  disabled={process.env.NEXT_PUBLIC_ERRL_USE_LORE === 'true'}
+                  onToggle={(next) => handleSaveSiteUi({ loreMode: next })}
+                  icon="✦"
+                />
+              </div>
               
               <Divider />
               
-              <div className="muted" style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em', marginTop: '4px', marginBottom: '4px' }}>UI</div>
-                <Row 
-                  label="Color theme" 
-                right={
-                    <select 
-                      className="account-native-select"
-                      value={siteUi.colorTheme}
-                      onChange={(e) => {
-                      const mode = parseInt(e.target.value);
-                      const payload = { colorTheme: mode };
-                      if (mode === 2 && !(uiBorderColor && /^#[0-9A-Fa-f]{6}$/.test(uiBorderColor))) {
-                        payload.borderColor = '#34e1ff';
-                      }
-                      handleSaveSiteUi(payload);
-                    }}
-                    >
-                    <option value="0">Rainbow (Default)</option>
-                    <option value="1">Black & White</option>
-                    <option value="2">Custom Neon</option>
-                  </select>
-                }
-              />
-              {siteUi.colorTheme === 2 && (
-                <Row
-                  label="Neon color"
-                  description="Border and glow color for Custom Neon theme."
-                  right={
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div className="errl-settings-group">
+                <h4 className="errl-settings-label">UI</h4>
+                <div className="errl-settings-field">
+                  <span className="errl-settings-field__title">Color theme</span>
+                  <ThemeSwatches value={siteUi.colorTheme} onSelect={handleColorTheme} />
+                </div>
+                {siteUi.colorTheme === 2 && (
+                  <div className="errl-settings-field">
+                    <span className="errl-settings-field__title">Neon color</span>
+                    <span className="errl-settings-field__desc">Border and glow color for Custom Neon theme.</span>
+                    <div className="errl-neon-picker">
                       <input
                         type="color"
+                        className="errl-neon-picker__color"
                         value={(uiBorderColor && /^#[0-9A-Fa-f]{6}$/.test(uiBorderColor)) ? uiBorderColor : '#34e1ff'}
-                        onChange={(e) => {
-                          const hex = e.target.value;
-                          setCustomNeonHexInput(hex);
-                          setUiBorderColor(hex);
-                          handleSaveSiteUi({ borderColor: hex });
-                        }}
-                        style={{
-                          padding: 0,
-                          width: 32,
-                          height: 32,
-                          border: '1px solid rgba(255,255,255,0.2)',
-                          borderRadius: 6,
-                          background: 'transparent',
-                          cursor: 'pointer'
-                        }}
+                        onChange={(e) => handleNeonColor(e.target.value)}
                         title="Pick neon color"
                       />
                       <input
                         type="text"
+                        className="errl-neon-picker__hex"
                         value={customNeonHexInput}
                         onChange={(e) => setCustomNeonHexInput(e.target.value)}
-                        onBlur={() => {
-                          const v = customNeonHexInput.trim();
-                          const withHash = v.startsWith('#') ? v : v ? '#' + v : '';
-                          const normalized = /^#[0-9A-Fa-f]{6}$/.test(withHash) ? withHash : (uiBorderColor && /^#[0-9A-Fa-f]{6}$/.test(uiBorderColor) ? uiBorderColor : '#34e1ff');
-                          setCustomNeonHexInput(normalized);
-                          if (normalized !== (uiBorderColor || '#34e1ff')) {
-                            setUiBorderColor(normalized);
-                            handleSaveSiteUi({ borderColor: normalized });
-                          }
-                        }}
+                        onBlur={handleNeonHexBlur}
                         placeholder="#34e1ff"
-                        style={{
-                          padding: '4px 8px',
-                          width: 80,
-                          fontSize: 12,
-                          minHeight: 0,
-                          borderRadius: 6,
-                          border: '1px solid rgba(255,255,255,0.25)',
-                          background: 'rgba(255,255,255,0.05)',
-                          color: 'inherit'
-                        }}
                       />
                     </div>
-                  }
+                  </div>
+                )}
+                <ToggleChip
+                  dataToggle="invert"
+                  title="Invert colors"
+                  on={siteUi.invertColors}
+                  onToggle={(next) => handleSaveSiteUi({ invertColors: next })}
+                  icon="◐"
                 />
-              )}
-              <Row 
-                label="Invert colors" 
-                right={
-                  <input 
-                    type="checkbox" 
-                    checked={siteUi.invertColors} 
-                    onChange={(e) => handleSaveSiteUi({ invertColors: e.target.checked })}
-                  />
-                }
-              />
-              <Row
-                label="Avatar border style"
-                description="Control whether custom Errl avatars use a circular ring or float unclipped with soft glow like the mini profile."
-                right={
-                  <select
-                    className="account-native-select"
-                    value={avatarFrameMode || 'ring'}
-                    onChange={(e) => setAvatarFrameMode(e.target.value)}
-                  >
-                    <option value="ring">Ring (Default)</option>
-                    <option value="glow">Soft Glow (Unclipped)</option>
-                    <option value="minimal">Minimal (Borderless)</option>
-                  </select>
-                }
-              />
-              <Row
-                label="Portal backdrop &amp; rising bubbles"
-                description="Mirror your Errl Portal cosmic backdrop and Fresnel bubble FX on the Forum."
-                right={
-                  <input
-                    type="checkbox"
-                    checked={portalFxEnabled}
-                    onChange={(e) => {
-                      const next = e.target.checked;
-                      setPortalFxEnabled(next);
-                      try {
-                        window.localStorage.setItem('errl_forum_portal_fx', next ? '1' : '0');
-                        window.dispatchEvent(new Event('errl:fx-changed'));
-                      } catch (_) {}
-                    }}
-                  />
-                }
-              />
-              <Row
-                label="Theme Lab"
-                description="Preview Rainbow, Mono, Custom Neon, and Background FX live before applying."
-                right={
-                  <a
-                    href="https://errl.wtf/fx/hue-examples.html"
-                    className="secondary-button"
-                    style={{
-                      display: 'inline-block',
-                      padding: '6px 12px',
-                      borderRadius: '999px',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      textDecoration: 'none',
-                      border: '1px solid rgba(52, 225, 255, 0.45)',
-                      color: '#eaf4ff'
-                    }}
-                  >
+                <div className="errl-settings-field">
+                  <span className="errl-settings-field__title">Avatar border style</span>
+                  <span className="errl-settings-field__desc">Control whether custom Errl avatars use a circular ring or float unclipped with soft glow like the mini profile.</span>
+                  <AvatarFramePicker value={avatarFrameMode || 'ring'} onSelect={setAvatarFrameMode} />
+                </div>
+                <ToggleChip
+                  dataToggle="bubbles"
+                  title="Portal backdrop &amp; rising bubbles"
+                  description="Mirror your Errl Portal cosmic backdrop and Fresnel bubble FX on the Forum."
+                  on={portalFxEnabled}
+                  onToggle={handlePortalFx}
+                  icon="°"
+                />
+                <div className="errl-settings-field">
+                  <span className="errl-settings-field__title">Theme Lab</span>
+                  <span className="errl-settings-field__desc">Preview Rainbow, Mono, Custom Neon, and Background FX live before applying.</span>
+                  <a href="https://errl.wtf/fx/hue-examples.html" className="errl-settings-theme-lab">
                     Open Theme Lab ↗
                   </a>
-                }
-              />
+                </div>
+              </div>
             </div>
           </SettingsCard>
 
@@ -1221,89 +1213,50 @@ export default function AccountSettings({ user: initialUser }) {
             subtitle="Choose how fast or lively Forum FX run, then fine-tune individual experiments below."
           >
             <div className="stack" style={{ gap: '0' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: '8px', padding: '4px 0 12px' }}>
-                {FX_INTENSITY_TIERS.map((tier) => {
-                  const activeTier =
-                    !portalFxEnabled && borderFxMode === 'off' && !headerSnakeEnabled
-                      ? 'still'
-                      : portalFxEnabled && borderFxMode === 'off' && !headerSnakeEnabled
-                        ? 'ambient'
-                        : portalFxEnabled && borderFxMode === 'diffraction' && !headerSnakeEnabled
-                          ? 'pulse'
-                          : portalFxEnabled && borderFxMode === 'snake-css' && headerSnakeEnabled
-                            ? 'overdrive'
-                            : 'custom';
-                  const isActive = activeTier === tier.id;
-                  return (
-                    <button
-                      key={tier.id}
-                      type="button"
-                      onClick={() => {
-                        applyIntensityTier(tier.id);
-                        setPortalFxEnabled(tier.portalBackdrop);
-                        setBorderFxMode(tier.borderFx);
-                        setHeaderSnakeEnabled(tier.headerSnake);
-                      }}
-                      style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'flex-start',
-                        gap: '3px',
-                        padding: '10px 11px',
-                        borderRadius: '10px',
-                        border: `1px solid ${isActive ? 'var(--accent, #34e1ff)' : 'rgba(255,255,255,0.14)'}`,
-                        background: isActive ? 'rgba(52, 225, 255, 0.14)' : 'rgba(255,255,255,0.03)',
-                        color: 'var(--ink)',
-                        textAlign: 'left',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: '6px' }}>
-                        <strong style={{ fontSize: '13px', color: isActive ? '#ffffff' : 'var(--ink)' }}>{tier.label}</strong>
-                        <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '999px', background: 'rgba(52, 225, 255, 0.14)', color: '#9af4ff', fontWeight: 600 }}>{tier.speedTag}</span>
-                      </span>
-                      <span style={{ fontSize: '11px', lineHeight: 1.35, color: 'var(--muted)' }}>{tier.desc}</span>
-                    </button>
-                  );
-                })}
+              <FxTierPicker
+                tiers={FX_INTENSITY_TIERS}
+                activeId={activeTier === 'custom' ? null : activeTier}
+                onSelect={handleFxTier}
+              />
+              <Divider />
+              <div className="errl-settings-group">
+                <div className="errl-toggle-grid">
+                  <ToggleChip
+                    dataToggle="boombox"
+                    title="Errl Boombox"
+                    description="Draggable music player for YouTube, SoundCloud, and Spotify links. Off by default. Includes an optional Audio Wave border."
+                    on={boomboxEnabled}
+                    onToggle={setBoomboxEnabled}
+                    icon={<BoomboxEqIcon />}
+                  />
+                  <ToggleChip
+                    dataToggle="snake"
+                    title="Header Bubble Snake (SVG)"
+                    description="True SVG rainbow bubble trail featuring Errl &amp; your Avatar orbiting the top navigation bar."
+                    on={headerSnakeEnabled}
+                    onToggle={handleHeaderSnake}
+                    icon="\u221e"
+                  />
+                </div>
               </div>
               <Divider />
-              <Row 
-                label="Errl Boombox" 
-                description="Draggable music player for YouTube, SoundCloud, and Spotify links. Off by default. Includes an optional Audio Wave border."
-                right={
-                  <input 
-                    type="checkbox" 
-                    checked={boomboxEnabled} 
-                    onChange={(e) => setBoomboxEnabled(e.target.checked)}
-                  />
-                }
-              />
-              <Divider />
-              <Row
-                label="Experimental border FX"
-                description="Opt-in animated borders for main Forum cards and header (feed rows stay calm for smooth scrolling)."
-                right={
-                  <select
-                    className="account-native-select"
+              <div className="errl-settings-group">
+                <div className="errl-settings-field">
+                  <span className="errl-settings-field__title">Experimental border FX</span>
+                  <span className="errl-settings-field__desc">Opt-in animated borders for main Forum cards and header (feed rows stay calm for smooth scrolling).</span>
+                  <BorderFxChips
                     value={borderFxMode}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      setBorderFxMode(next);
-                      try {
-                        window.localStorage.setItem('errl_forum_border_fx', next);
-                        window.dispatchEvent(new Event('errl:border-fx-changed'));
-                      } catch (_) {}
-                    }}
-                  >
-                    <option value="off">Off (Default)</option>
-                    <option value="diffraction">Diffraction</option>
-                    <option value="jumper">Gradient Jumper</option>
-                    <option value="static">Static Noise</option>
-                    <option value="snake-css">Neon Snake (CSS)</option>
-                  </select>
-                }
-              />
+                    onSelect={handleBorderFxMode}
+                    options={[
+                      { value: 'off', label: 'Off (Default)' },
+                      { value: 'diffraction', label: 'Diffraction' },
+                      { value: 'jumper', label: 'Gradient Jumper' },
+                      { value: 'static', label: 'Static Noise' },
+                      { value: 'snake-css', label: 'Neon Snake (CSS)' },
+                    ]}
+                  />
+                </div>
+              </div>
               {borderFxMode !== 'off' && (
                 <details className="border-fx-tune">
                   <summary>Tune {borderFxMode === 'diffraction' ? 'Diffraction' : borderFxMode === 'jumper' ? 'Gradient Jumper' : borderFxMode === 'static' ? 'Static Noise' : 'Neon Snake'} controls</summary>
@@ -1426,24 +1379,6 @@ export default function AccountSettings({ user: initialUser }) {
                   </div>
                 </details>
               )}
-              <Row
-                label="Header Bubble Snake (SVG)"
-                description="True SVG rainbow bubble trail featuring Errl & your Avatar orbiting the top navigation bar."
-                right={
-                  <input
-                    type="checkbox"
-                    checked={headerSnakeEnabled}
-                    onChange={(e) => {
-                      const next = e.target.checked;
-                      setHeaderSnakeEnabled(next);
-                      try {
-                        window.localStorage.setItem('errl_forum_header_snake', next ? '1' : '0');
-                        window.dispatchEvent(new Event('errl:border-fx-changed'));
-                      } catch (_) {}
-                    }}
-                  />
-                }
-              />
               {headerSnakeEnabled && (
                 <details className="border-fx-tune">
                   <summary>Tune Header Bubble Snake controls</summary>

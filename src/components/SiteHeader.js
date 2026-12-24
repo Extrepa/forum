@@ -19,6 +19,11 @@ import {
   detectCurrentIntensityTier,
 } from '../lib/fxIntensityPresets';
 import { BORDER_FX_EVENT } from './ForumBorderFxHost';
+import {
+  FxTierPicker,
+  ThemeSwatches,
+  ToggleChip,
+} from './CompactFxControls';
 
 function isActivePath(pathname, href) {
   if (!pathname) return false;
@@ -36,6 +41,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
     uiBorderColor,
     setUiBorderColor,
     uiInvertColors,
+    setUiInvertColors,
   } = useUiPrefs();
   const strings = getForumStrings({ useLore: loreEnabled });
   const navDisabled = !isSignedIn;
@@ -58,6 +64,22 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
       });
     } catch (_) {}
   }, [loreEnabled, setUiBorderColor, setUiColorMode, uiBorderColor, uiInvertColors]);
+
+  const handleDrawerInvert = useCallback(async (nextInvert) => {
+    setUiInvertColors(nextInvert);
+    try {
+      await fetch('/api/auth/ui-prefs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          colorMode: uiColorMode,
+          borderColor: uiBorderColor || '#34e1ff',
+          invertColors: Boolean(nextInvert),
+          loreEnabled: Boolean(loreEnabled),
+        }),
+      });
+    } catch (_) {}
+  }, [loreEnabled, setUiInvertColors, uiBorderColor, uiColorMode]);
 
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [libraryPinnedOpen, setLibraryPinnedOpen] = useState(false);
@@ -1414,55 +1436,44 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                       <summary className="mobile-nav-style__summary">
                         Style · {uiColorMode === 1 ? 'Mono' : uiColorMode === 2 ? 'Neon' : 'Rainbow'} · {FX_INTENSITY_TIERS.find((t) => t.id === drawerIntensity)?.label || 'Custom'}
                       </summary>
-                      <div className="mobile-nav-style__body">
-                        <div className="mobile-nav-style__pills" role="group" aria-label="Site color style">
-                          <button
-                            type="button"
-                            className={`mobile-nav-vibe-pill ${uiColorMode === 0 ? 'is-active' : ''}`}
-                            onClick={() => handleDrawerColorMode(0)}
-                          >
-                            Rainbow
-                          </button>
-                          <button
-                            type="button"
-                            className={`mobile-nav-vibe-pill ${uiColorMode === 1 ? 'is-active' : ''}`}
-                            onClick={() => handleDrawerColorMode(1)}
-                          >
-                            Mono
-                          </button>
-                          <button
-                            type="button"
-                            className={`mobile-nav-vibe-pill ${uiColorMode === 2 ? 'is-active' : ''}`}
-                            onClick={() => handleDrawerColorMode(2, uiBorderColor || '#34e1ff')}
-                          >
-                            Neon
-                          </button>
+                      <div className="mobile-nav-style__body errl-settings-compact errl-settings-compact--drawer">
+                        <div className="errl-settings-group">
+                          <h4 className="errl-settings-label">Color theme</h4>
+                          <ThemeSwatches
+                            value={uiColorMode}
+                            ariaLabel="Site color style"
+                            onSelect={(mode) => handleDrawerColorMode(mode, uiBorderColor || '#34e1ff')}
+                          />
                           {uiColorMode === 2 ? (
-                            <input
-                              type="color"
-                              className="mobile-nav-vibe-color"
-                              value={uiBorderColor || '#34e1ff'}
-                              aria-label="Custom neon accent color"
-                              onChange={(e) => handleDrawerColorMode(2, e.target.value)}
-                            />
+                            <div className="errl-neon-picker">
+                              <input
+                                type="color"
+                                className="errl-neon-picker__color"
+                                value={uiBorderColor || '#34e1ff'}
+                                aria-label="Custom neon accent color"
+                                onChange={(e) => handleDrawerColorMode(2, e.target.value)}
+                              />
+                            </div>
                           ) : null}
                         </div>
-                        <div className="mobile-nav-style__sublabel">FX Intensity</div>
-                        <div className="mobile-nav-style__pills" role="group" aria-label="Visual FX intensity">
-                          {FX_INTENSITY_TIERS.map((tier) => (
-                            <button
-                              key={tier.id}
-                              type="button"
-                              title={tier.desc}
-                              className={`mobile-nav-vibe-pill ${drawerIntensity === tier.id ? 'is-active' : ''}`}
-                              onClick={() => {
-                                applyIntensityTier(tier.id);
-                                setDrawerIntensity(tier.id);
-                              }}
-                            >
-                              {tier.label}
-                            </button>
-                          ))}
+                        <div className="errl-settings-group">
+                          <h4 className="errl-settings-label">FX Intensity</h4>
+                          <FxTierPicker
+                            tiers={FX_INTENSITY_TIERS}
+                            activeId={drawerIntensity === 'custom' ? null : drawerIntensity}
+                            ariaLabel="Visual FX intensity"
+                            onSelect={(tier) => {
+                              applyIntensityTier(tier.id);
+                              setDrawerIntensity(tier.id);
+                            }}
+                          />
+                          <ToggleChip
+                            dataToggle="invert"
+                            title="Invert colors"
+                            on={uiInvertColors}
+                            onToggle={handleDrawerInvert}
+                            icon="\u25d0"
+                          />
                         </div>
                         <div className="mobile-nav-style__links">
                           <a href="https://errl.wtf/fx/hue-examples.html" className="mobile-nav-style__lab-link">
