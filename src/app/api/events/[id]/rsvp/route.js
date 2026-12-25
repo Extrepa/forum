@@ -73,7 +73,7 @@ export async function POST(request, { params }) {
         .bind(id)
         .first();
       
-      if (author?.author_user_id && author.author_user_id !== user.id && author.notify_rsvp_enabled !== 0) {
+      if (author?.author_user_id && author.author_user_id !== user.id && Number(author.notify_rsvp_enabled) === 1) {
         await db
           .prepare(
             'INSERT INTO notifications (id, user_id, actor_user_id, type, target_type, target_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'

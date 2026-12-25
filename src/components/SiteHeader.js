@@ -12,6 +12,9 @@ import GlobalNewPostButton from './GlobalNewPostButton';
 import Username from './Username';
 import { useUiPrefs } from './UiPrefsProvider';
 import { getForumStrings } from '../lib/forum-texts';
+import { subscribeMediaQuery } from '../lib/mediaQueryListener';
+import { getStableUsernameColorIndex } from '../lib/usernameColor';
+import { getMoodAccentColor } from '../lib/moodThemes';
 import {
   FX_INTENSITY_TIERS,
   applyIntensityTier,
@@ -23,6 +26,24 @@ import {
   ThemeSwatches,
   ToggleChip,
 } from './CompactFxControls';
+
+const USERNAME_HEX_PALETTE = [
+  '#34E1FF',
+  '#FF34F5',
+  '#FFFF00',
+  '#00FF41',
+  '#FF6B00',
+  '#B026FF',
+  '#00D9FF',
+  '#CCFF00',
+];
+
+const ROLE_META = {
+  admin: { label: 'Admin', color: '#FF34F5' },
+  mod: { label: 'Mod', color: '#34E1FF' },
+  drip_nomad: { label: 'Drip Nomad', color: '#00F5A0' },
+  user: { label: 'Member', color: '#F5FFB7' },
+};
 
 function isActivePath(pathname, href) {
   if (!pathname) return false;
@@ -80,8 +101,10 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
     } catch (_) {}
   }, [loreEnabled, setUiInvertColors, uiBorderColor, uiColorMode]);
 
-  const [miniSearchOpen, setMiniSearchOpen] = useState(false);
-  const [miniSearchValue, setMiniSearchValue] = useState('');
+  const [browseHoverOpen, setBrowseHoverOpen] = useState(false);
+  const [browseSearchOpen, setBrowseSearchOpen] = useState(false);
+  const [browseSearchValue, setBrowseSearchValue] = useState('');
+  const [hoverEnabled, setHoverEnabled] = useState(false);
   const [instantSearchResults, setInstantSearchResults] = useState([]);
   const [instantSearchLoading, setInstantSearchLoading] = useState(false);
   const [kebabOpen, setKebabOpen] = useState(false);
@@ -99,28 +122,46 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
 
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [notifyUnreadCount, setNotifyUnreadCount] = useState(0);
+  const [dmUnreadCount, setDmUnreadCount] = useState(0);
   const [notifyItems, setNotifyItems] = useState([]);
   const [notifyStatus, setNotifyStatus] = useState('idle');
   const [signingOut, setSigningOut] = useState(false);
 
+  const browseRef = useRef(null);
+  const browseTriggerRef = useRef(null);
+  const browseMenuRef = useRef(null);
+  const browseCloseTimerRef = useRef(null);
   const avatarRef = useRef(null);
   const kebabRef = useRef(null);
   const kebabTriggerRef = useRef(null);
   const kebabMenuRef = useRef(null);
 
-  const closeMiniBrowser = useCallback(() => {
+  const closeBrowsePreview = useCallback(() => {
+    if (browseCloseTimerRef.current) {
+      clearTimeout(browseCloseTimerRef.current);
+      browseCloseTimerRef.current = null;
+    }
+    setBrowseHoverOpen(false);
+    setBrowseSearchOpen(false);
+    setBrowseSearchValue('');
+  }, []);
+
+  const closeUserMiniMenu = useCallback(() => {
     setKebabOpen(false);
-    setMiniSearchOpen(false);
-    setMiniSearchValue('');
   }, []);
 
   const refreshNotifications = useCallback(async () => {
     if (navDisabled) return;
     setNotifyStatus('loading');
     try {
-      const res = await fetch('/api/notifications', { method: 'GET' });
+      const res = await fetch('/api/notifications', { method: 'GET', cache: 'no-store' });
       const payload = await res.json();
-      setNotifyUnreadCount(Number(payload.unreadCount || 0));
+      setNotifyUnreadCount(
+        payload.generalUnreadCount !== undefined
+          ? Number(payload.generalUnreadCount || 0)
+          : Number(payload.unreadCount || 0)
+      );
+      setDmUnreadCount(Number(payload.dmUnreadCount || 0));
       setNotifyItems(Array.isArray(payload.items) ? payload.items : []);
       setNotifyStatus('idle');
     } catch (e) {
@@ -144,11 +185,18 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
         run();
       }
     };
+    const onExternalUpdate = () => {
+      if (mounted) refreshNotifications();
+    };
     document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('errl:messages-updated', onExternalUpdate);
+    window.addEventListener('errl:notifications-updated', onExternalUpdate);
     return () => {
       mounted = false;
       clearInterval(id);
       document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('errl:messages-updated', onExternalUpdate);
+      window.removeEventListener('errl:notifications-updated', onExternalUpdate);
     };
   }, [navDisabled, refreshNotifications]);
 
@@ -178,9 +226,8 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
   }, [mobileMenuOpen, drawerPulse]);
 
   useEffect(() => {
+    closeBrowsePreview();
     setKebabOpen(false);
-    setMiniSearchOpen(false);
-    setMiniSearchValue('');
     setMobileMenuOpen(false);
     setMobileSearchOpen(false);
     setMobileStudioOpen(false);
@@ -188,17 +235,21 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
       try { mobileDrawerRef.current.close(); } catch (_) {}
     }
     setNotifyOpen(false);
-  }, [pathname]);
+  }, [pathname, closeBrowsePreview]);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
       const target = event.target;
 
+      if (browseHoverOpen && !browseRef.current?.contains(target)) {
+        closeBrowsePreview();
+      }
+
       if (kebabOpen) {
         const inTrigger = kebabRef.current?.contains(target);
         const inMenu = kebabMenuRef.current?.contains(target);
         if (!inTrigger && !inMenu) {
-          closeMiniBrowser();
+          closeUserMiniMenu();
         }
       }
 
@@ -211,21 +262,39 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
 
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [kebabOpen, notifyOpen, closeMiniBrowser]);
+  }, [browseHoverOpen, kebabOpen, notifyOpen, closeBrowsePreview, closeUserMiniMenu]);
 
   useEffect(() => {
     const handleKeyDown = (event) => {
       if (event.key !== 'Escape') return;
+      const shouldRestoreBrowseFocus = browseHoverOpen;
       const shouldRestoreKebabFocus = kebabOpen;
-      closeMiniBrowser();
+      closeBrowsePreview();
+      closeUserMiniMenu();
       setNotifyOpen(false);
-      if (shouldRestoreKebabFocus) {
+      if (shouldRestoreBrowseFocus) {
+        browseTriggerRef.current?.focus();
+      } else if (shouldRestoreKebabFocus) {
         kebabTriggerRef.current?.focus();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [kebabOpen, closeMiniBrowser]);
+  }, [browseHoverOpen, kebabOpen, closeBrowsePreview, closeUserMiniMenu]);
+
+  useEffect(() => () => {
+    if (browseCloseTimerRef.current) {
+      clearTimeout(browseCloseTimerRef.current);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const mediaQuery = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const update = () => setHoverEnabled(mediaQuery.matches);
+    update();
+    return subscribeMediaQuery(mediaQuery, update);
+  }, []);
 
   const libraryLinks = useMemo(() => {
     const links = [
@@ -267,7 +336,8 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
   const activeLibraryLinks = isSignedIn ? libraryLinks : guestLibraryLinks;
 
   const triggerGuestAuthMode = useCallback((nextMode) => {
-    closeMiniBrowser();
+    closeBrowsePreview();
+    closeUserMiniMenu();
     if (pathname === '/') {
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('errl:auth-mode', { detail: { mode: nextMode, focus: true } }));
@@ -285,15 +355,15 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
       const qs = query.toString();
       router.push(qs ? `/?${qs}` : '/');
     }
-  }, [pathname, router, closeMiniBrowser]);
+  }, [pathname, router, closeBrowsePreview, closeUserMiniMenu]);
 
   useEffect(() => {
-    if (!kebabOpen || !miniSearchOpen || navDisabled) {
+    if (!browseHoverOpen || !browseSearchOpen || navDisabled) {
       setInstantSearchResults([]);
       setInstantSearchLoading(false);
       return undefined;
     }
-    const q = miniSearchValue.trim();
+    const q = browseSearchValue.trim();
     if (q.length < 2) {
       setInstantSearchResults([]);
       setInstantSearchLoading(false);
@@ -317,28 +387,34 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
       clearTimeout(timer);
       controller.abort();
     };
-  }, [kebabOpen, miniSearchValue, miniSearchOpen, navDisabled]);
+  }, [browseHoverOpen, browseSearchValue, browseSearchOpen, navDisabled]);
 
   const handleForumSearchSubmit = (event) => {
     event.preventDefault();
     if (navDisabled) return;
-    const trimmed = miniSearchValue.trim();
+    const trimmed = browseSearchValue.trim();
     if (!trimmed) return;
     router.push(`/search?q=${encodeURIComponent(trimmed)}`);
-    closeMiniBrowser();
+    closeBrowsePreview();
   };
 
   const notificationLabel = useMemo(() => {
-    if (notifyUnreadCount > 0) return `Messages & notifications (${notifyUnreadCount})`;
-    return 'Messages & notifications';
+    if (notifyUnreadCount > 0) return `Notifications (${notifyUnreadCount})`;
+    return 'Notifications';
   }, [notifyUnreadCount]);
+
+  const messagesLabel = useMemo(() => {
+    if (dmUnreadCount > 0) return `Messages (${dmUnreadCount} unread)`;
+    return 'Messages';
+  }, [dmUnreadCount]);
 
   const openMobileDrawer = useCallback(async () => {
     const drawer = mobileDrawerRef.current;
     const scroller = mobileScrollerRef.current;
     if (!drawer || !scroller) return;
     setNotifyOpen(false);
-    closeMiniBrowser();
+    closeBrowsePreview();
+    closeUserMiniMenu();
     if (!drawer.open) {
       try { drawer.showModal(); } catch (_) { drawer.setAttribute('open', ''); }
     }
@@ -348,7 +424,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
       await new Promise((r) => window.requestAnimationFrame(() => window.requestAnimationFrame(r)));
     }
     scroller.scrollTo({ left: 0, behavior: 'auto' });
-  }, [closeMiniBrowser]);
+  }, [closeBrowsePreview, closeUserMiniMenu]);
 
   const closeMobileDrawer = useCallback(() => {
     const drawer = mobileDrawerRef.current;
@@ -441,7 +517,8 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
     if (signingOut) return;
     setSigningOut(true);
     setNotifyOpen(false);
-    closeMiniBrowser();
+    closeBrowsePreview();
+    closeUserMiniMenu();
     try {
       await fetch('/api/auth/logout', { method: 'POST' });
     } catch (_) {
@@ -450,7 +527,29 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
     if (typeof window !== 'undefined') {
       window.location.href = 'https://forum.errl.wtf';
     }
-  }, [signingOut, closeMiniBrowser]);
+  }, [signingOut, closeBrowsePreview, closeUserMiniMenu]);
+
+  const userAccentHex = useMemo(() => {
+    if (!user?.username) return '#34E1FF';
+    const idx = getStableUsernameColorIndex(user.username, user.preferred_username_color_index ?? null);
+    return USERNAME_HEX_PALETTE[idx] || '#34E1FF';
+  }, [user?.username, user?.preferred_username_color_index]);
+
+  const userRoleMeta = useMemo(
+    () => ROLE_META[String(user?.role || 'user').toLowerCase()] || ROLE_META.user,
+    [user?.role],
+  );
+
+  const userMoodAccent = useMemo(
+    () => getMoodAccentColor(user?.profile_mood_text || ''),
+    [user?.profile_mood_text],
+  );
+
+  const styleSummaryLabel = useMemo(() => {
+    const modeLabel = uiColorMode === 1 ? 'Mono' : uiColorMode === 2 ? 'Neon' : 'Rainbow';
+    const tierLabel = FX_INTENSITY_TIERS.find((t) => t.id === drawerIntensity)?.label || 'Custom';
+    return `${modeLabel} · ${tierLabel}`;
+  }, [uiColorMode, drawerIntensity]);
 
   return (
     <>
@@ -490,6 +589,205 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                 <span className="header-nav-label">Feed</span>
               </Link>
             ) : null}
+            <div
+              className="header-library"
+              ref={browseRef}
+              onPointerEnter={(event) => {
+                if (!hoverEnabled || event.pointerType === 'touch' || mobileMenuOpen) return;
+                if (browseCloseTimerRef.current) {
+                  clearTimeout(browseCloseTimerRef.current);
+                  browseCloseTimerRef.current = null;
+                }
+                setNotifyOpen(false);
+                closeUserMiniMenu();
+                setBrowseHoverOpen(true);
+              }}
+              onPointerLeave={(event) => {
+                if (!hoverEnabled || event.pointerType === 'touch' || browseSearchOpen) return;
+                if (browseCloseTimerRef.current) {
+                  clearTimeout(browseCloseTimerRef.current);
+                }
+                browseCloseTimerRef.current = setTimeout(() => {
+                  closeBrowsePreview();
+                }, 200);
+              }}
+              onBlur={(event) => {
+                if (browseHoverOpen && event.relatedTarget && !browseRef.current?.contains(event.relatedTarget)) {
+                  closeBrowsePreview();
+                }
+              }}
+            >
+              <button
+                ref={browseTriggerRef}
+                type="button"
+                className={`header-nav-pill nav-pill-button nav-pill-library nav-pill-browse ${(browseHoverOpen || mobileMenuOpen) ? 'is-active' : ''}`}
+                onClick={() => {
+                  closeBrowsePreview();
+                  setNotifyOpen(false);
+                  closeUserMiniMenu();
+                  openMobileDrawer();
+                }}
+                aria-expanded={browseHoverOpen || mobileMenuOpen ? 'true' : 'false'}
+                aria-controls="forum-mobile-nav-drawer"
+                title="Hover to preview Forum & Portal · click to open Browse panel"
+                aria-label="Browse Forum and Portal"
+              >
+                <span className="header-nav-label">Browse</span>
+                <span aria-hidden="true" className="nav-pill-caret">▾</span>
+              </button>
+              {browseHoverOpen ? (
+                <nav
+                  id="header-browse-preview"
+                  className="header-library-menu"
+                  ref={browseMenuRef}
+                  aria-label="Browse Forum and Portal"
+                >
+                  <div className="header-library-head">
+                    <span className="header-library-title">Browse Errl</span>
+                    <div className="header-library-head-actions">
+                      {isSignedIn ? (
+                        <button
+                          type="button"
+                          className={`header-library-search-toggle ${browseSearchOpen ? 'is-active' : ''}`}
+                          aria-label={browseSearchOpen ? 'Hide forum search' : 'Search forum'}
+                          aria-expanded={browseSearchOpen ? 'true' : 'false'}
+                          title={browseSearchOpen ? 'Hide search' : 'Search forum'}
+                          onClick={() => {
+                            setBrowseSearchOpen((current) => {
+                              if (current) setBrowseSearchValue('');
+                              return !current;
+                            });
+                          }}
+                        >
+                          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <circle cx="11" cy="11" r="8"></circle>
+                            <path d="m21 21-4.35-4.35"></path>
+                          </svg>
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="header-library-panel-btn"
+                        onClick={() => {
+                          closeBrowsePreview();
+                          openMobileDrawer();
+                        }}
+                      >
+                        Full Panel <span aria-hidden="true">↗</span>
+                      </button>
+                    </div>
+                  </div>
+                  {isSignedIn && browseSearchOpen ? (
+                    <div className="header-library-search-wrap">
+                      <form onSubmit={handleForumSearchSubmit} className="header-library-search-form">
+                        <input
+                          type="search"
+                          value={browseSearchValue}
+                          onChange={(event) => setBrowseSearchValue(event.target.value)}
+                          placeholder="Search across the forum..."
+                          className="header-library-filter"
+                          aria-label="Search across the forum"
+                          autoFocus
+                        />
+                      </form>
+                      {browseSearchValue.trim().length >= 2 ? (
+                        <div className="header-library-instant" role="region" aria-label="Instant search matches">
+                          {instantSearchLoading ? (
+                            <div className="header-library-instant__status">Searching…</div>
+                          ) : instantSearchResults.length === 0 ? (
+                            <div className="header-library-instant__status">No matches yet.</div>
+                          ) : (
+                            <>
+                              {instantSearchResults.slice(0, 6).map((res) => (
+                                <Link
+                                  key={`${res.type}-${res.id}`}
+                                  href={res.url}
+                                  prefetch={false}
+                                  className="header-library-instant__item"
+                                  onClick={closeBrowsePreview}
+                                >
+                                  <span className="header-library-instant__badge">{res.type}</span>
+                                  <span className="header-library-instant__title">
+                                    {res.title || res.thread_title || 'Untitled'}
+                                  </span>
+                                </Link>
+                              ))}
+                              {instantSearchResults.length > 6 ? (
+                                <Link
+                                  href={`/search?q=${encodeURIComponent(browseSearchValue.trim())}`}
+                                  prefetch={false}
+                                  className="header-library-instant__more"
+                                  onClick={closeBrowsePreview}
+                                >
+                                  View all {instantSearchResults.length} results →
+                                </Link>
+                              ) : null}
+                            </>
+                          )}
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  <div className="header-library-columns">
+                    <div className="header-library-col header-library-col--forum" aria-label="Forum rooms">
+                      <span className="header-library-col-heading header-library-col-heading--forum">
+                        {isSignedIn ? 'Forum Rooms' : 'Public Rooms'}
+                      </span>
+                      <div className="header-library-list">
+                        {activeLibraryLinks.map((item) => (
+                          <Link
+                            key={item.href}
+                            href={item.href}
+                            prefetch={false}
+                            className={isActivePath(pathname, item.href) ? 'active' : ''}
+                            aria-current={isActivePath(pathname, item.href) ? 'page' : undefined}
+                            onClick={closeBrowsePreview}
+                          >
+                            <span className="header-library-item-label">{item.label}</span>
+                          </Link>
+                        ))}
+                      </div>
+                      {!isSignedIn ? (
+                        <button
+                          type="button"
+                          className="header-library-guest-note"
+                          onClick={() => triggerGuestAuthMode('login')}
+                        >
+                          Sign in for Feed &amp; Lobby →
+                        </button>
+                      ) : null}
+                    </div>
+                    <div className="header-library-col header-library-col--portal" aria-label="Errl Portal">
+                      <span className="header-library-col-heading header-library-col-heading--portal">
+                        Errl Portal
+                      </span>
+                      <div className="header-library-list header-library-portal-list">
+                        <a href="https://errl.wtf/" className="header-library-portal-link">
+                          <span className="header-library-item-label">Portal Home ↗</span>
+                        </a>
+                        <a href="https://errl.wtf/gallery/" className="header-library-portal-link">
+                          <span className="header-library-item-label">Gallery ↗</span>
+                        </a>
+                        <a href="https://errl.wtf/studio/" className="header-library-portal-link">
+                          <span className="header-library-item-label">Studio &amp; Tools ↗</span>
+                        </a>
+                        <a href="https://errl.wtf/errl-designer/" className="header-library-portal-link">
+                          <span className="header-library-item-label">Errl Designer ↗</span>
+                        </a>
+                        <a href="https://errl.wtf/about/" className="header-library-portal-link">
+                          <span className="header-library-item-label">About &amp; Lore ↗</span>
+                        </a>
+                        {isSignedIn && (isAdmin || user?.role === 'drip_nomad') ? (
+                          <a href="https://errl.wtf/assets/" className="header-library-portal-link">
+                            <span className="header-library-item-label">Element Vault ↗</span>
+                          </a>
+                        ) : null}
+                      </div>
+                    </div>
+                  </div>
+                </nav>
+              ) : null}
+            </div>
           </nav>
         </div>
 
@@ -505,21 +803,47 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                 disabled={needsAccountSetup}
                 className="header-new-post-btn"
               />
-              <button
-                type="button"
-                className="header-icon-button header-icon-button--notifications header-icon-button--messages"
-                onClick={async () => {
-                  const next = !notifyOpen;
-                  setNotifyOpen(next);
-                  closeMiniBrowser();
-                  if (next) await refreshNotifications();
+              <Link
+                href="/messages"
+                prefetch={false}
+                className={`header-icon-button header-icon-button--messages ${isActivePath(pathname, '/messages') ? 'is-active' : ''}`}
+                aria-label={messagesLabel}
+                title={messagesLabel}
+                onClick={() => {
+                  setNotifyOpen(false);
+                  closeBrowsePreview();
+                  closeUserMiniMenu();
                 }}
-                aria-label={notificationLabel}
-                title={notificationLabel}
               >
                 <span className="header-icon-glyph" aria-hidden="true">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                  </svg>
+                </span>
+                {dmUnreadCount > 0 ? (
+                  <span className="header-icon-badge" aria-hidden="true">
+                    {dmUnreadCount > 99 ? '99+' : dmUnreadCount}
+                  </span>
+                ) : null}
+              </Link>
+              <button
+                type="button"
+                className={`header-icon-button header-icon-button--notifications ${notifyOpen ? 'is-active' : ''}`}
+                onClick={async () => {
+                  const next = !notifyOpen;
+                  setNotifyOpen(next);
+                  closeBrowsePreview();
+                  closeUserMiniMenu();
+                  if (next) await refreshNotifications();
+                }}
+                aria-label={notificationLabel}
+                title={notificationLabel}
+                aria-expanded={notifyOpen ? 'true' : 'false'}
+              >
+                <span className="header-icon-glyph" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
                   </svg>
                 </span>
                 {notifyUnreadCount > 0 ? (
@@ -543,10 +867,10 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                       headers: { 'Content-Type': 'application/json' },
                       body: JSON.stringify({ id })
                     });
-                    const payload = await res.json();
                     if (res.ok) {
-                      setNotifyUnreadCount(Number(payload.unreadCount || 0));
                       setNotifyItems((prev) => prev.map((n) => (n.id === id ? { ...n, read_at: true } : n)));
+                      setNotifyUnreadCount((prev) => Math.max(0, prev - 1));
+                      await refreshNotifications();
                     }
                   } catch (e) {
                     // ignore
@@ -559,10 +883,10 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                       headers: { 'Content-Type': 'application/json' },
                       body: JSON.stringify({ all: true })
                     });
-                    const payload = await res.json();
                     if (res.ok) {
-                      setNotifyUnreadCount(Number(payload.unreadCount || 0));
+                      setNotifyUnreadCount(0);
                       setNotifyItems((prev) => prev.map((n) => ({ ...n, read_at: true })));
+                      await refreshNotifications();
                     }
                   } catch (e) {
                     // ignore
@@ -638,16 +962,13 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
               className={`header-icon-button ${kebabOpen ? 'is-active' : ''}`}
               onClick={() => {
                 setNotifyOpen(false);
-                if (kebabOpen) {
-                  closeMiniBrowser();
-                } else {
-                  setKebabOpen(true);
-                }
+                closeBrowsePreview();
+                setKebabOpen((current) => !current);
               }}
-              aria-label="Quick browse & menu"
-              title="Quick Browse & Menu"
+              aria-label="Account & quick menu"
+              title="Account & Quick Menu"
               aria-expanded={kebabOpen ? 'true' : 'false'}
-              aria-controls="header-mini-browser"
+              aria-controls="header-user-menu"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <circle cx="12" cy="5" r="2"></circle>
@@ -656,325 +977,262 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
               </svg>
             </button>
             {kebabOpen ? (
-              <nav
-                id="header-mini-browser"
-                className="header-menu header-mini-browser"
+              <div
+                id="header-user-menu"
+                className="header-menu header-user-mini"
                 ref={kebabMenuRef}
-                aria-label="Quick browse"
+                role="region"
+                aria-label="Account overview and quick options"
+                style={
+                  isSignedIn && user?.username
+                    ? {
+                        '--user-mini-accent': userAccentHex,
+                        '--user-mini-role-color': userRoleMeta.color,
+                        '--user-mini-mood-accent': userMoodAccent,
+                      }
+                    : undefined
+                }
               >
-                <div className="header-mini-browser__head">
-                  <div className="header-mini-browser__heading">
-                    <span className="header-mini-browser__kicker">Errl Ecosystem</span>
-                    <strong className="header-mini-browser__title">Quick Browse</strong>
-                  </div>
-                  <div className="header-mini-browser__head-actions">
-                    {isSignedIn ? (
+                {isSignedIn && user?.username ? (
+                  <>
+                    <div className="header-user-mini__overview">
+                      <Link
+                        href={`/profile/${encodeURIComponent(user.username)}`}
+                        prefetch={false}
+                        className="header-user-mini__avatar-link"
+                        aria-label={`View ${user.username}'s profile`}
+                        onClick={closeUserMiniMenu}
+                      >
+                        {user.avatar_key ? (
+                          <AvatarImage
+                            avatarKey={user.avatar_key}
+                            alt={`${user.username} avatar`}
+                            width={38}
+                            height={38}
+                            style={{ width: '100%', height: '100%' }}
+                            className="header-user-mini__avatar"
+                          />
+                        ) : (
+                          <ErrlFaceSvg size={34} />
+                        )}
+                      </Link>
+                      <div className="header-user-mini__meta">
+                        <div className="header-user-mini__name-row">
+                          <Link
+                            href={`/profile/${encodeURIComponent(user.username)}`}
+                            prefetch={false}
+                            className="header-user-mini__handle"
+                            onClick={closeUserMiniMenu}
+                          >
+                            @<Username
+                              name={user.username}
+                              preferredColorIndex={user.preferred_username_color_index}
+                              href={false}
+                            />
+                          </Link>
+                          <span className="header-user-mini__role">{userRoleMeta.label}</span>
+                        </div>
+                        {(user.profile_mood_text || user.profile_mood_emoji) ? (
+                          <span className="header-user-mini__mood">
+                            <span aria-hidden="true">{user.profile_mood_emoji || '✨'}</span>{' '}
+                            <span>{user.profile_mood_text}</span>
+                          </span>
+                        ) : null}
+                        {user.profile_headline ? (
+                          <span className="header-user-mini__status" title={user.profile_headline}>
+                            {user.profile_headline}
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div className="header-user-mini__chips" role="group" aria-label="Quick actions">
+                      <Link
+                        href={`/profile/${encodeURIComponent(user.username)}`}
+                        prefetch={false}
+                        className="header-user-mini__chip header-user-mini__chip--primary"
+                        onClick={closeUserMiniMenu}
+                      >
+                        Profile
+                      </Link>
+                      <Link
+                        href="/messages"
+                        prefetch={false}
+                        className="header-user-mini__chip"
+                        onClick={closeUserMiniMenu}
+                      >
+                        Messages
+                        {dmUnreadCount > 0 ? (
+                          <span className="header-user-mini__badge" aria-label={`${dmUnreadCount} unread`}>
+                            {dmUnreadCount > 99 ? '99+' : dmUnreadCount}
+                          </span>
+                        ) : null}
+                      </Link>
+                      <Link
+                        href="/account?tab=profile&subtab=avatar"
+                        prefetch={false}
+                        className="header-user-mini__chip"
+                        onClick={closeUserMiniMenu}
+                      >
+                        Edit Avatar
+                      </Link>
+                      <a
+                        href="https://errl.wtf/errl-designer/"
+                        className="header-user-mini__chip"
+                        onClick={closeUserMiniMenu}
+                      >
+                        Edit Errl ↗
+                      </a>
+                    </div>
+
+                    <div className="header-user-mini__list" role="group" aria-label="Quick options">
+                      <Link
+                        href="/account?tab=profile"
+                        prefetch={false}
+                        className="header-user-mini__row"
+                        onClick={closeUserMiniMenu}
+                      >
+                        <span>Edit Profile</span>
+                      </Link>
+                      <Link
+                        href="/account?tab=account"
+                        prefetch={false}
+                        className="header-user-mini__row"
+                        onClick={closeUserMiniMenu}
+                      >
+                        <span>Account</span>
+                      </Link>
+                      <Link
+                        href="/account?tab=settings"
+                        prefetch={false}
+                        className="header-user-mini__row"
+                        onClick={closeUserMiniMenu}
+                      >
+                        <span>FX &amp; Style</span>
+                        <span className="header-user-mini__row-meta">{styleSummaryLabel}</span>
+                      </Link>
                       <button
                         type="button"
-                        className={`header-mini-browser__icon-btn ${miniSearchOpen ? 'is-active' : ''}`}
-                        aria-label={miniSearchOpen ? 'Hide forum search' : 'Search forum'}
-                        aria-expanded={miniSearchOpen ? 'true' : 'false'}
-                        title={miniSearchOpen ? 'Hide search' : 'Search forum'}
+                        className="header-user-mini__row"
                         onClick={() => {
-                          setMiniSearchOpen((current) => {
-                            if (current) setMiniSearchValue('');
-                            return !current;
-                          });
+                          closeUserMiniMenu();
+                          openMobileDrawer();
                         }}
                       >
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          <circle cx="11" cy="11" r="8"></circle>
-                          <path d="m21 21-4.35-4.35"></path>
-                        </svg>
+                        <span>Browse Panel</span>
+                        <span className="header-user-mini__row-meta" aria-hidden="true">↗</span>
                       </button>
-                    ) : null}
-                    <button
-                      type="button"
-                      className="header-mini-browser__full-btn"
-                      onClick={() => {
-                        closeMiniBrowser();
-                        openMobileDrawer();
-                      }}
-                    >
-                      Full Browse <span aria-hidden="true">↗</span>
-                    </button>
-                  </div>
-                </div>
+                    </div>
 
-                {isSignedIn && miniSearchOpen ? (
-                  <div className="header-mini-browser__search-wrap">
-                    <form onSubmit={handleForumSearchSubmit} className="header-library-search-form">
-                      <input
-                        type="search"
-                        value={miniSearchValue}
-                        onChange={(event) => setMiniSearchValue(event.target.value)}
-                        placeholder="Search across the forum..."
-                        className="header-library-filter"
-                        aria-label="Search across the forum"
-                        autoFocus
-                      />
-                    </form>
-                    {miniSearchValue.trim().length >= 2 ? (
-                      <div className="header-library-instant" role="region" aria-label="Instant search matches">
-                        {instantSearchLoading ? (
-                          <div className="header-library-instant__status">Searching…</div>
-                        ) : instantSearchResults.length === 0 ? (
-                          <div className="header-library-instant__status">No matches yet.</div>
-                        ) : (
-                          <>
-                            {instantSearchResults.slice(0, 6).map((res) => (
+                    {(isAdmin || user?.role === 'drip_nomad') ? (
+                      <div className="header-user-mini__admin">
+                        <span className="header-user-mini__admin-label">
+                          {isAdmin ? 'Admin & Vault' : 'Vault'}
+                        </span>
+                        <div className="header-user-mini__admin-links">
+                          {isAdmin ? (
+                            <>
                               <Link
-                                key={`${res.type}-${res.id}`}
-                                href={res.url}
+                                href="/admin"
                                 prefetch={false}
-                                className="header-library-instant__item"
-                                onClick={closeMiniBrowser}
+                                className="header-user-mini__admin-chip"
+                                onClick={closeUserMiniMenu}
                               >
-                                <span className="header-library-instant__badge">{res.type}</span>
-                                <span className="header-library-instant__title">
-                                  {res.title || res.thread_title || 'Untitled'}
-                                </span>
+                                Admin Panel
                               </Link>
-                            ))}
-                            {instantSearchResults.length > 6 ? (
                               <Link
-                                href={`/search?q=${encodeURIComponent(miniSearchValue.trim())}`}
+                                href="/admin/moderation"
                                 prefetch={false}
-                                className="header-library-instant__more"
-                                onClick={closeMiniBrowser}
+                                className="header-user-mini__admin-chip"
+                                onClick={closeUserMiniMenu}
                               >
-                                View all {instantSearchResults.length} results →
+                                Mod Queue
                               </Link>
-                            ) : null}
-                          </>
-                        )}
+                            </>
+                          ) : null}
+                          <a
+                            href="https://errl.wtf/assets/"
+                            className="header-user-mini__admin-chip"
+                            onClick={closeUserMiniMenu}
+                          >
+                            Element Vault ↗
+                          </a>
+                        </div>
                       </div>
                     ) : null}
-                  </div>
-                ) : null}
 
-                {isSignedIn && user?.username ? (
-                  <div className="header-mini-browser__account">
-                    <div className="header-mini-browser__account-top">
-                      <span className="header-mini-browser__identity">
-                        {user.avatar_key ? (
-                          <span className="header-mini-browser__avatar-wrap">
-                            <AvatarImage
-                              avatarKey={user.avatar_key}
-                              alt={`${user.username} avatar`}
-                              width={28}
-                              height={28}
-                              style={{ width: '100%', height: '100%' }}
-                              className="header-mini-browser__avatar"
-                            />
-                          </span>
-                        ) : (
-                          <span className="header-mini-browser__avatar-wrap header-mini-browser__avatar-wrap--svg" aria-hidden="true">
-                            <ErrlFaceSvg size={24} />
-                          </span>
-                        )}
-                        <Username
-                          name={user.username}
-                          preferredColorIndex={user.preferred_username_color_index}
-                          className="header-mini-browser__username"
-                        />
-                      </span>
+                    <div className="header-user-mini__foot">
+                      <Link
+                        href="/devlog"
+                        prefetch={false}
+                        className="header-user-mini__foot-link"
+                        onClick={closeUserMiniMenu}
+                      >
+                        Changelog
+                      </Link>
                       <button
                         type="button"
-                        className="header-mini-browser__signout"
+                        className="header-user-mini__signout"
                         onClick={handleSignOut}
                         disabled={signingOut}
                       >
                         {signingOut ? 'Signing out…' : 'Sign out'}
                       </button>
                     </div>
-                    <div className="header-mini-browser__chips">
-                      <Link
-                        href={`/profile/${encodeURIComponent(user.username)}`}
-                        prefetch={false}
-                        className="header-mini-browser__chip"
-                        onClick={closeMiniBrowser}
-                      >
-                        Profile
-                      </Link>
-                      <Link
-                        href="/account?tab=profile"
-                        prefetch={false}
-                        className="header-mini-browser__chip"
-                        onClick={closeMiniBrowser}
-                      >
-                        Edit Profile
-                      </Link>
-                      <Link
-                        href="/account?tab=profile&subtab=avatar"
-                        prefetch={false}
-                        className="header-mini-browser__chip"
-                        onClick={closeMiniBrowser}
-                      >
-                        Avatar
-                      </Link>
-                      <Link
-                        href="/account?tab=account"
-                        prefetch={false}
-                        className="header-mini-browser__chip"
-                        onClick={closeMiniBrowser}
-                      >
-                        Account
-                      </Link>
-                    </div>
-                  </div>
+                  </>
                 ) : (
-                  <div className="header-mini-browser__account header-mini-browser__account--guest">
-                    <div className="header-mini-browser__account-top">
-                      <span className="header-mini-browser__identity">
-                        <span className="header-mini-browser__avatar-wrap header-mini-browser__avatar-wrap--svg" aria-hidden="true">
-                          <ErrlFaceSvg size={24} />
-                        </span>
-                        <span className="header-mini-browser__guest-label">Welcome to Errl Forum</span>
+                  <>
+                    <div className="header-user-mini__overview header-user-mini__overview--guest">
+                      <span className="header-user-mini__avatar-link" aria-hidden="true">
+                        <ErrlFaceSvg size={32} />
                       </span>
+                      <div className="header-user-mini__meta">
+                        <strong className="header-user-mini__guest-title">Errl Account</strong>
+                        <span className="header-user-mini__status">
+                          One login for Portal + Forum — sync your avatar &amp; FX.
+                        </span>
+                      </div>
                     </div>
-                    <div className="header-mini-browser__chips">
+                    <div className="header-user-mini__chips" role="group" aria-label="Account actions">
                       <button
                         type="button"
-                        className="header-mini-browser__chip header-mini-browser__chip--primary"
+                        className="header-user-mini__chip header-user-mini__chip--primary"
                         onClick={() => triggerGuestAuthMode('login')}
                       >
                         Sign in
                       </button>
                       <button
                         type="button"
-                        className="header-mini-browser__chip"
+                        className="header-user-mini__chip"
                         onClick={() => triggerGuestAuthMode('signup')}
                       >
                         Create account
                       </button>
                     </div>
-                  </div>
-                )}
-
-                <div className="header-mini-browser__columns">
-                  <div className="header-mini-browser__col header-mini-browser__col--forum" aria-label="Forum rooms">
-                    <span className="header-mini-browser__col-heading header-mini-browser__col-heading--forum">
-                      {isSignedIn ? 'Forum Rooms' : 'Public Rooms'}
-                    </span>
-                    <div className="header-mini-browser__list">
-                      {activeLibraryLinks.map((item) => (
-                        <Link
-                          key={item.href}
-                          href={item.href}
-                          prefetch={false}
-                          className={isActivePath(pathname, item.href) ? 'active' : ''}
-                          onClick={closeMiniBrowser}
-                        >
-                          {item.label}
-                        </Link>
-                      ))}
-                    </div>
-                    {!isSignedIn ? (
+                    <div className="header-user-mini__list" role="group" aria-label="Quick options">
                       <button
                         type="button"
-                        className="header-library-guest-note"
-                        onClick={() => triggerGuestAuthMode('login')}
+                        className="header-user-mini__row"
+                        onClick={() => {
+                          closeUserMiniMenu();
+                          openMobileDrawer();
+                        }}
                       >
-                        Sign in for Feed &amp; Lobby →
+                        <span>Browse Panel</span>
+                        <span className="header-user-mini__row-meta" aria-hidden="true">↗</span>
                       </button>
-                    ) : null}
-                  </div>
-
-                  <div className="header-mini-browser__col header-mini-browser__col--portal" aria-label="Errl Portal links">
-                    <span className="header-mini-browser__col-heading header-mini-browser__col-heading--portal">
-                      Errl Portal
-                    </span>
-                    <div className="header-mini-browser__list">
-                      <a href="https://errl.wtf/" className="header-mini-browser__portal-link">
-                        Portal Home ↗
-                      </a>
-                      <a href="https://errl.wtf/gallery/" className="header-mini-browser__portal-link">
-                        Gallery ↗
-                      </a>
-                      <a href="https://errl.wtf/studio/" className="header-mini-browser__portal-link">
-                        Studio &amp; Tools ↗
-                      </a>
-                      <a href="https://errl.wtf/errl-designer/" className="header-mini-browser__portal-link">
-                        Errl Designer ↗
-                      </a>
-                      <a href="https://errl.wtf/about/" className="header-mini-browser__portal-link">
-                        About &amp; Lore ↗
-                      </a>
-                    </div>
-
-                    {isSignedIn ? (
-                      <div className="header-mini-browser__sub-group" aria-label="Forum shortcuts">
-                        <span className="header-mini-browser__col-heading header-mini-browser__col-heading--shortcuts">
-                          Shortcuts
-                        </span>
-                        <div className="header-mini-browser__list">
-                          <Link
-                            href="/messages"
-                            prefetch={false}
-                            className={isActivePath(pathname, '/messages') ? 'active' : ''}
-                            onClick={closeMiniBrowser}
-                          >
-                            Messages
-                          </Link>
-                          <Link
-                            href="/account?tab=settings"
-                            prefetch={false}
-                            className={isActivePath(pathname, '/account') ? 'active' : ''}
-                            onClick={closeMiniBrowser}
-                          >
-                            FX &amp; Style
-                          </Link>
-                          <Link
-                            href="/devlog"
-                            prefetch={false}
-                            className={isActivePath(pathname, '/devlog') ? 'active' : ''}
-                            onClick={closeMiniBrowser}
-                          >
-                            Changelog
-                          </Link>
-                        </div>
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-
-                {isSignedIn && (isAdmin || user?.role === 'drip_nomad') ? (
-                  <div className="header-mini-browser__admin">
-                    <span className="header-mini-browser__col-heading header-mini-browser__col-heading--admin">
-                      {isAdmin ? 'Admin & Vault' : 'Vault'}
-                    </span>
-                    <div className="header-mini-browser__admin-links">
-                      {isAdmin ? (
-                        <>
-                          <Link
-                            href="/admin"
-                            prefetch={false}
-                            className="header-mini-browser__admin-chip"
-                            onClick={closeMiniBrowser}
-                          >
-                            Admin Panel
-                          </Link>
-                          <Link
-                            href="/admin/moderation"
-                            prefetch={false}
-                            className="header-mini-browser__admin-chip"
-                            onClick={closeMiniBrowser}
-                          >
-                            Mod Queue
-                          </Link>
-                        </>
-                      ) : null}
                       <a
-                        href="https://errl.wtf/assets/"
-                        className="header-mini-browser__admin-chip"
+                        href="https://errl.wtf/"
+                        className="header-user-mini__row"
+                        onClick={closeUserMiniMenu}
                       >
-                        Element Vault ↗
+                        <span>Errl Portal</span>
+                        <span className="header-user-mini__row-meta" aria-hidden="true">↗</span>
                       </a>
                     </div>
-                  </div>
-                ) : null}
-              </nav>
+                  </>
+                )}
+              </div>
             ) : null}
           </div>
 
@@ -1154,6 +1412,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                 <section className="mobile-nav-group mobile-nav-group--core">
                   <details
                     className="mobile-nav-fold mobile-nav-fold--portal"
+                    open
                     onToggle={(e) => {
                       if (e.currentTarget.open) scrollFoldIntoView(e.currentTarget);
                     }}
@@ -1254,7 +1513,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
 
                   <details
                     className="mobile-nav-fold"
-                    open={!isSignedIn}
+                    open
                     onToggle={(e) => {
                       if (e.currentTarget.open) scrollFoldIntoView(e.currentTarget);
                     }}
@@ -1412,7 +1671,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                           className={`mobile-nav-pill-link ${isActivePath(pathname, '/messages') ? 'is-active' : ''}`}
                           onClick={() => closeMobileDrawer()}
                         >
-                          Messages
+                          Messages{dmUnreadCount > 0 ? ` (${dmUnreadCount > 99 ? '99+' : dmUnreadCount})` : ''}
                         </Link>
                         <button type="button" className="mobile-nav-pill-link" onClick={() => { closeMobileDrawer(); router.push('/account?tab=profile'); }}>
                           Edit Profile

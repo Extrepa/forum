@@ -6,6 +6,7 @@ import { buildImageKey, canUploadImages, getUploadsBucket, isAllowedImage } from
 import { safeEmbedFromUrl, detectProviderFromUrl } from '../../../../lib/embeds';
 import { isImageUploadsEnabled } from '../../../../lib/settings';
 import { notifyAdminsOfNewPost } from '../../../../lib/adminNotifications';
+import { notifyUsersOfNewContent } from '../../../../lib/siteNotifications';
 
 export async function POST(request) {
   const user = await getSessionUser();
@@ -117,6 +118,17 @@ export async function POST(request) {
     actorUser: user,
     targetType: 'music_post',
     targetId: postId,
+    createdAt: now
+  });
+
+  await notifyUsersOfNewContent({
+    db,
+    actorUser: user,
+    targetType: 'music_post',
+    targetId: postId,
+    sectionKey: 'music',
+    title,
+    requestUrl: request.url,
     createdAt: now
   });
 

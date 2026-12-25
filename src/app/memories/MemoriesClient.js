@@ -3,6 +3,7 @@
 import { useMemo, useEffect, useRef, useState } from 'react';
 import { getUsernameColorIndex, assignUniqueColorsForPage } from '../../lib/usernameColor';
 import PostMetaBar from '../../components/PostMetaBar';
+import SectionNotifyBell from '../../components/SectionNotifyBell';
 
 export default function MemoriesClient({ posts, notice , headerActions}) {
   const title = useMemo(() => 'Memories', []);
@@ -51,7 +52,10 @@ export default function MemoriesClient({ posts, notice , headerActions}) {
       <section className="card">
         <div className="section-intro">
           <div className="section-intro__meta">
-            <h2 className="section-title section-intro__title">{title}</h2>
+            <div className="section-intro__title-row">
+              <h2 className="section-title section-intro__title">{title}</h2>
+              <SectionNotifyBell sectionKeys="memories" label={title} />
+            </div>
             <p className="section-intro__desc">{description}</p>
           </div>
           {headerActions ? (

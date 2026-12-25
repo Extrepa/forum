@@ -6,6 +6,7 @@ import { buildImageKey, canUploadImages, getUploadsBucket, isAllowedImage } from
 import { createMentionNotifications } from '../../../lib/mentions';
 import { isImageUploadsEnabled } from '../../../lib/settings';
 import { notifyAdminsOfNewPost } from '../../../lib/adminNotifications';
+import { notifyUsersOfNewContent } from '../../../lib/siteNotifications';
 
 export async function GET() {
   const db = await getDb();
@@ -100,6 +101,17 @@ export async function POST(request) {
     actorUser: user,
     targetType: 'project',
     targetId: projectId,
+    createdAt: now
+  });
+
+  await notifyUsersOfNewContent({
+    db,
+    actorUser: user,
+    targetType: 'project',
+    targetId: projectId,
+    sectionKey: 'projects',
+    title,
+    requestUrl: request.url,
     createdAt: now
   });
 

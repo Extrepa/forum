@@ -13,16 +13,24 @@ export async function GET(request) {
   const headers = getCorsHeaders(request, CORS_OPTS);
   const user = await getSessionUser();
   if (!user) {
-    return NextResponse.json({ unreadCount: 0, items: [] }, { headers });
+    return NextResponse.json({ unreadCount: 0, generalUnreadCount: 0, dmUnreadCount: 0, items: [] }, { headers });
   }
 
   const db = await getDb();
   const systemPruneCutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
 
+  let unreadCount = 0;
+  let generalUnreadCount = 0;
+  let dmUnreadCount = 0;
+  let items = [];
+
   try {
-    const [unreadRes, itemsRes] = await db.batch([
+    const [unreadRes, generalRes, itemsRes] = await db.batch([
       db
         .prepare('SELECT COUNT(*) AS count FROM notifications WHERE user_id = ? AND read_at IS NULL')
+        .bind(user.id),
+      db
+        .prepare("SELECT COUNT(*) AS count FROM notifications WHERE user_id = ? AND read_at IS NULL AND type != 'private_message'")
         .bind(user.id),
       db
         .prepare(
@@ -39,20 +47,23 @@ export async function GET(request) {
                AND n.created_at < ?
              )
            ORDER BY n.created_at DESC
-           LIMIT 25`
+           LIMIT 35`
         )
         .bind(user.id, systemPruneCutoff)
     ]);
 
-    return NextResponse.json({
-      unreadCount: unreadRes?.results?.[0]?.count || 0,
-      items: itemsRes?.results || []
-    }, { headers });
-  } catch (e) {
-    // Rollout-safe: if seen_at column doesn't exist yet, use old query
-    const [unread, itemsOut] = await Promise.all([
+    unreadCount = Number(unreadRes?.results?.[0]?.count || 0);
+    generalUnreadCount = Number(generalRes?.results?.[0]?.count || 0);
+    items = itemsRes?.results || [];
+  } catch {
+    // Rollout-safe: if seen_at column doesn't exist yet, use simpler query
+    const [unread, generalUnread, itemsOut] = await Promise.all([
       db
         .prepare('SELECT COUNT(*) AS count FROM notifications WHERE user_id = ? AND read_at IS NULL')
+        .bind(user.id)
+        .first(),
+      db
+        .prepare("SELECT COUNT(*) AS count FROM notifications WHERE user_id = ? AND read_at IS NULL AND type != 'private_message'")
         .bind(user.id)
         .first(),
       db
@@ -70,15 +81,45 @@ export async function GET(request) {
                AND n.created_at < ?
              )
            ORDER BY n.created_at DESC
-           LIMIT 25`
+           LIMIT 35`
         )
         .bind(user.id, systemPruneCutoff)
         .all()
     ]);
 
-    return NextResponse.json({
-      unreadCount: unread?.count || 0,
-      items: itemsOut?.results || []
-    }, { headers });
+    unreadCount = Number(unread?.count || 0);
+    generalUnreadCount = Number(generalUnread?.count || 0);
+    items = itemsOut?.results || [];
   }
+
+  // Compute unread DM message count independently from bell notifications
+  try {
+    const dmRow = await db
+      .prepare(
+        `SELECT COUNT(*) AS count
+         FROM dm_messages m
+         JOIN dm_participants p ON p.conversation_id = m.conversation_id
+         JOIN dm_conversations c ON c.id = m.conversation_id
+         WHERE p.user_id = ? AND p.left_at IS NULL
+           AND (c.is_deleted = 0 OR c.is_deleted IS NULL)
+           AND m.is_deleted = 0
+           AND m.author_user_id != ?
+           AND (p.last_read_at IS NULL OR m.created_at > p.last_read_at)`
+      )
+      .bind(user.id, user.id)
+      .first();
+    dmUnreadCount = Number(dmRow?.count || 0);
+  } catch {
+    dmUnreadCount = Math.max(0, unreadCount - generalUnreadCount);
+  }
+
+  return NextResponse.json(
+    {
+      unreadCount,
+      generalUnreadCount,
+      dmUnreadCount,
+      items
+    },
+    { headers }
+  );
 }

@@ -7,6 +7,7 @@ import { parseLocalDateTimeToUTC } from '../../../lib/dates';
 import { createMentionNotifications } from '../../../lib/mentions';
 import { isImageUploadsEnabled } from '../../../lib/settings';
 import { notifyAdminsOfNewPost } from '../../../lib/adminNotifications';
+import { notifyUsersOfNewContent } from '../../../lib/siteNotifications';
 import { normalizeVisibilityScope } from '../../../lib/visibility';
 import { isDripNomadUser } from '../../../lib/roles';
 
@@ -132,6 +133,17 @@ export async function POST(request) {
     actorUser: user,
     targetType: 'event',
     targetId: eventId,
+    createdAt: now
+  });
+
+  await notifyUsersOfNewContent({
+    db,
+    actorUser: user,
+    targetType: 'event',
+    targetId: eventId,
+    sectionKey: visibilityScope === 'nomads' ? 'nomads' : 'events',
+    title,
+    requestUrl: request.url,
     createdAt: now
   });
 

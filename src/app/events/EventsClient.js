@@ -6,6 +6,7 @@ import { useUiPrefs } from '../../components/UiPrefsProvider';
 import { getForumStrings } from '../../lib/forum-texts';
 import { formatEventDate, formatEventTime, formatRelativeEventDate, isEventUpcoming, formatDateTime, getEventDayCompletionTimestamp } from '../../lib/dates';
 import PostMetaBar from '../../components/PostMetaBar';
+import SectionNotifyBell from '../../components/SectionNotifyBell';
 
 export default function EventsClient({ events, notice , headerActions}) {
   const { loreEnabled } = useUiPrefs();
@@ -16,7 +17,10 @@ export default function EventsClient({ events, notice , headerActions}) {
       <section className="card">
         <div className="section-intro">
           <div className="section-intro__meta">
-            <h2 className="section-title section-intro__title">{strings.cards.events.title}</h2>
+            <div className="section-intro__title-row">
+              <h2 className="section-title section-intro__title">{strings.cards.events.title}</h2>
+              <SectionNotifyBell sectionKeys="events" label={strings.cards.events.title} />
+            </div>
             <p className="section-intro__desc">{strings.cards.events.description}</p>
           </div>
           {headerActions ? (

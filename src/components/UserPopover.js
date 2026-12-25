@@ -221,23 +221,37 @@ export default function UserPopover({
             <span>{userInfo.profile_mood_text || ''}</span>
           </div>
         )}
-        <Link
-          href={profileHref}
-          onClick={onClose} // Close popover when clicking link
-          style={{
-            fontSize: '11px',
-            color: 'var(--accent)',
-            marginTop: '2px',
-            display: 'block',
-            textTransform: 'uppercase',
-            letterSpacing: '0.08em',
-            fontWeight: '700',
-            textShadow: '0 0 12px rgba(52, 225, 255, 0.45)',
-            lineHeight: 1.1
-          }}
-        >
-          View Profile →
-        </Link>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', marginTop: '3px', flexWrap: 'wrap' }}>
+          <Link
+            href={profileHref}
+            onClick={onClose} // Close popover when clicking link
+            style={{
+              fontSize: '11px',
+              color: 'var(--accent)',
+              textTransform: 'uppercase',
+              letterSpacing: '0.08em',
+              fontWeight: '700',
+              textShadow: '0 0 12px rgba(52, 225, 255, 0.45)',
+              lineHeight: 1.1
+            }}
+          >
+            Profile →
+          </Link>
+          <Link
+            href={`/messages?to=${encodeURIComponent(username)}`}
+            onClick={onClose}
+            style={{
+              fontSize: '11px',
+              color: 'var(--errl-accent-2, #ff34f5)',
+              textTransform: 'uppercase',
+              letterSpacing: '0.08em',
+              fontWeight: '700',
+              lineHeight: 1.1
+            }}
+          >
+            Message
+          </Link>
+        </div>
       </div>
     </div>,
     document.body

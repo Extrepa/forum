@@ -20,8 +20,7 @@ import {
   NEW_CONTENT_SECTION_KEYS,
   ALL_NEW_CONTENT_KEYS,
   parseNewContentSectionsJson,
-  defaultNewContentSections,
-  defaultNewContentSectionsAllTrue
+  defaultNewContentSections
 } from '../../lib/notificationSections';
 import {
   ADMIN_EVENT_KEYS,
@@ -48,37 +47,34 @@ import {
    UTILITIES
 --------------------------------------------- */
 
-function countEnabledSiteNotifs(site) {
-  return Object.values(site).filter(Boolean).length;
+function countEnabledTriggers(site) {
+  return Object.entries(site || {})
+    .filter(([k]) => !['newForumThreads', 'nomadActivity'].includes(k))
+    .filter(([, v]) => Boolean(v))
+    .length;
 }
 
-function anySiteNotifsEnabled(prefs) {
-  const site = prefs.site || {};
-  if (Object.values(site).some(Boolean)) return true;
-  const sections = prefs.newForumThreadSections || {};
-  if (site.newForumThreads && Object.values(sections).some(Boolean)) return true;
-  return false;
+function countEnabledSections(sections, canUseNomads) {
+  return Object.entries(sections || {})
+    .filter(([k]) => (k === 'nomads' ? canUseNomads : ALL_NEW_CONTENT_KEYS.includes(k)))
+    .filter(([, v]) => Boolean(v))
+    .length;
 }
 
-function deliverySummary(delivery, hasPhone) {
-  const parts = [];
-  if (delivery.email) parts.push("Email");
-  if (delivery.sms && hasPhone) parts.push("SMS");
-  if (!parts.length) return "Off";
-  return parts.join(" + ");
+function deliverySummary(delivery, hasEmail, hasPhone) {
+  const parts = ['In-site'];
+  if (delivery.email && hasEmail) parts.push('Email');
+  if (delivery.sms && hasPhone) parts.push('SMS');
+  return parts.join(' + ');
 }
 
-function validateNotificationPrefs({ prefs, hasPhone }) {
-  const siteAny = anySiteNotifsEnabled(prefs);
-
+function validateNotificationPrefs({ prefs, hasEmail, hasPhone }) {
+  if (prefs.delivery.email && !hasEmail) {
+    return { ok: false, message: 'Add an email address before enabling Email notifications.' };
+  }
   if (prefs.delivery.sms && !hasPhone) {
-    return { ok: false, message: "Add a phone number before enabling SMS notifications." };
+    return { ok: false, message: 'Add a phone number before enabling SMS notifications.' };
   }
-
-  if (siteAny && !prefs.delivery.email) {
-    return { ok: false, message: "Enable Email notifications to receive site alerts." };
-  }
-
   return { ok: true };
 }
 
@@ -394,104 +390,117 @@ function CollapsibleSection({ label, expanded, onToggle, children }) {
 }
 
 function NotificationsEditor({ user, draft, setDraft, validation, saving, onSave, dirty = false }) {
+  const hasEmail = Boolean(user.email && user.email.trim().length > 0);
   const hasPhone = Boolean(user.phone && user.phone.trim().length > 0);
-  const siteAny = anySiteNotifsEnabled(draft);
   const isAdmin = user.role === 'admin';
-  const canUseNomadNotifs = isDripNomadUser(user); // Nomad section options only for drip_nomad and admin
+  const canUseNomadNotifs = isDripNomadUser(user);
   const admin = draft.admin ?? { newUserSignups: false, newForumThreads: false, newForumReplies: false };
   const sectionPrefs = draft.newForumThreadSections || defaultNewContentSections();
   const setSection = (key, value) => setDraft((d) => ({
     ...d,
     newForumThreadSections: { ...(d.newForumThreadSections || defaultNewContentSections()), [key]: value }
   }));
-  const [showForumSections, setShowForumSections] = useState(false);
   const [showAdminEvents, setShowAdminEvents] = useState(false);
+  const communityKeys = NEW_CONTENT_SECTION_KEYS.community || [];
   const sectionKeysForSections = canUseNomadNotifs
     ? NEW_CONTENT_SECTION_KEYS.sections
     : NEW_CONTENT_SECTION_KEYS.sections.filter(({ key }) => key !== 'nomads');
+  const enabledSectionCount = countEnabledSections(sectionPrefs, canUseNomadNotifs);
 
   return (
     <div className="stack" style={{ gap: '16px' }}>
       <div className="notifications-grid">
         <div className="card notification-card" style={{ padding: '16px', background: 'rgba(0,0,0,0.2)' }}>
-          <div style={{ fontWeight: 600, marginBottom: '4px' }}>Site notifications</div>
-          <div className="muted" style={{ fontSize: '13px', marginBottom: '6px' }}>Choose what triggers alerts.</div>
+          <div style={{ fontWeight: 600, marginBottom: '4px' }}>Direct &amp; important</div>
+          <div className="muted" style={{ fontSize: '12px', marginBottom: '6px' }}>On by default so you don&apos;t miss real conversations.</div>
           <Divider />
 
-          <ToggleLine label="RSVP notifications" checked={draft.site.rsvp} onChange={(v) =>
-            setDraft(d => ({ ...d, site: { ...d.site, rsvp: v } }))
-          } />
-          <ToggleLine label="Like notifications" checked={draft.site.likes} onChange={(v) =>
-            setDraft(d => ({ ...d, site: { ...d.site, likes: v } }))
-          } />
-          <ToggleLine label="Project update notifications" checked={draft.site.projectUpdates} onChange={(v) =>
-            setDraft(d => ({ ...d, site: { ...d.site, projectUpdates: v } }))
-          } />
-          <ToggleLine label="Mention notifications" checked={draft.site.mentions} onChange={(v) =>
-            setDraft(d => ({ ...d, site: { ...d.site, mentions: v } }))
-          } />
-          <ToggleLine label="Reply notifications" checked={draft.site.replies} onChange={(v) =>
-            setDraft(d => ({ ...d, site: { ...d.site, replies: v } }))
-          } />
-          <ToggleLine label="Comment notifications" checked={draft.site.comments} onChange={(v) =>
-            setDraft(d => ({ ...d, site: { ...d.site, comments: v } }))
-          } />
-          <ToggleLine label="Private messages" checked={draft.site.privateMessages} onChange={(v) =>
+          <ToggleLine label="Private messages (DMs)" checked={draft.site.privateMessages} onChange={(v) =>
             setDraft(d => ({ ...d, site: { ...d.site, privateMessages: v } }))
           } />
-          <div className="muted" style={{ fontSize: '12px', marginTop: '2px', marginBottom: '4px' }}>Get notified via email/SMS when someone sends you a DM.</div>
+          <ToggleLine label="Replies to your threads/posts" checked={draft.site.replies} onChange={(v) =>
+            setDraft(d => ({ ...d, site: { ...d.site, replies: v } }))
+          } />
+          <ToggleLine label="Comments on your posts" checked={draft.site.comments} onChange={(v) =>
+            setDraft(d => ({ ...d, site: { ...d.site, comments: v } }))
+          } />
+          <ToggleLine label="@Mentions" checked={draft.site.mentions} onChange={(v) =>
+            setDraft(d => ({ ...d, site: { ...d.site, mentions: v } }))
+          } />
+          <ToggleLine label="Event invites" checked={draft.site.eventInvites} onChange={(v) =>
+            setDraft(d => ({ ...d, site: { ...d.site, eventInvites: v } }))
+          } />
+
+          <div style={{ fontWeight: 600, marginTop: '14px', marginBottom: '4px' }}>Activity &amp; social</div>
+          <div className="muted" style={{ fontSize: '12px', marginBottom: '6px' }}>Optional alerts — off by default to keep noise low.</div>
+          <Divider />
+
+          <ToggleLine label="Likes on your posts" checked={draft.site.likes} onChange={(v) =>
+            setDraft(d => ({ ...d, site: { ...d.site, likes: v } }))
+          } />
+          <ToggleLine label="Event RSVPs" checked={draft.site.rsvp} onChange={(v) =>
+            setDraft(d => ({ ...d, site: { ...d.site, rsvp: v } }))
+          } />
+          <ToggleLine label="Project updates" checked={draft.site.projectUpdates} onChange={(v) =>
+            setDraft(d => ({ ...d, site: { ...d.site, projectUpdates: v } }))
+          } />
           <ToggleLine label="Conversation updates" checked={draft.site.conversationUpdates} onChange={(v) =>
             setDraft(d => ({ ...d, site: { ...d.site, conversationUpdates: v } }))
           } />
-          <div className="muted" style={{ fontSize: '12px', marginTop: '2px', marginBottom: '4px' }}>When someone leaves a conversation or a conversation is deleted.</div>
-          <ToggleLine label="New forum threads" checked={draft.site.newForumThreads} onChange={(v) =>
-            setDraft(d => ({
-              ...d,
-              site: { ...d.site, newForumThreads: v },
-              ...(v ? { newForumThreadSections: defaultNewContentSectionsAllTrue() } : {})
-            }))
-          } />
-          <div className="muted" style={{ fontSize: '12px', marginTop: '2px', marginBottom: '4px' }}>Get notified when new threads or posts are created.</div>
-          {draft.site.newForumThreads && (
-            <CollapsibleSection
-              label={showForumSections ? 'Hide forum sections' : 'Choose which forum sections...'}
-              expanded={showForumSections}
-              onToggle={() => setShowForumSections((v) => !v)}
-            >
-              <div style={{ marginLeft: '8px', paddingLeft: '12px', borderLeft: '2px solid rgba(52, 225, 255, 0.25)', marginTop: '6px', marginBottom: '8px' }}>
-                <div className="muted" style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px' }}>Lobby</div>
-                {NEW_CONTENT_SECTION_KEYS.lobby.map(({ key, label }) => (
-                  <ToggleLine key={key} label={label} checked={!!sectionPrefs[key]} onChange={(v) => setSection(key, v)} />
-                ))}
-                <div className="muted" style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em', marginTop: '10px', marginBottom: '6px' }}>Sections</div>
-                {sectionKeysForSections.map(({ key, label }) => (
-                  <ToggleLine key={key} label={label} checked={!!sectionPrefs[key]} onChange={(v) => setSection(key, v)} />
-                ))}
-              </div>
-            </CollapsibleSection>
-          )}
-          {canUseNomadNotifs && (
-            <>
-              <ToggleLine label="Nomad section activity" checked={draft.site.nomadActivity} onChange={(v) =>
-                setDraft(d => ({ ...d, site: { ...d.site, nomadActivity: v } }))
-              } />
-              <div className="muted" style={{ fontSize: '12px', marginTop: '2px' }}>When there&apos;s new content in the Nomad section.</div>
-            </>
-          )}
+          <div className="muted" style={{ fontSize: '11px', marginTop: '2px' }}>When someone leaves a conversation or it is deleted.</div>
+        </div>
+
+        <div className="card notification-card" style={{ padding: '16px', background: 'rgba(0,0,0,0.2)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px', marginBottom: '4px' }}>
+            <div style={{ fontWeight: 600 }}>Section alerts ({enabledSectionCount})</div>
+            {enabledSectionCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setDraft((d) => ({ ...d, newForumThreadSections: defaultNewContentSections() }))}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: 'var(--errl-accent)',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  padding: 0
+                }}
+              >
+                Mute all
+              </button>
+            )}
+          </div>
+          <div className="muted" style={{ fontSize: '12px', marginBottom: '6px' }}>
+            Synced with the bell icon on each section page and Home card.
+          </div>
+          <Divider />
+
+          <div className="muted" style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '4px' }}>Community</div>
+          {communityKeys.map(({ key, label }) => (
+            <ToggleLine key={key} label={label} checked={!!sectionPrefs[key]} onChange={(v) => setSection(key, v)} />
+          ))}
+
+          <div className="muted" style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em', marginTop: '10px', marginBottom: '4px' }}>Rooms</div>
+          {sectionKeysForSections.map(({ key, label }) => (
+            <ToggleLine key={key} label={label} checked={!!sectionPrefs[key]} onChange={(v) => setSection(key, v)} />
+          ))}
         </div>
 
         <div className="card notification-card" style={{ padding: '16px', background: 'rgba(0,0,0,0.2)' }}>
           <div style={{ fontWeight: 600, marginBottom: '4px' }}>Delivery channels</div>
-          <div className="muted" style={{ fontSize: '13px', marginBottom: '6px' }}>
-            Email is required when site notifications are enabled. SMS requires a phone number.
+          <div className="muted" style={{ fontSize: '12px', marginBottom: '6px' }}>
+            In-site bell alerts work automatically. Optionally also forward enabled alerts to Email or SMS.
           </div>
           <Divider />
 
           <ToggleLine
             label="Email notifications"
             checked={draft.delivery.email}
+            disabled={!hasEmail}
             onChange={(v) => setDraft(d => ({ ...d, delivery: { ...d.delivery, email: v } }))}
           />
+          {!hasEmail && <div className="muted" style={{ fontSize: '11px', marginTop: '2px' }}>Add an email address to enable Email alerts.</div>}
 
           <ToggleLine 
             label="Text (SMS) notifications"
@@ -499,14 +508,13 @@ function NotificationsEditor({ user, draft, setDraft, validation, saving, onSave
             disabled={!hasPhone}
             onChange={(v) => setDraft(d => ({ ...d, delivery: { ...d.delivery, sms: v } }))}
           />
-          {!hasPhone && <div className="muted" style={{ fontSize: '12px', marginTop: '4px' }}>Add a phone number to enable SMS.</div>}
-
+          {!hasPhone && <div className="muted" style={{ fontSize: '11px', marginTop: '2px' }}>Add a phone number to enable SMS alerts.</div>}
         </div>
 
         {isAdmin && (
           <div className="card notification-card" style={{ padding: '16px', background: 'rgba(0,0,0,0.2)' }}>
             <div style={{ fontWeight: 600, marginBottom: '4px' }}>Admin notifications</div>
-            <div className="muted" style={{ fontSize: '13px', marginBottom: '6px' }}>Extra alerts for moderation/monitoring.</div>
+            <div className="muted" style={{ fontSize: '12px', marginBottom: '6px' }}>Extra alerts for moderation/monitoring (off by default).</div>
             <Divider />
 
             <ToggleLine label="New user signups" checked={admin.newUserSignups} onChange={(v) =>
@@ -553,10 +561,6 @@ function NotificationsEditor({ user, draft, setDraft, validation, saving, onSave
           </div>
         </div>
       )}
-
-      <p className="muted" style={{ fontSize: '12px', marginTop: '4px', marginBottom: '12px' }}>
-        Enable email and the triggers you want to get reminded about activity across the forum (replies, mentions, likes, etc.). Add a phone number to also get SMS.
-      </p>
 
       <PrimaryButton
         disabled={saving || !validation.ok}
@@ -635,6 +639,17 @@ export default function AccountSettings({ user: initialUser }) {
     setUser(initialUser);
   }, [initialUser]);
 
+  // Keep section subscriptions synced when toggled from section bells
+  useEffect(() => {
+    const onSectionSubsUpdated = (event) => {
+      const sections = event?.detail?.sections;
+      if (!sections || typeof sections !== 'object') return;
+      setUser((prev) => (prev ? { ...prev, notify_new_content_sections: JSON.stringify(sections) } : prev));
+    };
+    window.addEventListener('errl:section-subs-updated', onSectionSubsUpdated);
+    return () => window.removeEventListener('errl:section-subs-updated', onSectionSubsUpdated);
+  }, []);
+
   // Derived state for preferences
   const notifPrefs = useMemo(() => {
     const rawSections = user?.notify_new_content_sections ?? user?.notifyNewContentSections;
@@ -645,30 +660,35 @@ export default function AccountSettings({ user: initialUser }) {
     );
     return {
     site: {
-      rsvp: user?.notify_rsvp_enabled !== undefined
-        ? Boolean(user.notify_rsvp_enabled)
-        : (user?.notifyRsvpEnabled !== undefined ? Boolean(user.notifyRsvpEnabled) : true),
-      likes: user?.notify_like_enabled !== undefined
-        ? Boolean(user.notify_like_enabled)
-        : (user?.notifyLikeEnabled !== undefined ? Boolean(user.notifyLikeEnabled) : true),
-      projectUpdates: user?.notify_update_enabled !== undefined
-        ? Boolean(user.notify_update_enabled)
-        : (user?.notifyUpdateEnabled !== undefined ? Boolean(user.notifyUpdateEnabled) : true),
-      mentions: user?.notify_mention_enabled !== undefined
-        ? Boolean(user.notify_mention_enabled)
-        : (user?.notifyMentionEnabled !== undefined ? Boolean(user.notifyMentionEnabled) : true),
+      // ON by default (v2)
+      privateMessages: user?.notify_private_message_enabled !== undefined
+        ? Boolean(user.notify_private_message_enabled)
+        : (user?.notifyPrivateMessageEnabled !== undefined ? Boolean(user.notifyPrivateMessageEnabled) : true),
       replies: user?.notify_reply_enabled !== undefined
         ? Boolean(user.notify_reply_enabled)
         : (user?.notifyReplyEnabled !== undefined ? Boolean(user.notifyReplyEnabled) : true),
       comments: user?.notify_comment_enabled !== undefined
         ? Boolean(user.notify_comment_enabled)
         : (user?.notifyCommentEnabled !== undefined ? Boolean(user.notifyCommentEnabled) : true),
-      privateMessages: user?.notify_private_message_enabled !== undefined
-        ? Boolean(user.notify_private_message_enabled)
-        : (user?.notifyPrivateMessageEnabled !== undefined ? Boolean(user.notifyPrivateMessageEnabled) : false),
+      mentions: user?.notify_mention_enabled !== undefined
+        ? Boolean(user.notify_mention_enabled)
+        : (user?.notifyMentionEnabled !== undefined ? Boolean(user.notifyMentionEnabled) : true),
+      eventInvites: user?.notify_event_invite_enabled !== undefined
+        ? Boolean(user.notify_event_invite_enabled)
+        : (user?.notifyEventInviteEnabled !== undefined ? Boolean(user.notifyEventInviteEnabled) : true),
+      // OFF by default (v2)
+      rsvp: user?.notify_rsvp_enabled !== undefined
+        ? Boolean(user.notify_rsvp_enabled)
+        : (user?.notifyRsvpEnabled !== undefined ? Boolean(user.notifyRsvpEnabled) : false),
+      likes: user?.notify_like_enabled !== undefined
+        ? Boolean(user.notify_like_enabled)
+        : (user?.notifyLikeEnabled !== undefined ? Boolean(user.notifyLikeEnabled) : false),
+      projectUpdates: user?.notify_update_enabled !== undefined
+        ? Boolean(user.notify_update_enabled)
+        : (user?.notifyUpdateEnabled !== undefined ? Boolean(user.notifyUpdateEnabled) : false),
       conversationUpdates: user?.notify_conversation_updates_enabled !== undefined
         ? Boolean(user.notify_conversation_updates_enabled)
-        : (user?.notifyConversationUpdatesEnabled !== undefined ? Boolean(user.notifyConversationUpdatesEnabled) : true),
+        : (user?.notifyConversationUpdatesEnabled !== undefined ? Boolean(user.notifyConversationUpdatesEnabled) : false),
       newForumThreads: user?.notify_new_forum_threads_enabled !== undefined
         ? Boolean(user.notify_new_forum_threads_enabled)
         : (user?.notifyNewForumThreadsEnabled !== undefined ? Boolean(user.notifyNewForumThreadsEnabled) : false),
@@ -854,10 +874,9 @@ export default function AccountSettings({ user: initialUser }) {
         mentionEnabled: notifDraft.site.mentions,
         replyEnabled: notifDraft.site.replies,
         commentEnabled: notifDraft.site.comments,
+        eventInviteEnabled: notifDraft.site.eventInvites,
         privateMessageEnabled: notifDraft.site.privateMessages,
         conversationUpdatesEnabled: notifDraft.site.conversationUpdates,
-        newForumThreadsEnabled: notifDraft.site.newForumThreads,
-        nomadActivityEnabled: notifDraft.site.nomadActivity,
         newForumThreadSections: notifDraft.newForumThreadSections || {},
         // Admin prefs included here
         adminNewUserEnabled: notifDraft.admin?.newUserSignups,
@@ -874,6 +893,10 @@ export default function AccountSettings({ user: initialUser }) {
       if (!res.ok) {
         const data = await res.json();
         throw new Error(data.error || 'Failed to save preferences');
+      }
+      const saved = await res.json().catch(() => null);
+      if (saved?.notifyNewContentSections && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('errl:section-subs-updated', { detail: { sections: saved.notifyNewContentSections } }));
       }
       await refreshUser();
       setOpenPanel('none');
@@ -1047,13 +1070,19 @@ export default function AccountSettings({ user: initialUser }) {
   const passwordDirty = Boolean(pwDraft.oldPassword || pwDraft.newPassword);
   const notifDirty = notifPrefsSnapshot(notifDraft) !== notifPrefsSnapshot(notifPrefs);
 
-  const enabledCount = countEnabledSiteNotifs(notifPrefs.site);
-  const delivery = deliverySummary(notifPrefs.delivery, Boolean(user.phone));
+  const canUseNomadsForSummary = isDripNomadUser(user);
+  const enabledCount = countEnabledTriggers(notifPrefs.site);
+  const enabledSectionsCount = countEnabledSections(notifPrefs.newForumThreadSections, canUseNomadsForSummary);
+  const delivery = deliverySummary(notifPrefs.delivery, Boolean(user.email), Boolean(user.phone));
   const adminOn = user.role === 'admin' && notifPrefs.admin
     ? Object.values(notifPrefs.admin).some(Boolean)
     : false;
   
-  const notifValidation = validateNotificationPrefs({ prefs: notifDraft, hasPhone: Boolean(user.phone) || Boolean(contactDraft.phone) });
+  const notifValidation = validateNotificationPrefs({
+    prefs: notifDraft,
+    hasEmail: Boolean(user.email) || Boolean(contactDraft.email),
+    hasPhone: Boolean(user.phone) || Boolean(contactDraft.phone)
+  });
 
   const preferredColorIndex = user?.preferredUsernameColorIndex ?? user?.preferred_username_color_index ?? null;
   const colorIndex = getUsernameColorIndex(user.username, { preferredColorIndex });
@@ -1141,7 +1170,7 @@ export default function AccountSettings({ user: initialUser }) {
             actions={<SecondaryButton onClick={() => setOpenPanel('editNotifications')}>Edit</SecondaryButton>}
           >
             <div className="stack" style={{ gap: '0' }}>
-              <Row label="Site notifications" right={<span className="muted">{enabledCount} enabled</span>} />
+              <Row label="In-site alerts" right={<span className="muted">{enabledCount} triggers · {enabledSectionsCount} {enabledSectionsCount === 1 ? 'section' : 'sections'}</span>} />
               <Row label="Delivery" right={<span className="muted">{delivery}</span>} />
               {user.role === 'admin' && (
                 <Row 

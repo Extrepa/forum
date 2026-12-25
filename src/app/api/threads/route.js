@@ -86,6 +86,8 @@ export async function POST(request) {
     actorUser: user,
     threadId,
     sectionKey: 'lobby_general',
+    title,
+    requestUrl: request.url,
     createdAt: now
   });
 

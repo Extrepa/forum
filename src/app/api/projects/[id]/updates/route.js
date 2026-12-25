@@ -97,7 +97,7 @@ export async function POST(request, { params }) {
     const actorUsername = user.username || 'Someone';
 
     for (const recipient of participants || []) {
-      if (recipient?.author_user_id && recipient.author_user_id !== user.id && recipient.notify_update_enabled !== 0) {
+      if (recipient?.author_user_id && recipient.author_user_id !== user.id && Number(recipient.notify_update_enabled) === 1) {
         await db
           .prepare(
             'INSERT INTO notifications (id, user_id, actor_user_id, type, target_type, target_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'

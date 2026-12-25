@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { getUsernameColorIndex, assignUniqueColorsForPage } from '../../lib/usernameColor';
 import PostMetaBar from '../../components/PostMetaBar';
+import SectionNotifyBell from '../../components/SectionNotifyBell';
 
 export default function DevLogClient({ logs, notice , headerActions}) {
   const router = useRouter();
@@ -56,7 +57,10 @@ export default function DevLogClient({ logs, notice , headerActions}) {
       <section className="card">
         <div className="section-intro">
           <div className="section-intro__meta">
-            <h2 className="section-title section-intro__title">Development</h2>
+            <div className="section-intro__title-row">
+              <h2 className="section-title section-intro__title">Development</h2>
+              <SectionNotifyBell sectionKeys="devlog" label="Development" />
+            </div>
             <p className="section-intro__desc">Updates, notes, and builds in progress.</p>
           </div>
           {headerActions ? (

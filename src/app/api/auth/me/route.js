@@ -41,6 +41,7 @@ export async function GET(request) {
   }
 
   let unreadNotifications = 0;
+  let unreadMessages = 0;
   try {
     const db = await getDb();
     const row = await db
@@ -48,8 +49,33 @@ export async function GET(request) {
       .bind(user.id)
       .first();
     unreadNotifications = Number(row?.count || 0);
+    try {
+      const dmRow = await db
+        .prepare(
+          `SELECT COUNT(*) AS count
+           FROM dm_messages m
+           JOIN dm_participants p ON p.conversation_id = m.conversation_id
+           JOIN dm_conversations c ON c.id = m.conversation_id
+           WHERE p.user_id = ? AND p.left_at IS NULL
+             AND (c.is_deleted = 0 OR c.is_deleted IS NULL)
+             AND m.is_deleted = 0
+             AND m.author_user_id != ?
+             AND (p.last_read_at IS NULL OR m.created_at > p.last_read_at)`
+        )
+        .bind(user.id, user.id)
+        .first();
+      unreadMessages = Number(dmRow?.count || 0);
+    } catch {
+      const dmFallback = await db
+        .prepare("SELECT COUNT(*) AS count FROM notifications WHERE user_id = ? AND read_at IS NULL AND type = 'private_message'")
+        .bind(user.id)
+        .first()
+        .catch(() => null);
+      unreadMessages = Number(dmFallback?.count || 0);
+    }
   } catch {
     unreadNotifications = 0;
+    unreadMessages = 0;
   }
 
   const preferredIdx =
@@ -78,22 +104,25 @@ export async function GET(request) {
         phone: user.phone ?? null,
         hasPassword: Boolean(user.password_hash && user.password_hash !== 'oauth_google_only'),
         hasGoogleLinked: !!user.google_sub,
-        notifyEmailEnabled: !!user.notify_email_enabled,
-        notifySmsEnabled: !!user.notify_sms_enabled,
-        notifyRsvpEnabled: user.notify_rsvp_enabled !== 0,
-        notifyLikeEnabled: user.notify_like_enabled !== 0,
-        notifyUpdateEnabled: user.notify_update_enabled !== 0,
-        notifyMentionEnabled: user.notify_mention_enabled !== 0,
-        notifyReplyEnabled: user.notify_reply_enabled !== 0,
-        notifyCommentEnabled: user.notify_comment_enabled !== 0,
-        notifyPrivateMessageEnabled: user.notify_private_message_enabled !== 0,
-        notifyConversationUpdatesEnabled: (user.notify_conversation_updates_enabled ?? 1) !== 0,
-        notifyNewForumThreadsEnabled: user.notify_new_forum_threads_enabled !== 0,
-        notifyNomadActivityEnabled: user.notify_nomad_activity_enabled !== 0,
+        notifyEmailEnabled: Boolean(user.notify_email_enabled),
+        notifySmsEnabled: Boolean(user.notify_sms_enabled),
+        // ON by default (v2)
+        notifyPrivateMessageEnabled: (user.notify_private_message_enabled ?? 1) !== 0,
+        notifyReplyEnabled: (user.notify_reply_enabled ?? 1) !== 0,
+        notifyCommentEnabled: (user.notify_comment_enabled ?? 1) !== 0,
+        notifyMentionEnabled: (user.notify_mention_enabled ?? 1) !== 0,
+        notifyEventInviteEnabled: (user.notify_event_invite_enabled ?? 1) !== 0,
+        // OFF by default (v2)
+        notifyLikeEnabled: Boolean(user.notify_like_enabled),
+        notifyRsvpEnabled: Boolean(user.notify_rsvp_enabled),
+        notifyUpdateEnabled: Boolean(user.notify_update_enabled),
+        notifyConversationUpdatesEnabled: Boolean(user.notify_conversation_updates_enabled),
+        notifyNewForumThreadsEnabled: Boolean(user.notify_new_forum_threads_enabled),
+        notifyNomadActivityEnabled: Boolean(user.notify_nomad_activity_enabled),
         notifyNewContentSections: parseNewContentSectionsJson(user.notify_new_content_sections),
-        notifyAdminNewUserEnabled: user.notify_admin_new_user_enabled !== 0,
-        notifyAdminNewPostEnabled: user.notify_admin_new_post_enabled !== 0,
-        notifyAdminNewReplyEnabled: user.notify_admin_new_reply_enabled !== 0,
+        notifyAdminNewUserEnabled: Boolean(user.notify_admin_new_user_enabled),
+        notifyAdminNewPostEnabled: Boolean(user.notify_admin_new_post_enabled),
+        notifyAdminNewReplyEnabled: Boolean(user.notify_admin_new_reply_enabled),
         notifyAdminEvents: parseAdminEventsJson(user.notify_admin_events),
         uiLoreEnabled: !!user.ui_lore_enabled,
         uiColorMode: user.ui_color_mode ?? 0,
@@ -106,6 +135,7 @@ export async function GET(request) {
         profileMoodEmoji: user.profile_mood_emoji ?? '',
         profileHeadline: user.profile_headline ?? '',
         unreadNotifications,
+        unreadMessages,
       },
       ...(debug ? { requestId } : {}),
     },

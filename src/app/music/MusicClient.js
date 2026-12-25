@@ -5,6 +5,7 @@ import { getUsernameColorIndex, assignUniqueColorsForPage } from '../../lib/user
 import { useUiPrefs } from '../../components/UiPrefsProvider';
 import { getForumStrings } from '../../lib/forum-texts';
 import PostMetaBar from '../../components/PostMetaBar';
+import SectionNotifyBell from '../../components/SectionNotifyBell';
 import { getSongProviderMeta } from '../../lib/songProviders';
 
 export default function MusicClient({ posts, notice , headerActions}) {
@@ -16,7 +17,10 @@ export default function MusicClient({ posts, notice , headerActions}) {
       <section className="card">
         <div className="section-intro">
           <div className="section-intro__meta">
-            <h2 className="section-title section-intro__title">{strings.cards.music.title}</h2>
+            <div className="section-intro__title-row">
+              <h2 className="section-title section-intro__title">{strings.cards.music.title}</h2>
+              <SectionNotifyBell sectionKeys="music" label={strings.cards.music.title} />
+            </div>
             <p className="section-intro__desc">{strings.cards.music.description}</p>
           </div>
           {headerActions ? (

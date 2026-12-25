@@ -190,12 +190,15 @@ export async function sendOutboundNotification({
   // Build labels
   const typeLabels = {
     rsvp: 'is attending your event',
+    event_invite: 'invited you to an event',
     like: 'liked your post',
     update: 'posted an update to a project',
     mention: 'mentioned you',
     reply: 'replied to you',
     comment: 'commented on your post',
-    private_message: 'sent you a message'
+    private_message: 'sent you a message',
+    new_content: 'posted new content',
+    new_forum_thread: 'started a new thread'
   };
   
   const label = typeLabels[type] || 'sent you a notification';

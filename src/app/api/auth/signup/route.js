@@ -76,7 +76,42 @@ export async function POST(request) {
   const notifySmsEnabled = payload.notifySmsEnabled ? 1 : 0;
 
   try {
-    // Try with notification preferences and default_landing_page (if migrations applied)
+    // Try with full v2 notification defaults and default_landing_page
+    try {
+      await db
+        .prepare(
+          `INSERT INTO users
+            (id, username, username_norm, first_name, last_name, email, email_norm, phone, phone_norm, password_hash, password_set_at, must_change_password, session_token, role,
+             notify_email_enabled, notify_sms_enabled,
+             notify_private_message_enabled, notify_reply_enabled, notify_comment_enabled, notify_mention_enabled, notify_event_invite_enabled,
+             notify_like_enabled, notify_rsvp_enabled, notify_update_enabled, notify_conversation_updates_enabled,
+             notify_new_forum_threads_enabled, notify_nomad_activity_enabled,
+             default_landing_page, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, ?, ?)`
+        )
+        .bind(
+          userId,
+          validation.display,
+          validation.normalized,
+          firstName,
+          lastName,
+          email,
+          email,
+          phone,
+          phone,
+          passwordHash,
+          now,
+          0,
+          token,
+          'user',
+          notifyEmailEnabled,
+          notifySmsEnabled,
+          'feed',
+          now
+        )
+        .run();
+    } catch (e0) {
+    // Fallback if migration 0085 (notify_event_invite_enabled) is not yet applied
     try {
       await db
         .prepare(
@@ -180,6 +215,7 @@ export async function POST(request) {
         }
       }
     }
+    }
   } catch (error) {
     if (String(error).includes('UNIQUE')) {
       return NextResponse.json({ error: 'That username or email is already taken.' }, { status: 409, headers });
@@ -201,27 +237,6 @@ export async function POST(request) {
         'welcome',
         'account',
         userId,
-        now
-      )
-      .run();
-  } catch (e) {
-    // Notifications table might not exist yet, ignore
-  }
-
-  // Navigation tip notification (for users after the header notification icon move)
-  try {
-    await db
-      .prepare(
-        `INSERT INTO notifications (id, user_id, actor_user_id, type, target_type, target_id, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`
-      )
-      .bind(
-        crypto.randomUUID(),
-        userId,
-        userId,
-        'navigation_tip',
-        'system',
-        'header_messages_and_kebab_v1',
         now
       )
       .run();

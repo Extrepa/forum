@@ -22,16 +22,10 @@ export function roleDisplayLabel(role) {
   return 'Driplet';
 }
 
-/** Roles a sender can message. Driplets: only other Driplets. Nomads: Driplets + Nomads. Mods: up to Mods. Admins: all. */
-const MESSAGEABLE_ROLES = {
-  [ROLE_DRIPLET]: [ROLE_DRIPLET],
-  [ROLE_DRIP_NOMAD]: [ROLE_DRIPLET, ROLE_DRIP_NOMAD],
-  [ROLE_MOD]: [ROLE_DRIPLET, ROLE_DRIP_NOMAD, ROLE_MOD],
-  [ROLE_ADMIN]: [ROLE_DRIPLET, ROLE_DRIP_NOMAD, ROLE_MOD, ROLE_ADMIN],
-};
-
+/** All signed-in members can message any other active member regardless of role. */
 export function canMessageByRole(senderRole, recipientRole) {
-  const allowed = MESSAGEABLE_ROLES[senderRole];
-  if (!allowed) return false;
-  return allowed.includes(recipientRole || ROLE_DRIPLET);
+  const valid = new Set([ROLE_DRIPLET, ROLE_DRIP_NOMAD, ROLE_MOD, ROLE_ADMIN]);
+  const sender = senderRole || ROLE_DRIPLET;
+  const recipient = recipientRole || ROLE_DRIPLET;
+  return valid.has(sender) && valid.has(recipient);
 }
