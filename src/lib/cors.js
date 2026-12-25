@@ -4,6 +4,8 @@ export const ALLOWED_ORIGINS = new Set([
   'https://errl.wtf',
   'https://www.errl.wtf',
   'https://forum.errl.wtf',
+  'https://errl-portal-forum-preview.extrepatho.workers.dev',
+  'https://errl-portal-forum.extrepatho.workers.dev',
   'http://127.0.0.1:5174',
   'http://localhost:5174',
   'http://127.0.0.1:3000',

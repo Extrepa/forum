@@ -1,20 +1,12 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUiPrefs } from '../../components/UiPrefsProvider';
 import { useBoomboxPrefs } from '../../components/BoomboxPrefsProvider';
-import {
-  BORDER_FX_EVENT,
-  DEFAULT_BORDER_FX_OPTS,
-  DIFFRACTION_PALETTES,
-  FORUM_BORDER_FX_KEY,
-  FORUM_HEADER_SNAKE_KEY,
-  readBorderFxOpts,
-  saveBorderFxOpts,
-} from '../../components/ForumBorderFxHost';
 import Username from '../../components/Username';
 import CreatePostModal from '../../components/CreatePostModal';
+import ForumStyleControls from '../../components/ForumStyleControls';
+import { clearStylePreview, setStylePreview } from '../../lib/stylePreviewBus';
 import { getUsernameColorIndex } from '../../lib/usernameColor';
 import {
   NEW_CONTENT_SECTION_KEYS,
@@ -30,18 +22,52 @@ import {
 } from '../../lib/adminNotificationEvents';
 import { isDripNomadUser } from '../../lib/roles';
 import {
-  FX_INTENSITY_TIERS,
-  applyIntensityTier,
-} from '../../lib/fxIntensityPresets';
+  BOOMBOX_WAVE_EVENT,
+  DEFAULT_WAVE_OPTS,
+  readBoomboxWavePrefs,
+  saveBoomboxWavePrefs,
+} from '../../components/boombox/storage';
 import {
-  AvatarFramePicker,
   BoomboxEqIcon,
-  FxAccordionItem,
-  FxTierPicker,
+  PaletteChips,
   SegmentedPills,
-  ThemeSwatches,
-  ToggleChip,
+  StudioAccordion,
+  StudioCheckbox,
+  StudioStepSlider,
 } from '../../components/CompactFxControls';
+
+/* ---------------------------------------------
+   BOOMBOX OPTION SETS
+--------------------------------------------- */
+
+const WAVE_SHAPE_OPTIONS = [
+  { value: 'sine', label: 'Sine' },
+  { value: 'triangle', label: 'Triangle' },
+  { value: 'square', label: 'Square' },
+  { value: 'sawtooth', label: 'Sawtooth' },
+  { value: 'noise', label: 'Noise' },
+];
+
+const WAVE_BAND_OPTIONS = [
+  { value: 'bass', label: 'Bass' },
+  { value: 'mid', label: 'Mid' },
+  { value: 'treble', label: 'Treble' },
+];
+
+const BOOMBOX_PREVIEW_KEYS = ['boomboxEnabled', 'boomboxWaveEnabled', 'boomboxWaveOpts'];
+
+function shallowEqualObj(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length) return false;
+  for (let i = 0; i < keysA.length; i += 1) {
+    const k = keysA[i];
+    if (a[k] !== b[k]) return false;
+  }
+  return true;
+}
 
 /* ---------------------------------------------
    UTILITIES
@@ -578,20 +604,20 @@ function NotificationsEditor({ user, draft, setDraft, validation, saving, onSave
    MAIN COMPONENT
 --------------------------------------------- */
 
-export default function AccountSettings({ user: initialUser }) {
+export default function AccountSettings({ user: initialUser, onDirtyChange = null, guardRef = null }) {
   const router = useRouter();
-  const { 
-    loreEnabled, setLoreEnabled,
-    uiColorMode, setUiColorMode,
-    uiBorderColor, setUiBorderColor,
-    uiInvertColors, setUiInvertColors,
-    avatarFrameMode, setAvatarFrameMode
-  } = useUiPrefs();
   const { boomboxEnabled, setBoomboxEnabled } = useBoomboxPrefs();
 
   const [user, setUser] = useState(initialUser);
   const [openPanel, setOpenPanel] = useState('none');
   const [saving, setSaving] = useState(false);
+  const [studioDirtyState, setStudioDirtyState] = useState({ dirty: false, count: 0, saving: false });
+  const [pendingExit, setPendingExit] = useState(null);
+  const [leaveError, setLeaveError] = useState(null);
+  const [leaveBusy, setLeaveBusy] = useState(false);
+  const studioControllerRef = useRef(null);
+  const leaveDialogRef = useRef(null);
+  const bypassUnloadRef = useRef(false);
   const [googleOAuthEnabled, setGoogleOAuthEnabled] = useState(false);
   const [googleLinked, setGoogleLinked] = useState(Boolean(user?.google_sub));
   const [hasLocalPassword, setHasLocalPassword] = useState(
@@ -727,51 +753,83 @@ export default function AccountSettings({ user: initialUser }) {
     };
   }, [user]);
 
-  const siteUi = {
-    defaultLandingPage: user?.defaultLandingPage || 'feed',
-    loreMode: loreEnabled,
-    colorTheme: uiColorMode,
-    invertColors: uiInvertColors,
-  };
-
   // Local draft states
   const [contactDraft, setContactDraft] = useState({ email: '', phone: '' });
   const [pwDraft, setPwDraft] = useState({ oldPassword: '', newPassword: '' });
   const [notifDraft, setNotifDraft] = useState(notifPrefs);
-  const [customNeonHexInput, setCustomNeonHexInput] = useState(uiBorderColor || '#34e1ff');
-  const [portalFxEnabled, setPortalFxEnabled] = useState(true);
-  const [borderFxMode, setBorderFxMode] = useState('off');
-  const [headerSnakeEnabled, setHeaderSnakeEnabled] = useState(false);
-  const [borderFxOpts, setBorderFxOpts] = useState(DEFAULT_BORDER_FX_OPTS);
-  const [expandedBorderMode, setExpandedBorderMode] = useState(null);
-  const [snakeTuneOpen, setSnakeTuneOpen] = useState(false);
+  const [savedBoombox, setSavedBoombox] = useState(() => ({
+    enabled: Boolean(boomboxEnabled),
+    waveEnabled: false,
+    waveOpts: { ...DEFAULT_WAVE_OPTS },
+  }));
+  const [boomboxDraft, setBoomboxDraft] = useState(() => ({
+    enabled: Boolean(boomboxEnabled),
+    waveEnabled: false,
+    waveOpts: { ...DEFAULT_WAVE_OPTS },
+  }));
+
+  const boomboxDirtyCount = useMemo(() => {
+    let n = 0;
+    if (Boolean(boomboxDraft.enabled) !== Boolean(savedBoombox.enabled)) n += 1;
+    if (Boolean(boomboxDraft.waveEnabled) !== Boolean(savedBoombox.waveEnabled)) n += 1;
+    if (!shallowEqualObj(boomboxDraft.waveOpts, savedBoombox.waveOpts)) n += 1;
+    return n;
+  }, [boomboxDraft, savedBoombox]);
+
+  const boomboxDirty = boomboxDirtyCount > 0;
+  const boomboxDirtyRef = useRef(boomboxDirty);
+  boomboxDirtyRef.current = boomboxDirty;
 
   useEffect(() => {
-    const syncFxPrefs = () => {
-      try {
-        setPortalFxEnabled(window.localStorage.getItem('errl_forum_portal_fx') !== '0');
-        setBorderFxMode(window.localStorage.getItem(FORUM_BORDER_FX_KEY) || 'off');
-        setHeaderSnakeEnabled(window.localStorage.getItem(FORUM_HEADER_SNAKE_KEY) === '1');
-        setBorderFxOpts(readBorderFxOpts());
-      } catch (_) {}
+    const syncBoombox = () => {
+      if (boomboxDirtyRef.current) return;
+      const next = readBoomboxWavePrefs();
+      const snap = {
+        enabled: Boolean(boomboxEnabled),
+        waveEnabled: Boolean(next.enabled),
+        waveOpts: { ...DEFAULT_WAVE_OPTS, ...next.opts },
+      };
+      setSavedBoombox(snap);
+      setBoomboxDraft(snap);
     };
-    syncFxPrefs();
-    window.addEventListener(BORDER_FX_EVENT, syncFxPrefs);
-    window.addEventListener('errl:fx-changed', syncFxPrefs);
-    window.addEventListener('storage', syncFxPrefs);
+    syncBoombox();
+    window.addEventListener(BOOMBOX_WAVE_EVENT, syncBoombox);
+    window.addEventListener('storage', syncBoombox);
     return () => {
-      window.removeEventListener(BORDER_FX_EVENT, syncFxPrefs);
-      window.removeEventListener('errl:fx-changed', syncFxPrefs);
-      window.removeEventListener('storage', syncFxPrefs);
+      window.removeEventListener(BOOMBOX_WAVE_EVENT, syncBoombox);
+      window.removeEventListener('storage', syncBoombox);
     };
+  }, [boomboxEnabled]);
+
+  useEffect(() => () => {
+    clearStylePreview(BOOMBOX_PREVIEW_KEYS);
   }, []);
 
-  const patchBorderFxOpts = (patch) => {
-    setBorderFxOpts((prev) => {
-      const next = { ...prev, ...patch };
-      saveBorderFxOpts(next);
+  const updateBoomboxDraft = useCallback((updater) => {
+    setBoomboxDraft((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : { ...prev, ...updater };
+      setStylePreview({
+        boomboxEnabled: next.enabled,
+        boomboxWaveEnabled: next.waveEnabled,
+        boomboxWaveOpts: next.waveOpts,
+      });
       return next;
     });
+  }, []);
+
+  const handleBoomboxToggle = (next) => {
+    updateBoomboxDraft((prev) => ({ ...prev, enabled: next }));
+  };
+
+  const handleWaveEnabled = (next) => {
+    updateBoomboxDraft((prev) => ({ ...prev, waveEnabled: next }));
+  };
+
+  const patchWaveOpts = (patch) => {
+    updateBoomboxDraft((prev) => ({
+      ...prev,
+      waveOpts: { ...prev.waveOpts, ...patch },
+    }));
   };
 
   // Sync drafts when opening panels
@@ -786,12 +844,6 @@ export default function AccountSettings({ user: initialUser }) {
       setNotifDraft(notifPrefs);
     }
   }, [openPanel, user, notifPrefs]);
-
-  // Keep custom neon hex input in sync with context when theme is Custom Neon
-  useEffect(() => {
-    const resolved = (uiBorderColor && /^#[0-9A-Fa-f]{6}$/.test(uiBorderColor)) ? uiBorderColor : '#34e1ff';
-    setCustomNeonHexInput(resolved);
-  }, [uiColorMode, uiBorderColor]);
 
   const refreshUser = async () => {
     try {
@@ -908,58 +960,6 @@ export default function AccountSettings({ user: initialUser }) {
     }
   };
 
-  const handleSaveSiteUi = async (patch) => {
-    // If updating landing page
-    if (patch.defaultLandingPage) {
-      try {
-        await fetch('/api/auth/landing-pref', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ landingPage: patch.defaultLandingPage })
-        });
-        await refreshUser();
-        setStatus({ type: 'success', message: 'Landing page preference saved.', context: 'ui' });
-      } catch (err) {
-        setStatus({ type: 'error', message: err.message, context: 'ui' });
-      }
-    }
-
-    // If updating UI prefs
-    const newBorderColor = patch.borderColor !== undefined ? patch.borderColor : uiBorderColor;
-    const newUi = {
-      loreEnabled: patch.loreMode !== undefined ? patch.loreMode : siteUi.loreMode,
-      colorMode: patch.colorTheme !== undefined ? patch.colorTheme : siteUi.colorTheme,
-      borderColor: newBorderColor,
-      invertColors: patch.invertColors !== undefined ? patch.invertColors : siteUi.invertColors
-    };
-
-    const uiPrefsDirty =
-      patch.loreMode !== undefined ||
-      patch.colorTheme !== undefined ||
-      patch.invertColors !== undefined ||
-      patch.borderColor !== undefined;
-
-    if (uiPrefsDirty) {
-      const envLore = process.env.NEXT_PUBLIC_ERRL_USE_LORE === 'true';
-      if (envLore && patch.loreMode !== undefined) return; // Locked
-
-      try {
-        await fetch('/api/auth/ui-prefs', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(newUi)
-        });
-        if (patch.loreMode !== undefined) setLoreEnabled(patch.loreMode);
-        if (patch.colorTheme !== undefined) setUiColorMode(patch.colorTheme);
-        if (patch.invertColors !== undefined) setUiInvertColors(patch.invertColors);
-        if (patch.borderColor !== undefined) setUiBorderColor(patch.borderColor);
-        setStatus({ type: 'success', message: 'Display settings saved.', context: 'ui' });
-      } catch (err) {
-        setStatus({ type: 'error', message: err.message, context: 'ui' });
-      }
-    }
-  };
-
   const handleSignOut = async () => {
     try {
       await fetch('/api/auth/logout', { method: 'POST' });
@@ -967,108 +967,206 @@ export default function AccountSettings({ user: initialUser }) {
     } catch (_) {}
   };
 
-  /* --- Compact FX adapter: presentation controls call these, which keep
-         the existing handlers, storage keys, events, and API payloads. --- */
-
-  const handleFxTier = (tier) => {
-    applyIntensityTier(tier.id);
-    setPortalFxEnabled(tier.portalBackdrop);
-    setBorderFxMode(tier.borderFx);
-    setHeaderSnakeEnabled(tier.headerSnake);
-    if (tier.borderFx === 'off') {
-      setExpandedBorderMode(null);
-    } else if (expandedBorderMode && expandedBorderMode !== tier.borderFx) {
-      setExpandedBorderMode(tier.borderFx);
-    }
-    if (!tier.headerSnake) {
-      setSnakeTuneOpen(false);
-    }
-  };
-
-  const handleColorTheme = (mode) => {
-    const payload = { colorTheme: mode };
-    if (mode === 2 && !(uiBorderColor && /^#[0-9A-Fa-f]{6}$/.test(uiBorderColor))) {
-      payload.borderColor = '#34e1ff';
-    }
-    handleSaveSiteUi(payload);
-  };
-
-  const handleNeonColor = (hex) => {
-    setCustomNeonHexInput(hex);
-    setUiBorderColor(hex);
-    handleSaveSiteUi({ borderColor: hex });
-  };
-
-  const handleNeonHexBlur = () => {
-    const v = customNeonHexInput.trim();
-    const withHash = v.startsWith('#') ? v : v ? '#' + v : '';
-    const normalized = /^#[0-9A-Fa-f]{6}$/.test(withHash) ? withHash : (uiBorderColor && /^#[0-9A-Fa-f]{6}$/.test(uiBorderColor) ? uiBorderColor : '#34e1ff');
-    setCustomNeonHexInput(normalized);
-    if (normalized !== (uiBorderColor || '#34e1ff')) {
-      setUiBorderColor(normalized);
-      handleSaveSiteUi({ borderColor: normalized });
-    }
-  };
-
-  const handlePortalFx = (next) => {
-    setPortalFxEnabled(next);
-    try {
-      window.localStorage.setItem('errl_forum_portal_fx', next ? '1' : '0');
-      window.dispatchEvent(new Event('errl:fx-changed'));
-    } catch (_) {}
-  };
-
-  const handleBorderFxMode = (next) => {
-    if (next === 'off') {
-      setBorderFxMode('off');
-      setExpandedBorderMode(null);
-      try {
-        window.localStorage.setItem(FORUM_BORDER_FX_KEY, 'off');
-        window.dispatchEvent(new Event(BORDER_FX_EVENT));
-      } catch (_) {}
-      return;
-    }
-
-    if (next === borderFxMode) {
-      setExpandedBorderMode((prev) => (prev === next ? null : next));
-      return;
-    }
-
-    setBorderFxMode(next);
-    setExpandedBorderMode(next);
-    try {
-      window.localStorage.setItem(FORUM_BORDER_FX_KEY, next);
-      window.dispatchEvent(new Event(BORDER_FX_EVENT));
-    } catch (_) {}
-  };
-
-  const handleHeaderSnake = (next) => {
-    setHeaderSnakeEnabled(next);
-    setSnakeTuneOpen(next);
-    try {
-      window.localStorage.setItem(FORUM_HEADER_SNAKE_KEY, next ? '1' : '0');
-      window.dispatchEvent(new Event(BORDER_FX_EVENT));
-    } catch (_) {}
-  };
-
-  const activeTier =
-    !portalFxEnabled && borderFxMode === 'off' && !headerSnakeEnabled
-      ? 'still'
-      : portalFxEnabled && borderFxMode === 'off' && !headerSnakeEnabled
-        ? 'ambient'
-        : portalFxEnabled && borderFxMode === 'diffraction' && !headerSnakeEnabled
-          ? 'pulse'
-          : portalFxEnabled && borderFxMode === 'snake-css' && headerSnakeEnabled
-            ? 'overdrive'
-            : 'custom';
-
   /* --- RENDER HELPERS --- */
-  
-  if (!user) return <div className="muted">Loading account...</div>;
 
   const contactDirty = contactDraft.email !== (user?.email || '') || (contactDraft.phone || '') !== (user?.phone || '');
   const passwordDirty = Boolean(pwDraft.oldPassword || pwDraft.newPassword);
   const notifDirty = notifPrefsSnapshot(notifDraft) !== notifPrefsSnapshot(notifPrefs);
+
+  const totalDirtyCount = studioDirtyState.count + boomboxDirtyCount;
+  const hasPageDirty = studioDirtyState.dirty || boomboxDirty;
+  const anySaving = studioDirtyState.saving || leaveBusy;
+  const hasAnyUnsaved =
+    hasPageDirty ||
+    (openPanel === 'editContact' && contactDirty) ||
+    (openPanel === 'changePassword' && passwordDirty) ||
+    (openPanel === 'editNotifications' && notifDirty);
+
+  const handleSaveAll = useCallback(async () => {
+    setLeaveError(null);
+    let studioRes = { ok: true };
+    if (studioControllerRef.current?.save) {
+      studioRes = await studioControllerRef.current.save();
+    }
+    if (!studioRes?.ok) {
+      return studioRes || { ok: false, error: 'Could not save style settings.' };
+    }
+    if (boomboxDirtyRef.current) {
+      if (Boolean(boomboxDraft.enabled) !== Boolean(savedBoombox.enabled)) {
+        setBoomboxEnabled(boomboxDraft.enabled);
+      }
+      if (
+        Boolean(boomboxDraft.waveEnabled) !== Boolean(savedBoombox.waveEnabled) ||
+        !shallowEqualObj(boomboxDraft.waveOpts, savedBoombox.waveOpts)
+      ) {
+        saveBoomboxWavePrefs({
+          enabled: boomboxDraft.waveEnabled,
+          opts: boomboxDraft.waveOpts,
+        });
+      }
+      clearStylePreview(BOOMBOX_PREVIEW_KEYS);
+      setSavedBoombox({
+        enabled: boomboxDraft.enabled,
+        waveEnabled: boomboxDraft.waveEnabled,
+        waveOpts: { ...boomboxDraft.waveOpts },
+      });
+    }
+    setStatus({ type: 'success', message: 'All settings saved.', context: 'global' });
+    return { ok: true };
+  }, [boomboxDraft, savedBoombox, setBoomboxEnabled]);
+
+  const handleDiscardAll = useCallback(() => {
+    setLeaveError(null);
+    if (studioControllerRef.current?.discard) {
+      studioControllerRef.current.discard();
+    }
+    setBoomboxDraft({
+      enabled: savedBoombox.enabled,
+      waveEnabled: savedBoombox.waveEnabled,
+      waveOpts: { ...savedBoombox.waveOpts },
+    });
+    clearStylePreview(BOOMBOX_PREVIEW_KEYS);
+  }, [savedBoombox]);
+
+  // Report page dirty state upward when requested
+  useEffect(() => {
+    if (typeof onDirtyChange === 'function') {
+      onDirtyChange({ dirty: hasPageDirty, count: totalDirtyCount });
+    }
+  }, [hasPageDirty, totalDirtyCount, onDirtyChange]);
+
+  // Expose tab-switch guard to AccountTabsClient
+  useEffect(() => {
+    if (!guardRef) return;
+    guardRef.current = {
+      hasUnsaved: () => hasPageDirty,
+      confirmLeave: (onProceed) => {
+        setLeaveError(null);
+        setPendingExit({ kind: 'callback', onProceed });
+      },
+    };
+  }, [guardRef, hasPageDirty]);
+
+  // 1) Browser unload / reload / external navigation guard
+  useEffect(() => {
+    if (!hasAnyUnsaved) return undefined;
+    const onBeforeUnload = (e) => {
+      if (bypassUnloadRef.current) return;
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [hasAnyUnsaved]);
+
+  // 2) In-app anchor link capture guard (only active when page has unsaved changes)
+  useEffect(() => {
+    if (!hasPageDirty) return undefined;
+    const onClickCapture = (e) => {
+      if (e.defaultPrevented) return;
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const anchor = e.target?.closest?.('a[href]');
+      if (!anchor) return;
+      if (anchor.target === '_blank' || anchor.hasAttribute('download')) return;
+      const rawHref = anchor.getAttribute('href') || '';
+      if (!rawHref || rawHref.startsWith('#') || rawHref.startsWith('mailto:') || rawHref.startsWith('tel:') || rawHref.startsWith('javascript:')) {
+        return;
+      }
+      let targetUrl;
+      try {
+        targetUrl = new URL(anchor.href, window.location.href);
+      } catch {
+        return;
+      }
+      if (targetUrl.protocol !== 'http:' && targetUrl.protocol !== 'https:') return;
+      if (
+        targetUrl.origin === window.location.origin &&
+        targetUrl.pathname === window.location.pathname &&
+        targetUrl.search === window.location.search
+      ) {
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      setLeaveError(null);
+      setPendingExit({
+        kind: 'link',
+        href: targetUrl.href,
+        isSameOrigin: targetUrl.origin === window.location.origin,
+        relativeHref: `${targetUrl.pathname}${targetUrl.search}${targetUrl.hash}`,
+      });
+    };
+    document.addEventListener('click', onClickCapture, true);
+    return () => document.removeEventListener('click', onClickCapture, true);
+  }, [hasPageDirty]);
+
+  // Sync native <dialog> open/close state with pendingExit
+  useEffect(() => {
+    const dialog = leaveDialogRef.current;
+    if (!dialog) return;
+    if (pendingExit) {
+      if (!dialog.open) {
+        try {
+          dialog.showModal();
+        } catch {
+          dialog.setAttribute('open', '');
+        }
+      }
+    } else if (dialog.open) {
+      try {
+        dialog.close();
+      } catch {
+        dialog.removeAttribute('open');
+      }
+    }
+  }, [pendingExit]);
+
+  const executePendingExit = (exitTarget) => {
+    if (!exitTarget) return;
+    bypassUnloadRef.current = true;
+    setPendingExit(null);
+    if (exitTarget.kind === 'callback' && typeof exitTarget.onProceed === 'function') {
+      exitTarget.onProceed();
+    } else if (exitTarget.kind === 'link') {
+      if (exitTarget.isSameOrigin) {
+        router.push(exitTarget.relativeHref);
+      } else {
+        window.location.href = exitTarget.href;
+      }
+    }
+    window.setTimeout(() => {
+      bypassUnloadRef.current = false;
+    }, 800);
+  };
+
+  const handleStay = () => {
+    setLeaveError(null);
+    setPendingExit(null);
+  };
+
+  const handleDiscardAndLeave = () => {
+    const target = pendingExit;
+    handleDiscardAll();
+    executePendingExit(target);
+  };
+
+  const handleSaveAndLeave = async () => {
+    const target = pendingExit;
+    setLeaveBusy(true);
+    setLeaveError(null);
+    try {
+      const res = await handleSaveAll();
+      if (res?.ok) {
+        executePendingExit(target);
+      } else {
+        setLeaveError(res?.error || 'Could not save settings. Please try again.');
+      }
+    } finally {
+      setLeaveBusy(false);
+    }
+  };
+
+  if (!user) return <div className="muted">Loading account...</div>;
 
   const canUseNomadsForSummary = isDripNomadUser(user);
   const enabledCount = countEnabledTriggers(notifPrefs.site);
@@ -1077,7 +1175,7 @@ export default function AccountSettings({ user: initialUser }) {
   const adminOn = user.role === 'admin' && notifPrefs.admin
     ? Object.values(notifPrefs.admin).some(Boolean)
     : false;
-  
+
   const notifValidation = validateNotificationPrefs({
     prefs: notifDraft,
     hasEmail: Boolean(user.email) || Boolean(contactDraft.email),
@@ -1098,7 +1196,7 @@ export default function AccountSettings({ user: initialUser }) {
 
       <div className="account-grid">
         {/* LEFT COLUMN */}
-        <div className="stack" style={{ gap: '20px' }}>
+        <div className="stack" style={{ gap: '16px' }}>
           <SettingsCard
             title="Account"
             subtitle="At-a-glance info + quick edits."
@@ -1158,7 +1256,7 @@ export default function AccountSettings({ user: initialUser }) {
               )}
             </div>
             <Divider />
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
               <SecondaryButton onClick={() => setOpenPanel('editContact')} style={{ width: '100%', textAlign: 'center' }}>Edit contact info</SecondaryButton>
               <SecondaryButton onClick={() => setOpenPanel('changePassword')} style={{ width: '100%', textAlign: 'center' }}>Change password</SecondaryButton>
             </div>
@@ -1173,412 +1271,262 @@ export default function AccountSettings({ user: initialUser }) {
               <Row label="In-site alerts" right={<span className="muted">{enabledCount} triggers · {enabledSectionsCount} {enabledSectionsCount === 1 ? 'section' : 'sections'}</span>} />
               <Row label="Delivery" right={<span className="muted">{delivery}</span>} />
               {user.role === 'admin' && (
-                <Row 
-                  label="Admin alerts" 
+                <Row
+                  label="Admin alerts"
                   right={
-                    <span className="muted">{adminOn ? "On" : "Off"}</span>
-                  } 
+                    <span className="muted">{adminOn ? 'On' : 'Off'}</span>
+                  }
                 />
               )}
             </div>
           </SettingsCard>
-        </div>
 
-        {/* RIGHT COLUMN */}
-        <div className="stack" style={{ gap: '20px' }}>
-          <SettingsCard
-            title="Site & UI"
-            subtitle="Compact settings."
-          >
-            <div className="stack" style={{ gap: '0' }}>
-              <div className="errl-settings-group">
-                <h4 className="errl-settings-label">Site behavior</h4>
-                <div className="errl-settings-field">
-                  <span className="errl-settings-field__title">Default landing page</span>
-                  <SegmentedPills
-                    ariaLabel="Default landing page"
-                    options={[
-                      { value: 'feed', label: 'Feed' },
-                      { value: 'home', label: 'Home' },
-                    ]}
-                    value={siteUi.defaultLandingPage}
-                    onSelect={(value) => handleSaveSiteUi({ defaultLandingPage: value })}
-                  />
+          {/* SEPARATE FEATURE CARD: Errl Boombox */}
+          <section className={`card errl-boombox-card${boomboxDraft.enabled ? ' is-active' : ''}`} aria-label="Errl Boombox settings">
+            <div className="errl-boombox-card__head">
+              <div className="errl-boombox-card__brand">
+                <span className="errl-boombox-card__icon" aria-hidden="true">
+                  <BoomboxEqIcon />
+                </span>
+                <div>
+                  <h3 className="section-title errl-boombox-card__title">Errl Boombox</h3>
+                  <p className="errl-boombox-card__desc">Floating YouTube, SoundCloud &amp; Spotify player.</p>
                 </div>
-                <ToggleChip
-                  dataToggle="lore"
-                  title="Lore mode"
-                  description="Swap plain microcopy for Errl-flavored text."
-                  on={siteUi.loreMode}
-                  disabled={process.env.NEXT_PUBLIC_ERRL_USE_LORE === 'true'}
-                  onToggle={(next) => handleSaveSiteUi({ loreMode: next })}
-                  icon="✦"
-                />
               </div>
-              
-              <Divider />
-              
-              <div className="errl-settings-group">
-                <h4 className="errl-settings-label">UI</h4>
-                <div className="errl-settings-field">
-                  <span className="errl-settings-field__title">Color theme</span>
-                  <ThemeSwatches value={siteUi.colorTheme} onSelect={handleColorTheme} />
-                </div>
-                {siteUi.colorTheme === 2 && (
-                  <div className="errl-settings-field">
-                    <span className="errl-settings-field__title">Neon color</span>
-                    <span className="errl-settings-field__desc">Border and glow color for Custom Neon theme.</span>
-                    <div className="errl-neon-picker">
-                      <input
-                        type="color"
-                        className="errl-neon-picker__color"
-                        value={(uiBorderColor && /^#[0-9A-Fa-f]{6}$/.test(uiBorderColor)) ? uiBorderColor : '#34e1ff'}
-                        onChange={(e) => handleNeonColor(e.target.value)}
-                        title="Pick neon color"
+              <StudioCheckbox
+                id="studio-boombox-enabled"
+                label={boomboxDraft.enabled ? 'Enabled' : 'Enable'}
+                checked={boomboxDraft.enabled}
+                onChange={handleBoomboxToggle}
+                className="errl-boombox-card__toggle"
+              />
+            </div>
+
+            {boomboxDraft.enabled ? (
+              <StudioAccordion
+                summary="Audio Wave Border"
+                badge={boomboxDraft.waveEnabled ? 'On' : 'Off'}
+                className="errl-boombox-card__wave"
+              >
+                <div className="errl-studio-stack">
+                  <div className="errl-studio-check-grid">
+                    <StudioCheckbox
+                      id="studio-boombox-wave"
+                      label="Enable wave border"
+                      checked={boomboxDraft.waveEnabled}
+                      onChange={handleWaveEnabled}
+                    />
+                    <StudioCheckbox
+                      id="studio-boombox-corners"
+                      label="Pulse corners"
+                      checked={Boolean(boomboxDraft.waveOpts.pulseCorners)}
+                      disabled={!boomboxDraft.waveEnabled}
+                      onChange={(checked) => patchWaveOpts({ pulseCorners: checked })}
+                    />
+                  </div>
+                  <div className="errl-studio-stack">
+                    <div className="errl-studio-field errl-studio-field--inline">
+                      <span>Style</span>
+                      <PaletteChips
+                        options={[
+                          { value: 'neon', label: 'Neon', stops: ['#00f5d4', '#818cf8', '#ff2e97'] },
+                          { value: 'rainbow', label: 'Rainbow', stops: ['#ff3b7c', '#fbbf24', '#4ade80', '#22d3ee', '#818cf8', '#e879f9'] },
+                          { value: 'heat', label: 'Heat', stops: ['#f97316', '#ef4444', '#fbbf24'] },
+                          { value: 'color', label: 'Custom', color: boomboxDraft.waveOpts.color || '#ec4899' },
+                        ]}
+                        value={boomboxDraft.waveOpts.style || 'neon'}
+                        disabled={!boomboxDraft.waveEnabled}
+                        onSelect={(v) => patchWaveOpts({ style: v })}
+                        ariaLabel="Wave border style"
                       />
-                      <input
-                        type="text"
-                        className="errl-neon-picker__hex"
-                        value={customNeonHexInput}
-                        onChange={(e) => setCustomNeonHexInput(e.target.value)}
-                        onBlur={handleNeonHexBlur}
-                        placeholder="#34e1ff"
+                    </div>
+                    <div className="errl-studio-field errl-studio-field--inline">
+                      <span>Shape</span>
+                      <SegmentedPills
+                        options={WAVE_SHAPE_OPTIONS}
+                        value={boomboxDraft.waveOpts.shape || 'sine'}
+                        disabled={!boomboxDraft.waveEnabled}
+                        onSelect={(v) => patchWaveOpts({ shape: v })}
+                        ariaLabel="Wave border shape"
+                      />
+                    </div>
+                    <div className="errl-studio-field errl-studio-field--inline">
+                      <span>Band</span>
+                      <SegmentedPills
+                        options={WAVE_BAND_OPTIONS}
+                        value={boomboxDraft.waveOpts.band || 'mid'}
+                        disabled={!boomboxDraft.waveEnabled}
+                        onSelect={(v) => patchWaveOpts({ band: v })}
+                        ariaLabel="Wave border band"
                       />
                     </div>
                   </div>
-                )}
-                <ToggleChip
-                  dataToggle="invert"
-                  title="Invert colors"
-                  on={siteUi.invertColors}
-                  onToggle={(next) => handleSaveSiteUi({ invertColors: next })}
-                  icon="◐"
-                />
-                <div className="errl-settings-field">
-                  <span className="errl-settings-field__title">Avatar border style</span>
-                  <span className="errl-settings-field__desc">Control whether custom Errl avatars use a circular ring or float unclipped with soft glow like the mini profile.</span>
-                  <AvatarFramePicker value={avatarFrameMode || 'ring'} onSelect={setAvatarFrameMode} />
-                </div>
-                <ToggleChip
-                  dataToggle="bubbles"
-                  title="Portal backdrop &amp; rising bubbles"
-                  description="Mirror your Errl Portal cosmic backdrop and Fresnel bubble FX on the Forum."
-                  on={portalFxEnabled}
-                  onToggle={handlePortalFx}
-                  icon="°"
-                />
-                <div className="errl-settings-field">
-                  <span className="errl-settings-field__title">Theme Lab</span>
-                  <span className="errl-settings-field__desc">Preview Rainbow, Mono, Custom Neon, and Background FX live before applying.</span>
-                  <a href="https://errl.wtf/fx/hue-examples.html" className="errl-settings-theme-lab">
-                    Open Theme Lab ↗
-                  </a>
-                </div>
-              </div>
-            </div>
-          </SettingsCard>
-
-          <SettingsCard
-            title="Visual Intensity &amp; FX Packages"
-            subtitle="Choose how fast or lively Forum FX run, then fine-tune individual experiments below."
-          >
-            <div className="stack" style={{ gap: '0' }}>
-              <FxTierPicker
-                tiers={FX_INTENSITY_TIERS}
-                activeId={activeTier === 'custom' ? null : activeTier}
-                onSelect={handleFxTier}
-              />
-              <Divider />
-              <div className="errl-settings-group">
-                <ToggleChip
-                  dataToggle="boombox"
-                  title="Errl Boombox"
-                  description="Draggable music player for YouTube, SoundCloud, and Spotify links. Off by default. Includes an optional Audio Wave border."
-                  on={boomboxEnabled}
-                  onToggle={setBoomboxEnabled}
-                  icon={<BoomboxEqIcon />}
-                />
-                <FxAccordionItem
-                  id="fx-header-snake"
-                  fxKind="snake"
-                  title="Header Bubble Snake (SVG)"
-                  description="True SVG rainbow bubble trail featuring Errl & your Avatar orbiting the top navigation bar."
-                  statusLabel={headerSnakeEnabled ? (borderFxOpts.snakePaused ? 'Paused' : 'Playing') : 'Off'}
-                  active={headerSnakeEnabled}
-                  paused={Boolean(borderFxOpts.snakePaused)}
-                  expanded={snakeTuneOpen}
-                  hasControls={true}
-                  icon="∞"
-                  onActivate={() => handleHeaderSnake(!headerSnakeEnabled)}
-                  onTogglePause={() => patchBorderFxOpts({ snakePaused: !borderFxOpts.snakePaused })}
-                  onToggleExpand={() => setSnakeTuneOpen((v) => !v)}
-                >
-                  <div className="errl-fx-tune__body">
-                    <label className="errl-fx-tune__row">
-                      <span>Snake Head</span>
-                      <select className="account-native-select" value={borderFxOpts.snakeHead} onChange={(e) => patchBorderFxOpts({ snakeHead: e.target.value })}>
-                        <option value="errl">Errl SVG</option>
-                        <option value="avatar">My Avatar</option>
-                        <option value="both">Errl + Avatar</option>
-                        <option value="bubbles">Bubbles only</option>
-                      </select>
+                  {boomboxDraft.waveOpts.style === 'color' ? (
+                    <label className="errl-studio-inline-color">
+                      <span>Wave color</span>
+                      <input
+                        type="color"
+                        className="errl-fx-tune__color"
+                        value={boomboxDraft.waveOpts.color || '#ec4899'}
+                        disabled={!boomboxDraft.waveEnabled}
+                        onChange={(e) => patchWaveOpts({ color: e.target.value })}
+                      />
                     </label>
-                    <label className="errl-fx-tune__row">
-                      <span>Length</span>
-                      <input type="range" min="1" max="100" step="1" value={borderFxOpts.snakeCount} onChange={(e) => patchBorderFxOpts({ snakeCount: Number(e.target.value) })} />
-                      <span className="errl-fx-tune__val">{borderFxOpts.snakeCount}</span>
-                    </label>
-                    <label className="errl-fx-tune__row">
-                      <span>Speed</span>
-                      <input type="range" min="0.2" max="5" step="0.1" value={borderFxOpts.snakeSpeed} onChange={(e) => patchBorderFxOpts({ snakeSpeed: Number(e.target.value) })} />
-                      <span className="errl-fx-tune__val">{borderFxOpts.snakeSpeed}</span>
-                    </label>
-                    <label className="errl-fx-tune__row">
-                      <span>Rail Thickness</span>
-                      <input type="range" min="1" max="8" step="1" value={borderFxOpts.snakeRailWidth} onChange={(e) => patchBorderFxOpts({ snakeRailWidth: Number(e.target.value) })} />
-                      <span className="errl-fx-tune__val">{borderFxOpts.snakeRailWidth}px</span>
-                    </label>
-                    <label className="errl-fx-tune__row"><span>Auto Grow</span><input type="checkbox" checked={borderFxOpts.snakeAutoGrow} onChange={(e) => patchBorderFxOpts({ snakeAutoGrow: e.target.checked })} /></label>
-                    <label className="errl-fx-tune__row"><span>Hyper Cycle (60s)</span><input type="checkbox" checked={borderFxOpts.snakeHyperCycle} onChange={(e) => patchBorderFxOpts({ snakeHyperCycle: e.target.checked })} /></label>
-                  </div>
-                </FxAccordionItem>
-              </div>
-              <Divider />
-              <div className="errl-settings-group">
-                <div className="errl-settings-field">
-                  <span className="errl-settings-field__title">Experimental border FX</span>
-                  <span className="errl-settings-field__desc">Opt-in animated borders for main Forum cards and header (feed rows stay calm for smooth scrolling). Click an active effect to open or close its settings.</span>
-                  <div className="errl-fx-accordion-list" role="radiogroup" aria-label="Border FX options">
-                    <FxAccordionItem
-                      id="fx-border-off"
-                      fxKind="off"
-                      title="Off (Default)"
-                      description="Standard Forum border style with no experimental overlay."
-                      statusLabel={borderFxMode === 'off' ? 'Active' : null}
-                      active={borderFxMode === 'off'}
-                      hasControls={false}
-                      role="radio"
-                      onActivate={() => handleBorderFxMode('off')}
+                  ) : null}
+                  <div className="errl-studio-slider-grid errl-studio-slider-grid--3">
+                    <StudioStepSlider
+                      id="studio-wave-gain"
+                      label="Gain"
+                      value={boomboxDraft.waveOpts.gain}
+                      min={0.2}
+                      max={2.0}
+                      step={0.1}
+                      formatValue={(v) => `${v.toFixed(1)}×`}
+                      accentColor="#e879f9"
+                      disabled={!boomboxDraft.waveEnabled}
+                      onChange={(v) => patchWaveOpts({ gain: v })}
                     />
-
-                    <FxAccordionItem
-                      id="fx-border-diffraction"
-                      fxKind="diffraction"
-                      title="Diffraction"
-                      description="Rotating conic prism with sharp fracture jumps."
-                      statusLabel={borderFxMode === 'diffraction' ? (borderFxOpts.diffPaused ? 'Paused' : 'Playing') : null}
-                      active={borderFxMode === 'diffraction'}
-                      paused={Boolean(borderFxOpts.diffPaused)}
-                      expanded={expandedBorderMode === 'diffraction'}
-                      hasControls={true}
-                      role="radio"
-                      onActivate={() => handleBorderFxMode('diffraction')}
-                      onTogglePause={() => patchBorderFxOpts({ diffPaused: !borderFxOpts.diffPaused })}
-                      onToggleExpand={() => setExpandedBorderMode((prev) => (prev === 'diffraction' ? null : 'diffraction'))}
-                    >
-                      <div className="errl-fx-tune__body">
-                        <label className="errl-fx-tune__row">
-                          <span>Palette</span>
-                          <select className="account-native-select" value={borderFxOpts.diffPalette} onChange={(e) => patchBorderFxOpts({ diffPalette: Number(e.target.value) })}>
-                            {DIFFRACTION_PALETTES.map((p) => (
-                              <option key={p.id} value={p.id}>{p.name}</option>
-                            ))}
-                          </select>
-                        </label>
-                        <label className="errl-fx-tune__row">
-                          <span>Width</span>
-                          <input type="range" min="1" max="8" step="1" value={borderFxOpts.diffWidth} onChange={(e) => patchBorderFxOpts({ diffWidth: Number(e.target.value) })} />
-                          <span className="errl-fx-tune__val">{borderFxOpts.diffWidth}px</span>
-                        </label>
-                        <label className="errl-fx-tune__row">
-                          <span>Speed</span>
-                          <input type="range" min="0.5" max="10" step="0.5" value={borderFxOpts.diffSpeed} onChange={(e) => patchBorderFxOpts({ diffSpeed: Number(e.target.value) })} />
-                          <span className="errl-fx-tune__val">{borderFxOpts.diffSpeed}</span>
-                        </label>
-                        <label className="errl-fx-tune__row"><span>Mirror stops</span><input type="checkbox" checked={borderFxOpts.diffMirror} onChange={(e) => patchBorderFxOpts({ diffMirror: e.target.checked })} /></label>
-                        <label className="errl-fx-tune__row"><span>Diffract contrast</span><input type="checkbox" checked={borderFxOpts.diffDiffract} onChange={(e) => patchBorderFxOpts({ diffDiffract: e.target.checked })} /></label>
-                        <label className="errl-fx-tune__row"><span>Reverse spin</span><input type="checkbox" checked={borderFxOpts.diffReverse} onChange={(e) => patchBorderFxOpts({ diffReverse: e.target.checked })} /></label>
-                      </div>
-                    </FxAccordionItem>
-
-                    <FxAccordionItem
-                      id="fx-border-jumper"
-                      fxKind="jumper"
-                      title="Gradient Jumper"
-                      description="Spinning conic gradient with optional repeating wedges and quantum center jumps."
-                      statusLabel={borderFxMode === 'jumper' ? (borderFxOpts.jumpPaused ? 'Paused' : 'Playing') : null}
-                      active={borderFxMode === 'jumper'}
-                      paused={Boolean(borderFxOpts.jumpPaused)}
-                      expanded={expandedBorderMode === 'jumper'}
-                      hasControls={true}
-                      role="radio"
-                      onActivate={() => handleBorderFxMode('jumper')}
-                      onTogglePause={() => patchBorderFxOpts({ jumpPaused: !borderFxOpts.jumpPaused })}
-                      onToggleExpand={() => setExpandedBorderMode((prev) => (prev === 'jumper' ? null : 'jumper'))}
-                    >
-                      <div className="errl-fx-tune__body">
-                        <label className="errl-fx-tune__row">
-                          <span>Palette</span>
-                          <select className="account-native-select" value={borderFxOpts.jumpPalette} onChange={(e) => patchBorderFxOpts({ jumpPalette: e.target.value })}>
-                            <option value="rainbow">Rainbow</option>
-                            <option value="cool">Cool</option>
-                            <option value="warm">Warm</option>
-                            <option value="cyber">Cyber</option>
-                          </select>
-                        </label>
-                        <label className="errl-fx-tune__row">
-                          <span>Width</span>
-                          <input type="range" min="1" max="8" step="1" value={borderFxOpts.jumpWidth} onChange={(e) => patchBorderFxOpts({ jumpWidth: Number(e.target.value) })} />
-                          <span className="errl-fx-tune__val">{borderFxOpts.jumpWidth}px</span>
-                        </label>
-                        <label className="errl-fx-tune__row">
-                          <span>Spin Speed</span>
-                          <input type="range" min="0.5" max="10" step="0.5" value={borderFxOpts.jumpSpeed} onChange={(e) => patchBorderFxOpts({ jumpSpeed: Number(e.target.value) })} />
-                          <span className="errl-fx-tune__val">{borderFxOpts.jumpSpeed}</span>
-                        </label>
-                        <label className="errl-fx-tune__row"><span>Quantum Jump</span><input type="checkbox" checked={borderFxOpts.jumpEnabled} onChange={(e) => patchBorderFxOpts({ jumpEnabled: e.target.checked })} /></label>
-                        {borderFxOpts.jumpEnabled && (
-                          <label className="errl-fx-tune__row">
-                            <span>Jump Timer</span>
-                            <input type="range" min="1" max="20" step="0.5" value={borderFxOpts.jumpIntervalSec} onChange={(e) => patchBorderFxOpts({ jumpIntervalSec: Number(e.target.value) })} />
-                            <span className="errl-fx-tune__val">{borderFxOpts.jumpIntervalSec}s</span>
-                          </label>
-                        )}
-                        <label className="errl-fx-tune__row"><span>Mirror</span><input type="checkbox" checked={borderFxOpts.jumpMirror} onChange={(e) => patchBorderFxOpts({ jumpMirror: e.target.checked })} /></label>
-                        <label className="errl-fx-tune__row"><span>Repeating Conic</span><input type="checkbox" checked={borderFxOpts.jumpDiffract} onChange={(e) => patchBorderFxOpts({ jumpDiffract: e.target.checked })} /></label>
-                        <label className="errl-fx-tune__row"><span>Reverse spin</span><input type="checkbox" checked={Boolean(borderFxOpts.jumpReverse)} onChange={(e) => patchBorderFxOpts({ jumpReverse: e.target.checked })} /></label>
-                      </div>
-                    </FxAccordionItem>
-
-                    <FxAccordionItem
-                      id="fx-border-static"
-                      fxKind="static"
-                      title="Static Noise"
-                      description="Safari-safe tiled canvas grain for borders, header, or subtle CRT veil."
-                      statusLabel={borderFxMode === 'static' ? (borderFxOpts.staticAnimated ? 'Playing' : 'Paused') : null}
-                      active={borderFxMode === 'static'}
-                      paused={!borderFxOpts.staticAnimated}
-                      expanded={expandedBorderMode === 'static'}
-                      hasControls={true}
-                      role="radio"
-                      onActivate={() => handleBorderFxMode('static')}
-                      onTogglePause={() => patchBorderFxOpts({ staticAnimated: !borderFxOpts.staticAnimated })}
-                      onToggleExpand={() => setExpandedBorderMode((prev) => (prev === 'static' ? null : 'static'))}
-                    >
-                      <div className="errl-fx-tune__body">
-                        <label className="errl-fx-tune__row">
-                          <span>Target</span>
-                          <select className="account-native-select" value={borderFxOpts.staticTarget || 'border'} onChange={(e) => patchBorderFxOpts({ staticTarget: e.target.value })}>
-                            <option value="border">Border only</option>
-                            <option value="header">Header only</option>
-                            <option value="border-crt">Border + Subtle CRT</option>
-                          </select>
-                        </label>
-                        <label className="errl-fx-tune__row">
-                          <span>Density</span>
-                          <input type="range" min="0.15" max="0.95" step="0.05" value={borderFxOpts.staticFreq} onChange={(e) => patchBorderFxOpts({ staticFreq: Number(e.target.value) })} />
-                          <span className="errl-fx-tune__val">{borderFxOpts.staticFreq}</span>
-                        </label>
-                        <label className="errl-fx-tune__row">
-                          <span>Thickness</span>
-                          <input type="range" min="1" max="6" step="1" value={borderFxOpts.staticWidth} onChange={(e) => patchBorderFxOpts({ staticWidth: Number(e.target.value) })} />
-                          <span className="errl-fx-tune__val">{borderFxOpts.staticWidth}px</span>
-                        </label>
-                        <label className="errl-fx-tune__row">
-                          <span>Brightness</span>
-                          <input type="range" min="0.5" max="2.2" step="0.1" value={borderFxOpts.staticBrightness} onChange={(e) => patchBorderFxOpts({ staticBrightness: Number(e.target.value) })} />
-                          <span className="errl-fx-tune__val">{borderFxOpts.staticBrightness}</span>
-                        </label>
-                        <label className="errl-fx-tune__row"><span>Monochrome</span><input type="checkbox" checked={borderFxOpts.staticMono} onChange={(e) => patchBorderFxOpts({ staticMono: e.target.checked })} /></label>
-                        {!borderFxOpts.staticMono && (
-                          <label className="errl-fx-tune__row">
-                            <span>Tint</span>
-                            <input type="color" className="errl-fx-tune__color" value={borderFxOpts.staticColor} onChange={(e) => patchBorderFxOpts({ staticColor: e.target.value })} />
-                          </label>
-                        )}
-                        {borderFxOpts.staticAnimated && (
-                          <label className="errl-fx-tune__row">
-                            <span>Anim Speed</span>
-                            <input type="range" min="0" max="100" step="5" value={borderFxOpts.staticAnimSpeed} onChange={(e) => patchBorderFxOpts({ staticAnimSpeed: Number(e.target.value) })} />
-                            <span className="errl-fx-tune__val">{borderFxOpts.staticAnimSpeed}</span>
-                          </label>
-                        )}
-                      </div>
-                    </FxAccordionItem>
-
-                    <FxAccordionItem
-                      id="fx-border-snake-css"
-                      fxKind="snake-css"
-                      title="Neon Snake (CSS)"
-                      description="Lightweight CSS comet trail sweeping around main card borders."
-                      statusLabel={borderFxMode === 'snake-css' ? (borderFxOpts.cssSnakePaused ? 'Paused' : 'Playing') : null}
-                      active={borderFxMode === 'snake-css'}
-                      paused={Boolean(borderFxOpts.cssSnakePaused)}
-                      expanded={expandedBorderMode === 'snake-css'}
-                      hasControls={true}
-                      role="radio"
-                      onActivate={() => handleBorderFxMode('snake-css')}
-                      onTogglePause={() => patchBorderFxOpts({ cssSnakePaused: !borderFxOpts.cssSnakePaused })}
-                      onToggleExpand={() => setExpandedBorderMode((prev) => (prev === 'snake-css' ? null : 'snake-css'))}
-                    >
-                      <div className="errl-fx-tune__body">
-                        <label className="errl-fx-tune__row">
-                          <span>Thickness</span>
-                          <input type="range" min="1" max="8" step="1" value={borderFxOpts.cssSnakeWidth} onChange={(e) => patchBorderFxOpts({ cssSnakeWidth: Number(e.target.value) })} />
-                          <span className="errl-fx-tune__val">{borderFxOpts.cssSnakeWidth}px</span>
-                        </label>
-                        <label className="errl-fx-tune__row">
-                          <span>Speed</span>
-                          <input type="range" min="0.5" max="8" step="0.5" value={borderFxOpts.cssSnakeSpeed} onChange={(e) => patchBorderFxOpts({ cssSnakeSpeed: Number(e.target.value) })} />
-                          <span className="errl-fx-tune__val">{borderFxOpts.cssSnakeSpeed}</span>
-                        </label>
-                        <label className="errl-fx-tune__row"><span>Reverse</span><input type="checkbox" checked={borderFxOpts.cssSnakeReverse} onChange={(e) => patchBorderFxOpts({ cssSnakeReverse: e.target.checked })} /></label>
-                      </div>
-                    </FxAccordionItem>
+                    <StudioStepSlider
+                      id="studio-wave-freq"
+                      label="Freq"
+                      value={boomboxDraft.waveOpts.freq}
+                      min={0.2}
+                      max={2.0}
+                      step={0.1}
+                      formatValue={(v) => `${v.toFixed(1)}×`}
+                      accentColor="#34e1ff"
+                      disabled={!boomboxDraft.waveEnabled}
+                      onChange={(v) => patchWaveOpts({ freq: v })}
+                    />
+                    <StudioStepSlider
+                      id="studio-wave-width"
+                      label="Width"
+                      value={boomboxDraft.waveOpts.thickness}
+                      min={1}
+                      max={5}
+                      step={0.5}
+                      formatValue={(v) => `${v.toFixed(1)}px`}
+                      accentColor="#00f5a0"
+                      disabled={!boomboxDraft.waveEnabled}
+                      onChange={(v) => patchWaveOpts({ thickness: v })}
+                    />
                   </div>
                 </div>
-              </div>
-            </div>
-          </SettingsCard>
+              </StudioAccordion>
+            ) : (
+              <p className="errl-boombox-card__hint">Turn on to summon the draggable player and unlock its Audio Wave Border controls.</p>
+            )}
+          </section>
 
-          {status.context === 'ui' && status.message && (
-            <div
-              style={{
-                marginTop: '8px',
-                padding: '12px',
-                borderRadius: '10px',
-                border: status.type === 'error' ? '1px solid rgba(255, 107, 107, 0.6)' : '1px solid rgba(0, 245, 160, 0.5)',
-                background: status.type === 'error' ? 'rgba(255, 107, 107, 0.08)' : 'rgba(0, 245, 160, 0.12)',
-                color: status.type === 'error' ? '#ff8a8a' : '#00f5a0',
-                fontSize: '13px',
-                lineHeight: '1.4',
-                wordBreak: 'break-word',
-              }}
-            >
-              {status.message}
-            </div>
-          )}
-
-          <div style={{ borderRadius: '16px', border: '1px solid rgba(255, 255, 255, 0.1)', background: 'rgba(0, 0, 0, 0.2)', padding: '20px' }}>
+          <div className="errl-signout-card">
             <button
+              type="button"
               onClick={handleSignOut}
-              style={{
-                width: '100%',
-                borderRadius: '999px',
-                padding: '12px',
-                fontWeight: 600,
-                background: 'rgba(255, 255, 255, 0.05)',
-                border: '1px solid rgba(255, 255, 255, 0.1)',
-                color: '#ff6b6b',
-                cursor: 'pointer',
-                fontSize: '13px'
-              }}
+              className="errl-signout-btn"
             >
               Sign out
             </button>
           </div>
         </div>
+
+        {/* RIGHT COLUMN: UNIFIED THEME & UI STUDIO */}
+        <div className="stack" style={{ gap: '16px' }}>
+          <section id="theme-studio" className="card errl-studio-card" aria-label="Theme and UI Studio">
+            <ForumStyleControls
+              user={user}
+              mode="full"
+              onLandingSaved={refreshUser}
+              hideSaveBar={true}
+              controllerRef={studioControllerRef}
+              onDirtyChange={setStudioDirtyState}
+            />
+          </section>
+        </div>
       </div>
+
+      {/* Unified sticky Save / Discard bar */}
+      {hasPageDirty ? (
+        <div className="errl-studio-savebar" role="region" aria-label="Unsaved settings changes">
+          <div className="errl-studio-savebar__info">
+            <span className="errl-studio-savebar__dot" aria-hidden="true" />
+            <div>
+              <strong>
+                {totalDirtyCount} unsaved {totalDirtyCount === 1 ? 'change' : 'changes'}
+              </strong>
+              <span className="errl-studio-savebar__hint">
+                Save before leaving or changes will be lost.
+              </span>
+            </div>
+          </div>
+          <div className="errl-studio-savebar__actions">
+            <button
+              type="button"
+              className="errl-studio-reset-btn"
+              onClick={handleDiscardAll}
+              disabled={anySaving}
+            >
+              Discard
+            </button>
+            <button
+              type="button"
+              className="errl-studio-save-btn"
+              onClick={() => handleSaveAll()}
+              disabled={anySaving}
+            >
+              {anySaving ? 'Saving…' : 'Save changes'}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Native leave-page confirmation modal */}
+      <dialog
+        ref={leaveDialogRef}
+        className="errl-leave-dialog"
+        aria-labelledby="errl-leave-dialog-title"
+        onCancel={(e) => {
+          e.preventDefault();
+          handleStay();
+        }}
+      >
+        <h3 id="errl-leave-dialog-title" className="errl-leave-dialog__title">
+          Unsaved settings
+        </h3>
+        <p className="errl-leave-dialog__body">
+          You have unsaved changes. Save before leaving, or your changes will be lost.
+        </p>
+        {leaveError ? (
+          <div className="errl-studio-notice is-error" role="alert">
+            {leaveError}
+          </div>
+        ) : null}
+        <div className="errl-leave-dialog__actions">
+          <button
+            type="button"
+            className="errl-studio-reset-btn"
+            onClick={handleStay}
+            disabled={leaveBusy}
+          >
+            Stay
+          </button>
+          <button
+            type="button"
+            className="errl-studio-reset-btn errl-studio-reset-btn--danger"
+            onClick={handleDiscardAndLeave}
+            disabled={leaveBusy}
+          >
+            Discard &amp; leave
+          </button>
+          <button
+            type="button"
+            className="errl-studio-save-btn"
+            onClick={handleSaveAndLeave}
+            disabled={leaveBusy}
+          >
+            {leaveBusy ? 'Saving…' : 'Save & leave'}
+          </button>
+        </div>
+      </dialog>
 
       {/* Sheets */}
       <EditSheet open={openPanel === 'editContact'} title="Edit contact info" onClose={() => setOpenPanel('none')} dirty={contactDirty}>
@@ -1602,7 +1550,7 @@ export default function AccountSettings({ user: initialUser }) {
         @media (min-width: 1024px) {
           .account-grid {
             display: grid;
-            grid-template-columns: 1fr 1fr;
+            grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
             align-items: start;
           }
         }

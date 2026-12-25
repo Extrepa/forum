@@ -38,6 +38,7 @@ compatibility_flags = [
 ]
 workers_dev = true
 preview_urls = true
+routes = []
 vars = { IMAGE_UPLOAD_ALLOWLIST = "*" }
 
 [[env.preview.d1_databases]]

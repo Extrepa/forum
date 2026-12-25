@@ -16,7 +16,8 @@ export default async function AccountPage({ searchParams }) {
     stats.joinDate = stats.joinDate ?? user.created_at;
   }
 
-  const activeTab = params?.tab || 'profile';
+  const rawTab = params?.tab || 'profile';
+  const activeTab = rawTab === 'settings' ? 'account' : rawTab;
   const profileSubTab = params?.subtab || null;
   const autoEdit = params?.edit === '1' || params?.edit === 'true';
 

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getDb } from '../../../../lib/db';
 import { getSessionUser } from '../../../../lib/auth';
 import { detectProviderFromUrl } from '../../../../lib/embeds';
+import { logUserActivity } from '../../../../lib/audit';
 import { corsPreflight, getCorsHeaders, rejectDisallowedOrigin } from '../../../../lib/cors';
 
 const CORS_OPTS = { methods: 'GET, POST, OPTIONS', credentials: true };
@@ -72,6 +73,16 @@ export async function POST(request) {
   }
 
   try {
+    let previous = null;
+    try {
+      previous = await db
+        .prepare('SELECT profile_mood_text, profile_mood_emoji, profile_headline FROM users WHERE id = ?')
+        .bind(user.id)
+        .first();
+    } catch {
+      previous = null;
+    }
+
     await db
       .prepare(
         `UPDATE users SET
@@ -99,6 +110,38 @@ export async function POST(request) {
         user.id
       )
       .run();
+
+    // Record recent mood/status changes for community activity (best-effort; never blocks the save)
+    if (previous) {
+      const prevMoodEmoji = (previous.profile_mood_emoji || '').trim();
+      const prevMoodText = (previous.profile_mood_text || '').trim();
+      const prevMoodValue = [prevMoodEmoji, prevMoodText].filter(Boolean).join(' ');
+      const newMoodValue = [moodEmoji, moodText].filter(Boolean).join(' ');
+      const prevHeadline = (previous.profile_headline || '').trim();
+      const changes = [];
+      if (prevMoodValue !== newMoodValue) {
+        changes.push({ actionType: 'mood_updated', targetTitle: newMoodValue, sectionKey: 'mood' });
+      }
+      if (prevHeadline !== headline) {
+        changes.push({ actionType: 'status_updated', targetTitle: headline, sectionKey: 'status' });
+      }
+      for (const change of changes) {
+        try {
+          await logUserActivity({
+            userId: user.id,
+            username: user.username,
+            actionType: change.actionType,
+            targetType: 'user',
+            targetId: user.id,
+            targetTitle: change.targetTitle,
+            sectionKey: change.sectionKey,
+            source: 'forum',
+          });
+        } catch (logErr) {
+          console.error('profile-extras activity log failed', logErr?.message ?? logErr);
+        }
+      }
+    }
 
     // Read back from DB to verify write
     const row = await db

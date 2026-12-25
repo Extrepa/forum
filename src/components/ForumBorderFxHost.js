@@ -1,14 +1,24 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { STYLE_PREVIEW_EVENT, getStylePreview } from '../lib/stylePreviewBus';
 
 export const FORUM_BORDER_FX_KEY = 'errl_forum_border_fx';
 export const FORUM_HEADER_SNAKE_KEY = 'errl_forum_header_snake';
 export const FORUM_BORDER_FX_OPTS_KEY = 'errl_forum_border_fx_opts_v2';
 export const BORDER_FX_EVENT = 'errl:border-fx-changed';
 
+const SNAKE_SESSION_MS_KEY = 'errl_header_snake_session_ms_v1';
+const VALID_GROWTH_MODES = new Set(['session60m', 'siteTime', 'timeOfDay', 'hyper60s', 'manual']);
+const SESSION_FILL_MS = 60 * 60 * 1000; // 60 active minutes to fill full header
+const SITE_TIME_FULL_MIN = 180; // 3 cumulative hours on Forum to fill full header
+const MAX_TRAIL_CIRCLES_PER_HEAD = 160;
+const CANVAS_PAD = 16;
+
 const VALID_MODES = new Set(['off', 'diffraction', 'jumper', 'static', 'snake-css']);
 const SVG_NS = 'http://www.w3.org/2000/svg';
+const noiseTileCache = new Map();
+const MAX_NOISE_CACHE = 12;
 
 export const DIFFRACTION_PALETTES = [
   { id: 0, name: 'Prism', stops: ['#ff00ff', '#00ffff', '#ffff00', '#ff00ff'] },
@@ -21,7 +31,7 @@ export const DIFFRACTION_PALETTES = [
   { id: 7, name: 'Rose', stops: ['#db2777', '#f472b6', '#be185d', '#db2777'] },
 ];
 
-const JUMPER_PALETTE_COLORS = {
+export const JUMPER_PALETTE_COLORS = {
   rainbow: ['#ff0000', '#ff8800', '#00ff00', '#00ffff', '#0000ff', '#ff00ff'],
   cool: ['#0ea5e9', '#8b5cf6', '#ec4899', '#34e1ff'],
   warm: ['#ef4444', '#f59e0b', '#facc15', '#fb7185'],
@@ -68,7 +78,7 @@ export const DEFAULT_BORDER_FX_OPTS = {
   jumpPaused: false,
   jumpEnabled: false,
   jumpIntervalSec: 6.0,
-  // Static Noise (lightweight canvas grain tile — Safari-safe, zero feTurbulence)
+  // Static Noise (lightweight cached canvas grain tile — Safari-safe, zero feTurbulence)
   staticTarget: 'border', // 'border' | 'header' | 'border-crt'
   staticFreq: 0.45,
   staticWidth: 2,
@@ -82,10 +92,11 @@ export const DEFAULT_BORDER_FX_OPTS = {
   cssSnakeSpeed: 1.2,
   cssSnakeReverse: false,
   cssSnakePaused: false,
-  // Header SVG Bubble Snake
-  snakeHead: 'errl', // 'errl' | 'avatar' | 'both' | 'bubbles'
-  snakeCount: 12,
-  snakeSpeed: 0.7,
+  // Header Bubble Snake
+  snakeHead: 'auto', // 'auto' | 'errl' | 'avatar' | 'both' | 'bubbles'
+  snakeGrowthMode: 'session60m', // 'session60m' | 'siteTime' | 'timeOfDay' | 'hyper60s' | 'manual'
+  snakeCount: 15, // 0..100% fill when snakeGrowthMode === 'manual' (0 = solo head)
+  snakeSpeed: 0.2,
   snakeRailWidth: 1,
   snakeAutoGrow: false,
   snakeHyperCycle: false,
@@ -97,7 +108,19 @@ export function readBorderFxOpts() {
     const raw = window.localStorage.getItem(FORUM_BORDER_FX_OPTS_KEY);
     if (!raw) return { ...DEFAULT_BORDER_FX_OPTS };
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? { ...DEFAULT_BORDER_FX_OPTS, ...parsed } : { ...DEFAULT_BORDER_FX_OPTS };
+    if (!parsed || typeof parsed !== 'object') return { ...DEFAULT_BORDER_FX_OPTS };
+    const merged = { ...DEFAULT_BORDER_FX_OPTS, ...parsed };
+    if (!parsed.snakeGrowthMode) {
+      if (parsed.snakeHyperCycle) {
+        merged.snakeGrowthMode = 'hyper60s';
+      } else if (parsed.snakeAutoGrow) {
+        merged.snakeGrowthMode = 'session60m';
+      }
+    }
+    if (!VALID_GROWTH_MODES.has(merged.snakeGrowthMode)) {
+      merged.snakeGrowthMode = DEFAULT_BORDER_FX_OPTS.snakeGrowthMode;
+    }
+    return merged;
   } catch {
     return { ...DEFAULT_BORDER_FX_OPTS };
   }
@@ -121,11 +144,13 @@ function readBorderFx() {
   }
 }
 
-function readHeaderSnake() {
+export function readHeaderSnakeEnabled() {
   try {
-    return window.localStorage.getItem(FORUM_HEADER_SNAKE_KEY) === '1';
+    const raw = window.localStorage.getItem(FORUM_HEADER_SNAKE_KEY);
+    if (raw === '0') return false;
+    return true;
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -139,6 +164,10 @@ function prefersReducedMotion() {
 
 function makeNoiseTileDataUrl(roughness = 0.45, mono = true, tintHex = '#34e1ff') {
   if (typeof document === 'undefined') return '';
+  const key = `${Number(roughness).toFixed(2)}|${mono ? 1 : 0}|${tintHex || '#34e1ff'}`;
+  const cached = noiseTileCache.get(key);
+  if (cached) return cached;
+
   const size = 48;
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -177,29 +206,114 @@ function makeNoiseTileDataUrl(roughness = 0.45, mono = true, tintHex = '#34e1ff'
     }
   }
   ctx.putImageData(img, 0, 0);
-  return canvas.toDataURL('image/png');
+  const url = canvas.toDataURL('image/png');
+  if (noiseTileCache.size >= MAX_NOISE_CACHE) {
+    const firstKey = noiseTileCache.keys().next().value;
+    if (firstKey !== undefined) noiseTileCache.delete(firstKey);
+  }
+  noiseTileCache.set(key, url);
+  return url;
 }
 
-function buildRoundedRectPath(w, h, inset, r) {
-  const pX = inset;
-  const pY = inset;
-  const pW = Math.max(4, w - inset * 2);
-  const pH = Math.max(4, h - inset * 2);
-  const effR = Math.max(0, Math.min(r - inset, pW / 2, pH / 2));
-  if (effR <= 0.5) {
-    return `M ${pX},${pY} H ${pX + pW} V ${pY + pH} H ${pX} Z`;
+function getRoundedRectMetrics(w, h, r) {
+  const effR = Math.max(0, Math.min(r, w / 2, h / 2));
+  const straightH = Math.max(0, w - effR * 2);
+  const straightV = Math.max(0, h - effR * 2);
+  const arc = (Math.PI * effR) / 2;
+  const total = straightH * 2 + straightV * 2 + arc * 4;
+  return { w, h, r: effR, straightH, straightV, arc, total };
+}
+
+/**
+ * O(1) rounded-rect perimeter sampler — eliminates SVGPathElement.getPointAtLength() calls.
+ */
+function sampleRoundedRect(m, dist, out) {
+  let d = m.total > 0 ? ((dist % m.total) + m.total) % m.total : 0;
+  const { w, h, r, straightH, straightV, arc } = m;
+
+  // Top edge (left -> right)
+  if (d <= straightH) {
+    out.x = r + d;
+    out.y = 0;
+    return out;
   }
-  return (
-    `M ${pX + effR},${pY} ` +
-    `H ${pX + pW - effR} ` +
-    `A ${effR},${effR} 0 0 1 ${pX + pW},${pY + effR} ` +
-    `V ${pY + pH - effR} ` +
-    `A ${effR},${effR} 0 0 1 ${pX + pW - effR},${pY + pH} ` +
-    `H ${pX + effR} ` +
-    `A ${effR},${effR} 0 0 1 ${pX},${pY + pH - effR} ` +
-    `V ${pY + effR} ` +
-    `A ${effR},${effR} 0 0 1 ${pX + effR},${pY} Z`
-  );
+  d -= straightH;
+
+  // Top-right corner
+  if (d <= arc) {
+    const angle = -Math.PI / 2 + (arc > 0 ? (d / arc) * (Math.PI / 2) : 0);
+    out.x = w - r + Math.cos(angle) * r;
+    out.y = r + Math.sin(angle) * r;
+    return out;
+  }
+  d -= arc;
+
+  // Right edge (top -> bottom)
+  if (d <= straightV) {
+    out.x = w;
+    out.y = r + d;
+    return out;
+  }
+  d -= straightV;
+
+  // Bottom-right corner
+  if (d <= arc) {
+    const angle = arc > 0 ? (d / arc) * (Math.PI / 2) : 0;
+    out.x = w - r + Math.cos(angle) * r;
+    out.y = h - r + Math.sin(angle) * r;
+    return out;
+  }
+  d -= arc;
+
+  // Bottom edge (right -> left)
+  if (d <= straightH) {
+    out.x = w - r - d;
+    out.y = h;
+    return out;
+  }
+  d -= straightH;
+
+  // Bottom-left corner
+  if (d <= arc) {
+    const angle = Math.PI / 2 + (arc > 0 ? (d / arc) * (Math.PI / 2) : 0);
+    out.x = r + Math.cos(angle) * r;
+    out.y = h - r + Math.sin(angle) * r;
+    return out;
+  }
+  d -= arc;
+
+  // Left edge (bottom -> top)
+  if (d <= straightV) {
+    out.x = 0;
+    out.y = h - r - d;
+    return out;
+  }
+  d -= straightV;
+
+  // Top-left corner
+  const angle = Math.PI + (arc > 0 ? Math.min(1, d / arc) * (Math.PI / 2) : 0);
+  out.x = r + Math.cos(angle) * r;
+  out.y = r + Math.sin(angle) * r;
+  return out;
+}
+
+function traceRoundedRectPath(ctx, ox, oy, w, h, r) {
+  const effR = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(ox, oy, w, h, effR);
+    return;
+  }
+  ctx.moveTo(ox + effR, oy);
+  ctx.lineTo(ox + w - effR, oy);
+  ctx.quadraticCurveTo(ox + w, oy, ox + w, oy + effR);
+  ctx.lineTo(ox + w, oy + h - effR);
+  ctx.quadraticCurveTo(ox + w, oy + h, ox + w - effR, oy + h);
+  ctx.lineTo(ox + effR, oy + h);
+  ctx.quadraticCurveTo(ox, oy + h, ox, oy + h - effR);
+  ctx.lineTo(ox, oy + effR);
+  ctx.quadraticCurveTo(ox, oy, ox + effR, oy);
+  ctx.closePath();
 }
 
 function getHeaderAvatarSrc() {
@@ -209,102 +323,103 @@ function getHeaderAvatarSrc() {
   return img && img.getAttribute('src') ? img.getAttribute('src') : null;
 }
 
-function createForumErrlHeadBadge(defsEl, radiusPx = 10) {
-  const g = document.createElementNS(SVG_NS, 'g');
-  const face = document.createElementNS(SVG_NS, 'circle');
-  face.setAttribute('r', String(radiusPx));
-  face.setAttribute('fill', '#041017');
-  face.setAttribute('stroke', '#34e1ff');
-  face.setAttribute('stroke-width', '1.7');
-  face.setAttribute('filter', 'url(#errl-hdr-snake-glow)');
-  g.appendChild(face);
+function createErrlHeadElement() {
+  const wrap = document.createElement('div');
+  wrap.className = 'errl-header-snake-head errl-header-snake-head--errl';
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '-10 -10 20 20');
+  svg.setAttribute('width', '19');
+  svg.setAttribute('height', '19');
+  svg.setAttribute('aria-hidden', 'true');
 
-  const s = radiusPx / 10;
   const eyeL = document.createElementNS(SVG_NS, 'ellipse');
-  eyeL.setAttribute('cx', String((-3.1 * s).toFixed(1)));
-  eyeL.setAttribute('cy', String((-1.6 * s).toFixed(1)));
-  eyeL.setAttribute('rx', String((1.55 * s).toFixed(1)));
-  eyeL.setAttribute('ry', String((2.6 * s).toFixed(1)));
+  eyeL.setAttribute('cx', '-3.1');
+  eyeL.setAttribute('cy', '-1.6');
+  eyeL.setAttribute('rx', '1.55');
+  eyeL.setAttribute('ry', '2.6');
   eyeL.setAttribute('fill', '#34e1ff');
-  g.appendChild(eyeL);
+  svg.appendChild(eyeL);
 
   const eyeR = document.createElementNS(SVG_NS, 'ellipse');
-  eyeR.setAttribute('cx', String((3.1 * s).toFixed(1)));
-  eyeR.setAttribute('cy', String((-1.6 * s).toFixed(1)));
-  eyeR.setAttribute('rx', String((1.55 * s).toFixed(1)));
-  eyeR.setAttribute('ry', String((2.6 * s).toFixed(1)));
+  eyeR.setAttribute('cx', '3.1');
+  eyeR.setAttribute('cy', '-1.6');
+  eyeR.setAttribute('rx', '1.55');
+  eyeR.setAttribute('ry', '2.6');
   eyeR.setAttribute('fill', '#34e1ff');
-  g.appendChild(eyeR);
+  svg.appendChild(eyeR);
 
   const mouth = document.createElementNS(SVG_NS, 'path');
-  mouth.setAttribute(
-    'd',
-    `M ${(-3.6 * s).toFixed(1)} ${(3.1 * s).toFixed(1)} Q 0 ${(6.0 * s).toFixed(1)} ${(3.6 * s).toFixed(1)} ${(3.1 * s).toFixed(1)}`
-  );
+  mouth.setAttribute('d', 'M -3.6 3.1 Q 0 6.0 3.6 3.1');
   mouth.setAttribute('fill', 'none');
   mouth.setAttribute('stroke', '#ff34f5');
-  mouth.setAttribute('stroke-width', String((1.6 * s).toFixed(2)));
+  mouth.setAttribute('stroke-width', '1.6');
   mouth.setAttribute('stroke-linecap', 'round');
-  g.appendChild(mouth);
+  svg.appendChild(mouth);
 
-  return g;
+  wrap.appendChild(svg);
+  return wrap;
 }
 
-function createForumAvatarHeadBadge(defsEl, clipId, radiusPx = 10) {
-  const src = getHeaderAvatarSrc();
-  if (!src) return createForumErrlHeadBadge(defsEl, radiusPx);
+function createAvatarHeadElement(explicitSrc = null) {
+  const src = explicitSrc || getHeaderAvatarSrc();
+  if (!src) return createErrlHeadElement();
 
-  const g = document.createElementNS(SVG_NS, 'g');
-  if (defsEl && !defsEl.querySelector(`#${clipId}`)) {
-    const cp = document.createElementNS(SVG_NS, 'clipPath');
-    cp.setAttribute('id', clipId);
-    const c = document.createElementNS(SVG_NS, 'circle');
-    c.setAttribute('cx', '0');
-    c.setAttribute('cy', '0');
-    c.setAttribute('r', String(radiusPx - 1.2));
-    cp.appendChild(c);
-    defsEl.appendChild(cp);
-  }
-
-  const ring = document.createElementNS(SVG_NS, 'circle');
-  ring.setAttribute('r', String(radiusPx));
-  ring.setAttribute('fill', '#041017');
-  ring.setAttribute('stroke', '#ff34f5');
-  ring.setAttribute('stroke-width', '1.8');
-  ring.setAttribute('filter', 'url(#errl-hdr-snake-glow)');
-  g.appendChild(ring);
-
-  const img = document.createElementNS(SVG_NS, 'image');
-  img.setAttribute('href', src);
-  const d = (radiusPx - 1.2) * 2;
-  img.setAttribute('x', String(-(radiusPx - 1.2)));
-  img.setAttribute('y', String(-(radiusPx - 1.2)));
-  img.setAttribute('width', String(d));
-  img.setAttribute('height', String(d));
-  img.setAttribute('preserveAspectRatio', 'xMidYMid slice');
-  img.setAttribute('clip-path', `url(#${clipId})`);
-  g.appendChild(img);
-  return g;
+  const wrap = document.createElement('div');
+  wrap.className = 'errl-header-snake-head errl-header-snake-head--avatar';
+  const img = document.createElement('img');
+  img.src = src;
+  img.alt = '';
+  img.decoding = 'async';
+  img.draggable = false;
+  wrap.appendChild(img);
+  return wrap;
 }
 
-export default function ForumBorderFxHost() {
+export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null, timeSpentMinutes = 0 }) {
   const [mode, setMode] = useState('off');
-  const [headerSnake, setHeaderSnake] = useState(false);
+  const [headerSnake, setHeaderSnake] = useState(true);
   const [opts, setOpts] = useState(DEFAULT_BORDER_FX_OPTS);
   const snakeOptsRef = useRef(DEFAULT_BORDER_FX_OPTS);
+  const identityRef = useRef({ isSignedIn, avatarUrl, timeSpentMinutes });
   const syncSnakeRuntimeRef = useRef(null);
 
   useEffect(() => {
+    identityRef.current = { isSignedIn, avatarUrl, timeSpentMinutes };
+    if (syncSnakeRuntimeRef.current) {
+      syncSnakeRuntimeRef.current();
+    }
+  }, [isSignedIn, avatarUrl, timeSpentMinutes]);
+
+  useEffect(() => {
     const sync = () => {
-      setMode(readBorderFx());
-      setHeaderSnake(readHeaderSnake());
-      setOpts(readBorderFxOpts());
+      const preview = getStylePreview();
+      const baseMode = readBorderFx();
+      const baseSnake = readHeaderSnakeEnabled();
+      const baseOpts = readBorderFxOpts();
+
+      setMode(
+        preview?.borderFxMode && VALID_MODES.has(preview.borderFxMode)
+          ? preview.borderFxMode
+          : baseMode
+      );
+      setHeaderSnake(
+        preview?.headerSnakeEnabled !== undefined
+          ? Boolean(preview.headerSnakeEnabled)
+          : baseSnake
+      );
+      setOpts(
+        preview?.borderFxOpts
+          ? { ...DEFAULT_BORDER_FX_OPTS, ...preview.borderFxOpts }
+          : baseOpts
+      );
     };
     sync();
     window.addEventListener(BORDER_FX_EVENT, sync);
+    window.addEventListener(STYLE_PREVIEW_EVENT, sync);
     window.addEventListener('storage', sync);
     return () => {
       window.removeEventListener(BORDER_FX_EVENT, sync);
+      window.removeEventListener(STYLE_PREVIEW_EVENT, sync);
       window.removeEventListener('storage', sync);
     };
   }, []);
@@ -440,182 +555,247 @@ export default function ForumBorderFxHost() {
     return undefined;
   }, [mode, opts]);
 
-  // Optional true SVG Bubble Snake riding RIGHT ON header.site-header's outer border
+  // High-efficiency Canvas Bubble Snake + GPU-composited head badge(s) riding on header.site-header
   useEffect(() => {
     if (!headerSnake) return undefined;
     const header = document.querySelector('header.site-header');
     if (!header) return undefined;
 
-    const svg = document.createElementNS(SVG_NS, 'svg');
-    svg.classList.add('errl-header-snake-svg');
-    svg.setAttribute('aria-hidden', 'true');
-    const defs = document.createElementNS(SVG_NS, 'defs');
-    defs.innerHTML = `<filter id="errl-hdr-snake-glow"><feGaussianBlur stdDeviation="1.8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
-    svg.appendChild(defs);
+    const layer = document.createElement('div');
+    layer.className = 'errl-header-snake-layer';
+    layer.setAttribute('aria-hidden', 'true');
 
-    const path = document.createElementNS(SVG_NS, 'path');
-    path.setAttribute('fill', 'none');
-    path.setAttribute('stroke', '#8b5cf6');
-    path.setAttribute('stroke-width', String(snakeOptsRef.current.snakeRailWidth || 1));
-    path.setAttribute('opacity', '0.45');
-    path.setAttribute('filter', 'url(#errl-hdr-snake-glow)');
-    svg.appendChild(path);
+    const canvas = document.createElement('canvas');
+    canvas.className = 'errl-header-snake-canvas';
+    layer.appendChild(canvas);
 
-    const group = document.createElementNS(SVG_NS, 'g');
-    svg.appendChild(group);
+    const headsContainer = document.createElement('div');
+    headsContainer.className = 'errl-header-snake-heads';
+    layer.appendChild(headsContainer);
 
-    const headsGroup = document.createElementNS(SVG_NS, 'g');
-    svg.appendChild(headsGroup);
+    const ctx = canvas.getContext('2d', { alpha: true });
+    if (!ctx) return undefined;
 
-    let headMode = snakeOptsRef.current.snakeHead || 'errl';
+    let headMode = snakeOptsRef.current.snakeHead || 'auto';
+    let resolvedHeadKey = '';
     let trailCount = headMode === 'both' ? 2 : 1;
-    let currentCount = Math.max(1, Math.min(100, Math.round(snakeOptsRef.current.snakeCount || 12)));
-    let circles = [];
     let heads = [];
+    let isHeaderVisible = true;
+    const pt = { x: 0, y: 0 };
 
-    const buildCircles = (n) => {
-      group.innerHTML = '';
-      circles = [];
-      for (let headIdx = 0; headIdx < trailCount; headIdx += 1) {
-        const trailLen =
-          trailCount === 2
-            ? headIdx === 0
-              ? Math.ceil(n / 2)
-              : Math.floor(n / 2)
-            : n;
-        for (let slotOffset = trailLen - 1; slotOffset >= 0; slotOffset -= 1) {
-          const c = document.createElementNS(SVG_NS, 'circle');
-          c.setAttribute('r', '0');
-          c.setAttribute('opacity', '0');
-          group.appendChild(c);
-          circles.push({ el: c, headIdx, slotOffset, trailLen, lastSlot: null, lastGeom: -1, lastSpacing: -1 });
-        }
+    let metrics = { w: 0, h: 0, r: 18, straightH: 0, straightV: 0, arc: 0, total: 0 };
+    let canvasW = 0;
+    let canvasH = 0;
+
+    // Restore visible active session duration across Forum route changes
+    let sessionActiveMs = 0;
+    try {
+      const savedMs = Number(window.sessionStorage.getItem(SNAKE_SESSION_MS_KEY) || 0);
+      if (Number.isFinite(savedMs) && savedMs > 0) {
+        sessionActiveMs = savedMs;
+      }
+    } catch {
+      sessionActiveMs = 0;
+    }
+
+    const flushSessionMs = () => {
+      try {
+        window.sessionStorage.setItem(SNAKE_SESSION_MS_KEY, String(Math.round(sessionActiveMs)));
+      } catch {
+        // ignore storage errors
       }
     };
 
+    const resolveEffectiveHeadState = (rawMode) => {
+      const m = rawMode || 'auto';
+      const idState = identityRef.current || { isSignedIn: false, avatarUrl: null, timeSpentMinutes: 0 };
+      const resolvedAvatarSrc = idState.avatarUrl || getHeaderAvatarSrc() || null;
+      let effectiveMode = m;
+      if (m === 'auto') {
+        effectiveMode = idState.isSignedIn && resolvedAvatarSrc ? 'avatar' : 'errl';
+      }
+      return {
+        rawMode: m,
+        effectiveMode,
+        avatarSrc: resolvedAvatarSrc,
+        key: `${m}|${effectiveMode}|${idState.isSignedIn ? 1 : 0}|${resolvedAvatarSrc || ''}`,
+      };
+    };
+
     const buildHeads = (nextHeadMode) => {
-      headMode = nextHeadMode || 'errl';
-      trailCount = headMode === 'both' ? 2 : 1;
-      headsGroup.innerHTML = '';
+      const resolved = resolveEffectiveHeadState(nextHeadMode);
+      headMode = resolved.rawMode;
+      resolvedHeadKey = resolved.key;
+      trailCount = resolved.effectiveMode === 'both' ? 2 : 1;
+      headsContainer.innerHTML = '';
       heads = [];
-      if (headMode === 'errl') {
-        const el = createForumErrlHeadBadge(defs, 9.5);
-        headsGroup.appendChild(el);
+      if (resolved.effectiveMode === 'errl') {
+        const el = createErrlHeadElement();
+        headsContainer.appendChild(el);
         heads.push({ el, offsetFrac: 0 });
-      } else if (headMode === 'avatar') {
-        const el = createForumAvatarHeadBadge(defs, 'errl-hdr-av-clip', 9.5);
-        headsGroup.appendChild(el);
+      } else if (resolved.effectiveMode === 'avatar') {
+        const el = createAvatarHeadElement(resolved.avatarSrc);
+        headsContainer.appendChild(el);
         heads.push({ el, offsetFrac: 0 });
-      } else if (headMode === 'both') {
-        const errlEl = createForumErrlHeadBadge(defs, 9.5);
-        const avEl = createForumAvatarHeadBadge(defs, 'errl-hdr-av-clip-both', 9.5);
-        headsGroup.appendChild(errlEl);
-        headsGroup.appendChild(avEl);
+      } else if (resolved.effectiveMode === 'both') {
+        const errlEl = createErrlHeadElement();
+        const avEl = createAvatarHeadElement(resolved.avatarSrc);
+        headsContainer.appendChild(errlEl);
+        headsContainer.appendChild(avEl);
         heads.push({ el: errlEl, offsetFrac: 0 });
         heads.push({ el: avEl, offsetFrac: 0.5 });
       }
     };
 
-    buildHeads(headMode);
-    buildCircles(currentCount);
-    header.appendChild(svg);
+    const computeFillAndSpeed = (curOpts, hyperStartMs) => {
+      const modeName = VALID_GROWTH_MODES.has(curOpts.snakeGrowthMode)
+        ? curOpts.snakeGrowthMode
+        : 'session60m';
+      let effSpeed = Math.max(0.05, Number(curOpts.snakeSpeed ?? 0.2));
+      let fillFrac = 0.045;
 
-    let pathLen = 0;
-    let geomVersion = 0;
+      if (modeName === 'session60m') {
+        const progress = Math.min(1, sessionActiveMs / SESSION_FILL_MS);
+        fillFrac = 0.045 + 0.955 * progress;
+      } else if (modeName === 'siteTime') {
+        const totalMins = (Number(identityRef.current?.timeSpentMinutes) || 0) + (sessionActiveMs / 60000);
+        const progress = Math.min(1, totalMins / SITE_TIME_FULL_MIN);
+        fillFrac = 0.045 + 0.955 * progress;
+      } else if (modeName === 'timeOfDay') {
+        const nowDate = new Date();
+        const dayFrac = (nowDate.getHours() * 60 + nowDate.getMinutes()) / 1440;
+        fillFrac = 0.045 + 0.955 * dayFrac;
+      } else if (modeName === 'hyper60s') {
+        const anchor = hyperStartMs || Date.now();
+        const progress = ((Date.now() - anchor) % 60000) / 60000;
+        if (progress <= 0.5) {
+          fillFrac = 0.04 + 0.96 * (progress * 2);
+          effSpeed = 0.3;
+        } else {
+          fillFrac = 1;
+          effSpeed = 0.3 + (progress - 0.5) * 2 * 4.7;
+        }
+      } else {
+        const rawPct = Math.max(0, Math.min(100, Number(curOpts.snakeCount ?? 15)));
+        fillFrac = rawPct <= 0 ? 0 : Math.max(0.015, rawPct / 100);
+      }
+
+      return { fillFrac, effSpeed };
+    };
+
+    const getSnakeMetrics = (fillFrac) => {
+      const maxArcFrac = trailCount === 2 ? 0.45 : 0.94;
+      const targetLenPx = fillFrac * metrics.total * maxArcFrac;
+      if (targetLenPx <= 0.5) {
+        return { spacing: 3.2, count: 0 };
+      }
+      const spacing = Math.max(3.2, targetLenPx / MAX_TRAIL_CIRCLES_PER_HEAD);
+      const count = Math.min(MAX_TRAIL_CIRCLES_PER_HEAD, Math.max(1, Math.round(targetLenPx / spacing)));
+      return { spacing, count };
+    };
+
+    buildHeads(headMode);
+    header.appendChild(layer);
+
     let totalDist = 0;
     let hyperStart = null;
-    let lastHyperCycle = Boolean(snakeOptsRef.current.snakeHyperCycle);
-    let lastConfiguredCount = currentCount;
+    let lastGrowthMode = snakeOptsRef.current.snakeGrowthMode || 'session60m';
+    let lastVisibleTickAt = Date.now();
+    let lastFlushAt = Date.now();
+    let lastDrawAt = 0;
     let rafId = null;
 
     const renderFrame = (advance = false) => {
+      const pathLen = metrics.total;
       if (pathLen <= 0) return;
-      const curOpts = snakeOptsRef.current;
 
-      if (advance) {
-        let effSpeed = Number(curOpts.snakeSpeed || 0.7);
-        if (curOpts.snakeHyperCycle) {
-          if (!hyperStart) hyperStart = Date.now();
-          const progress = ((Date.now() - hyperStart) % 60000) / 60000;
-          if (progress <= 0.5) {
-            const nextCount = 1 + Math.floor(progress * 2 * 99);
-            if (nextCount !== currentCount) {
-              currentCount = nextCount;
-              buildCircles(currentCount);
-            }
-            effSpeed = 0.3;
-          } else {
-            if (currentCount !== 100) {
-              currentCount = 100;
-              buildCircles(100);
-            }
-            effSpeed = 0.3 + (progress - 0.5) * 2 * 4.7;
-          }
-        } else if (curOpts.snakeAutoGrow && currentCount < 100 && Math.random() < 0.04) {
-          currentCount += 1;
-          buildCircles(currentCount);
+      const curOpts = snakeOptsRef.current;
+      const nowMs = Date.now();
+      const dtMs = Math.min(1000, Math.max(0, nowMs - lastVisibleTickAt));
+      lastVisibleTickAt = nowMs;
+
+      if (advance && !document.hidden) {
+        sessionActiveMs += dtMs;
+        if (nowMs - lastFlushAt >= 10000) {
+          lastFlushAt = nowMs;
+          flushSessionMs();
         }
-        totalDist += effSpeed * 1.9;
       }
 
-      const maxPerHead =
-        trailCount === 2 ? Math.max(1, Math.ceil(currentCount / 2)) : Math.max(1, currentCount);
-      const maxArcFrac = trailCount === 2 ? 0.40 : 0.48;
-      const spacing = Math.min(5.8, (pathLen * maxArcFrac) / maxPerHead);
-      const headLead = heads.length > 0 ? 5.5 : 0;
+      if (curOpts.snakeGrowthMode === 'hyper60s' && !hyperStart) {
+        hyperStart = nowMs;
+      }
+
+      const { fillFrac, effSpeed } = computeFillAndSpeed(curOpts, hyperStart);
+      if (advance) {
+        totalDist += effSpeed * (dtMs / 16.67) * 1.9;
+      }
+
+      ctx.clearRect(0, 0, canvasW, canvasH);
+
+      // Subtle rounded-rect rail
+      const railW = Math.max(0, Number(curOpts.snakeRailWidth ?? 1));
+      if (railW > 0) {
+        ctx.save();
+        traceRoundedRectPath(ctx, CANVAS_PAD, CANVAS_PAD, metrics.w, metrics.h, metrics.r);
+        ctx.strokeStyle = 'rgba(139, 92, 246, 0.45)';
+        ctx.lineWidth = railW;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      const { spacing, count } = getSnakeMetrics(fillFrac);
+      const headLead = heads.length > 0 ? 4.5 : 0;
       const emitRel = totalDist - headLead;
       const headSlot = Math.floor(emitRel / spacing);
 
-      for (let k = 0; k < circles.length; k += 1) {
-        const item = circles[k];
-        const slot = headSlot - item.slotOffset;
-        if (slot < 0 || emitRel < 0) {
-          item.el.setAttribute('r', '0');
-          item.el.setAttribute('opacity', '0');
-          item.lastSlot = null;
-          continue;
-        }
+      // Smooth tapering gradient snake: starts near avatar badge size (~9.5px r), tapers seamlessly
+      const startR = Math.max(8.2, spacing * 0.62);
+      const endR = Math.max(2.0, Math.min(4.6, spacing * 0.54));
 
-        const dotRel = slot * spacing;
-        const distBehindEmit = emitRel - dotRel;
-        const tailSpan = Math.max(spacing, item.trailLen * spacing);
-        const emergeRaw = Math.min(1, Math.max(0, distBehindEmit / (spacing * 1.35)));
-        const emerge = 1 - (1 - emergeRaw) * (1 - emergeRaw);
-        const age = Math.min(1, Math.max(0, distBehindEmit / tailSpan));
-        const tailFade = Math.min(1, Math.max(0, (tailSpan - distBehindEmit) / (spacing * 1.35)));
-        const baseR = 3.4 - age * 2.1;
-        const r = Math.max(0, baseR * emerge * tailFade);
-        const opacity = Math.max(0, (0.92 - age * 0.65) * emerge * tailFade);
+      if (count > 0 && emitRel >= 0) {
+        for (let headIdx = 0; headIdx < trailCount; headIdx += 1) {
+          const startOffset = heads[headIdx] ? heads[headIdx].offsetFrac * pathLen : 0;
+          // Draw back-to-front so newer/larger bubbles overlap smoothly toward the head
+          for (let slotOffset = count - 1; slotOffset >= 0; slotOffset -= 1) {
+            const slot = headSlot - slotOffset;
+            if (slot < 0) continue;
 
-        item.el.setAttribute('r', r.toFixed(2));
-        item.el.setAttribute('opacity', opacity.toFixed(3));
+            const dotRel = slot * spacing;
+            const distBehindEmit = emitRel - dotRel;
+            const tailSpan = Math.max(spacing, count * spacing);
+            const emergeRaw = Math.min(1, Math.max(0, distBehindEmit / (spacing * 1.1)));
+            const emerge = 1 - (1 - emergeRaw) * (1 - emergeRaw);
+            const age = Math.min(1, Math.max(0, distBehindEmit / tailSpan));
+            const tailFade = Math.min(1, Math.max(0, (tailSpan - distBehindEmit) / Math.max(spacing * 1.5, tailSpan * 0.12)));
+            const baseR = startR - Math.pow(age, 0.85) * (startR - endR);
+            const r = Math.max(0, baseR * emerge * (0.45 + 0.55 * tailFade));
+            const opacity = Math.max(0, (0.95 - age * 0.67) * emerge * tailFade);
+            if (r <= 0.15 || opacity <= 0.01) continue;
 
-        if (item.lastSlot !== slot || item.lastGeom !== geomVersion || Math.abs(item.lastSpacing - spacing) > 0.01) {
-          const startOffset = heads[item.headIdx] ? heads[item.headIdx].offsetFrac * pathLen : 0;
-          let d = (startOffset + dotRel) % pathLen;
-          if (d < 0) d += pathLen;
-          const pt = path.getPointAtLength(d);
-          item.el.setAttribute('cx', pt.x.toFixed(1));
-          item.el.setAttribute('cy', pt.y.toFixed(1));
-          const hue = (((slot * 16) + item.headIdx * 180) % 360 + 360) % 360;
-          item.el.setAttribute('fill', `hsl(${hue}, 100%, 62%)`);
-          item.lastSlot = slot;
-          item.lastGeom = geomVersion;
-          item.lastSpacing = spacing;
+            sampleRoundedRect(metrics, startOffset + dotRel, pt);
+            const hue = (((slot * 4.5) + headIdx * 180) % 360 + 360) % 360;
+            ctx.fillStyle = `hsla(${hue}, 96%, 60%, ${opacity.toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(CANVAS_PAD + pt.x, CANVAS_PAD + pt.y, r, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
       }
 
       for (let h = 0; h < heads.length; h += 1) {
         const head = heads[h];
-        const d = ((head.offsetFrac * pathLen + totalDist) % pathLen + pathLen) % pathLen;
-        const pt = path.getPointAtLength(d);
-        head.el.setAttribute('transform', `translate(${pt.x.toFixed(1)}, ${pt.y.toFixed(1)})`);
+        sampleRoundedRect(metrics, head.offsetFrac * pathLen + totalDist, pt);
+        const tx = CANVAS_PAD + pt.x;
+        const ty = CANVAS_PAD + pt.y;
+        head.el.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0)`;
       }
     };
 
     const seedPausedPose = () => {
-      if (pathLen > 0 && totalDist === 0) {
-        totalDist = Math.min(pathLen * 0.28, (heads.length > 0 ? 5.5 : 0) + currentCount * 5.8);
+      if (metrics.total > 0 && totalDist === 0) {
+        const { fillFrac } = computeFillAndSpeed(snakeOptsRef.current, hyperStart);
+        totalDist = Math.max(40, Math.min(metrics.total * 0.5, fillFrac * metrics.total + 12));
       }
     };
 
@@ -626,17 +806,28 @@ export default function ForumBorderFxHost() {
       }
     };
 
-    const tick = () => {
+    const shouldRun = () =>
+      !snakeOptsRef.current.snakePaused &&
+      !prefersReducedMotion() &&
+      !document.hidden &&
+      isHeaderVisible;
+
+    const tick = (now) => {
       rafId = null;
-      if (snakeOptsRef.current.snakePaused || prefersReducedMotion()) return;
-      if (!document.hidden && pathLen > 0) {
+      if (!shouldRun()) return;
+      const effSpeed = Math.max(0.05, Number(snakeOptsRef.current.snakeSpeed ?? 0.2));
+      const minFrameMs = effSpeed <= 0.5 ? 33 : 16; // 30fps default at calm speeds, 60fps when fast
+      if (metrics.total > 0 && now - lastDrawAt >= minFrameMs) {
+        lastDrawAt = now;
         renderFrame(true);
       }
       rafId = requestAnimationFrame(tick);
     };
 
     const startLoop = () => {
-      if (rafId !== null || snakeOptsRef.current.snakePaused || prefersReducedMotion()) return;
+      if (rafId !== null || !shouldRun()) return;
+      lastVisibleTickAt = Date.now();
+      lastDrawAt = 0;
       rafId = requestAnimationFrame(tick);
     };
 
@@ -644,21 +835,21 @@ export default function ForumBorderFxHost() {
       const w = header.clientWidth;
       const h = header.clientHeight;
       if (w < 40 || h < 20) return;
-      const pad = 16;
-      svg.setAttribute('viewBox', `${-pad} ${-pad} ${w + pad * 2} ${h + pad * 2}`);
       const radius = parseFloat(window.getComputedStyle(header).borderTopLeftRadius) || 18;
-      // Trace RIGHT ON the exact outer border (0px inset) — 16px viewBox pad lets head & bubbles extend outside cleanly
-      path.setAttribute('d', buildRoundedRectPath(w, h, 0, radius));
-      try {
-        pathLen = path.getTotalLength();
-      } catch {
-        pathLen = 0;
-      }
-      geomVersion += 1;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvasW = w + CANVAS_PAD * 2;
+      canvasH = h + CANVAS_PAD * 2;
+      canvas.width = Math.round(canvasW * dpr);
+      canvas.height = Math.round(canvasH * dpr);
+      canvas.style.width = `${canvasW}px`;
+      canvas.style.height = `${canvasH}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      metrics = getRoundedRectMetrics(w, h, radius);
+
       if (snakeOptsRef.current.snakePaused || prefersReducedMotion()) {
         seedPausedPose();
         renderFrame(false);
-      } else if (pathLen > 0) {
+      } else if (metrics.total > 0) {
         renderFrame(false);
       }
     };
@@ -670,31 +861,60 @@ export default function ForumBorderFxHost() {
       ro.observe(header);
     }
 
+    let io = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      io = new IntersectionObserver(
+        (entries) => {
+          const visible = entries.some((entry) => entry.isIntersecting);
+          if (visible === isHeaderVisible) return;
+          const nowMs = Date.now();
+          if (!visible && !document.hidden) {
+            // Capture elapsed active time while tab was visible before pausing rAF offscreen
+            sessionActiveMs += Math.min(60000, Math.max(0, nowMs - lastVisibleTickAt));
+            flushSessionMs();
+          }
+          isHeaderVisible = visible;
+          lastVisibleTickAt = nowMs;
+          if (visible) {
+            renderFrame(false);
+            startLoop();
+          } else {
+            stopLoop();
+          }
+        },
+        { threshold: 0 },
+      );
+      io.observe(header);
+    }
+
+    const onVisibilityOrPageHide = () => {
+      const nowMs = Date.now();
+      if (document.hidden) {
+        sessionActiveMs += Math.min(60000, Math.max(0, nowMs - lastVisibleTickAt));
+        flushSessionMs();
+        stopLoop();
+      } else {
+        lastVisibleTickAt = nowMs;
+        renderFrame(false);
+        startLoop();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityOrPageHide);
+    window.addEventListener('pagehide', onVisibilityOrPageHide);
+
     const syncRuntime = () => {
       const nextOpts = snakeOptsRef.current;
-      path.setAttribute('stroke-width', String(nextOpts.snakeRailWidth || 1));
+      const nextHeadMode = nextOpts.snakeHead || 'auto';
+      const nextResolved = resolveEffectiveHeadState(nextHeadMode);
+      const nextGrowthMode = nextOpts.snakeGrowthMode || 'session60m';
 
-      const nextHeadMode = nextOpts.snakeHead || 'errl';
-      const nextCount = Math.max(1, Math.min(100, Math.round(nextOpts.snakeCount || 12)));
-      const nextHyper = Boolean(nextOpts.snakeHyperCycle);
-      let needsRender = false;
-
-      if (nextHyper !== lastHyperCycle) {
-        lastHyperCycle = nextHyper;
-        hyperStart = null;
+      if (nextGrowthMode !== lastGrowthMode) {
+        lastGrowthMode = nextGrowthMode;
+        hyperStart = nextGrowthMode === 'hyper60s' ? Date.now() : null;
       }
 
-      if (nextHeadMode !== headMode) {
+      if (nextResolved.key !== resolvedHeadKey) {
         buildHeads(nextHeadMode);
-        buildCircles(currentCount);
-        needsRender = true;
-      }
-
-      if (nextCount !== lastConfiguredCount) {
-        lastConfiguredCount = nextCount;
-        currentCount = nextCount;
-        buildCircles(currentCount);
-        needsRender = true;
       }
 
       if (nextOpts.snakePaused || prefersReducedMotion()) {
@@ -702,9 +922,7 @@ export default function ForumBorderFxHost() {
         seedPausedPose();
         renderFrame(false);
       } else {
-        if (needsRender) {
-          renderFrame(false);
-        }
+        renderFrame(false);
         startLoop();
       }
     };
@@ -719,10 +937,14 @@ export default function ForumBorderFxHost() {
     }
 
     return () => {
+      flushSessionMs();
       syncSnakeRuntimeRef.current = null;
       stopLoop();
+      document.removeEventListener('visibilitychange', onVisibilityOrPageHide);
+      window.removeEventListener('pagehide', onVisibilityOrPageHide);
       if (ro) ro.disconnect();
-      if (svg.parentNode) svg.parentNode.removeChild(svg);
+      if (io) io.disconnect();
+      if (layer.parentNode) layer.parentNode.removeChild(layer);
     };
   }, [headerSnake]);
 

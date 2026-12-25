@@ -16,16 +16,11 @@ import { subscribeMediaQuery } from '../lib/mediaQueryListener';
 import { getStableUsernameColorIndex } from '../lib/usernameColor';
 import { getMoodAccentColor } from '../lib/moodThemes';
 import {
-  FX_INTENSITY_TIERS,
-  applyIntensityTier,
-  detectCurrentIntensityTier,
-} from '../lib/fxIntensityPresets';
-import { BORDER_FX_EVENT } from './ForumBorderFxHost';
-import {
-  FxTierPicker,
-  ThemeSwatches,
-  ToggleChip,
-} from './CompactFxControls';
+  BORDER_FX_EVENT,
+  FORUM_BORDER_FX_KEY,
+} from './ForumBorderFxHost';
+import { STYLE_PREVIEW_EVENT, clearStylePreview, getStylePreview } from '../lib/stylePreviewBus';
+import ForumStyleControls, { BORDER_FX_LABELS } from './ForumStyleControls';
 
 const USERNAME_HEX_PALETTE = [
   '#34E1FF',
@@ -57,49 +52,11 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
   const {
     loreEnabled,
     uiColorMode,
-    setUiColorMode,
-    uiBorderColor,
-    setUiBorderColor,
-    uiInvertColors,
-    setUiInvertColors,
   } = useUiPrefs();
   const strings = getForumStrings({ useLore: loreEnabled });
   const navDisabled = !isSignedIn;
 
   const [mobileStudioOpen, setMobileStudioOpen] = useState(false);
-
-  const handleDrawerColorMode = useCallback(async (nextMode, nextBorderColor = uiBorderColor || '#34e1ff') => {
-    setUiColorMode(nextMode);
-    if (nextBorderColor) setUiBorderColor(nextBorderColor);
-    try {
-      await fetch('/api/auth/ui-prefs', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          colorMode: nextMode,
-          borderColor: nextBorderColor,
-          invertColors: Boolean(uiInvertColors),
-          loreEnabled: Boolean(loreEnabled),
-        }),
-      });
-    } catch (_) {}
-  }, [loreEnabled, setUiBorderColor, setUiColorMode, uiBorderColor, uiInvertColors]);
-
-  const handleDrawerInvert = useCallback(async (nextInvert) => {
-    setUiInvertColors(nextInvert);
-    try {
-      await fetch('/api/auth/ui-prefs', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          colorMode: uiColorMode,
-          borderColor: uiBorderColor || '#34e1ff',
-          invertColors: Boolean(nextInvert),
-          loreEnabled: Boolean(loreEnabled),
-        }),
-      });
-    } catch (_) {}
-  }, [loreEnabled, setUiInvertColors, uiBorderColor, uiColorMode]);
 
   const [browseHoverOpen, setBrowseHoverOpen] = useState(false);
   const [browseSearchOpen, setBrowseSearchOpen] = useState(false);
@@ -112,7 +69,16 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
   const [mobileSearchValue, setMobileSearchValue] = useState('');
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [drawerPulse, setDrawerPulse] = useState(null);
-  const [drawerIntensity, setDrawerIntensity] = useState('ambient');
+  const [drawerBorderFx, setDrawerBorderFx] = useState('off');
+  const [previewColorMode, setPreviewColorMode] = useState(null);
+  const [mobileStyleOpen, setMobileStyleOpen] = useState(false);
+  const [quickStyleDirty, setQuickStyleDirty] = useState(false);
+  const quickStyleDirtyRef = useRef(false);
+  quickStyleDirtyRef.current = quickStyleDirty;
+
+  const handleQuickDirtyChange = useCallback((info) => {
+    setQuickStyleDirty(Boolean(info?.dirty));
+  }, []);
 
   const mobileDrawerRef = useRef(null);
   const mobileScrollerRef = useRef(null);
@@ -201,13 +167,31 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
   }, [navDisabled, refreshNotifications]);
 
   useEffect(() => {
-    const syncIntensity = () => setDrawerIntensity(detectCurrentIntensityTier());
-    syncIntensity();
-    window.addEventListener('errl:fx-changed', syncIntensity);
-    window.addEventListener(BORDER_FX_EVENT, syncIntensity);
+    const syncBorderFx = () => {
+      const preview = getStylePreview();
+      setPreviewColorMode(
+        preview && preview.uiColorMode !== undefined ? preview.uiColorMode : null
+      );
+      if (preview?.borderFxMode) {
+        setDrawerBorderFx(preview.borderFxMode);
+        return;
+      }
+      try {
+        setDrawerBorderFx(window.localStorage.getItem(FORUM_BORDER_FX_KEY) || 'off');
+      } catch {
+        setDrawerBorderFx('off');
+      }
+    };
+    syncBorderFx();
+    window.addEventListener('errl:fx-changed', syncBorderFx);
+    window.addEventListener(BORDER_FX_EVENT, syncBorderFx);
+    window.addEventListener(STYLE_PREVIEW_EVENT, syncBorderFx);
+    window.addEventListener('storage', syncBorderFx);
     return () => {
-      window.removeEventListener('errl:fx-changed', syncIntensity);
-      window.removeEventListener(BORDER_FX_EVENT, syncIntensity);
+      window.removeEventListener('errl:fx-changed', syncBorderFx);
+      window.removeEventListener(BORDER_FX_EVENT, syncBorderFx);
+      window.removeEventListener(STYLE_PREVIEW_EVENT, syncBorderFx);
+      window.removeEventListener('storage', syncBorderFx);
     };
   }, []);
 
@@ -231,6 +215,8 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
     setMobileMenuOpen(false);
     setMobileSearchOpen(false);
     setMobileStudioOpen(false);
+    setMobileStyleOpen(false);
+    setQuickStyleDirty(false);
     if (mobileDrawerRef.current?.open) {
       try { mobileDrawerRef.current.close(); } catch (_) {}
     }
@@ -430,13 +416,23 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
     const drawer = mobileDrawerRef.current;
     const scroller = mobileScrollerRef.current;
     if (!drawer?.open) return;
+    if (quickStyleDirtyRef.current) {
+      if (!window.confirm('You have unsaved style changes. Discard them and close?')) {
+        return;
+      }
+      clearStylePreview();
+      setQuickStyleDirty(false);
+      setMobileStyleOpen(false);
+    }
     if (scroller) {
       scroller.scrollTo({ left: scroller.offsetWidth, behavior: 'auto' });
     } else {
       try { drawer.close(); } catch (_) {}
       setMobileMenuOpen(false);
-    setMobileSearchOpen(false);
-    setMobileStudioOpen(false);
+      setMobileSearchOpen(false);
+      setMobileStudioOpen(false);
+      setMobileStyleOpen(false);
+      setQuickStyleDirty(false);
     }
   }, []);
 
@@ -454,8 +450,10 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
         if (entry.intersectionRatio < visibleThreshold) {
           try { drawer.close(); } catch (_) {}
           setMobileMenuOpen(false);
-    setMobileSearchOpen(false);
-    setMobileStudioOpen(false);
+          setMobileSearchOpen(false);
+          setMobileStudioOpen(false);
+          setMobileStyleOpen(false);
+          setQuickStyleDirty(false);
         } else if (entry.intersectionRatio >= 0.99) {
           setMobileMenuOpen(true);
         }
@@ -546,10 +544,11 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
   );
 
   const styleSummaryLabel = useMemo(() => {
-    const modeLabel = uiColorMode === 1 ? 'Mono' : uiColorMode === 2 ? 'Neon' : 'Rainbow';
-    const tierLabel = FX_INTENSITY_TIERS.find((t) => t.id === drawerIntensity)?.label || 'Custom';
-    return `${modeLabel} · ${tierLabel}`;
-  }, [uiColorMode, drawerIntensity]);
+    const activeColorMode = previewColorMode !== null ? previewColorMode : uiColorMode;
+    const modeLabel = activeColorMode === 1 ? 'Mono' : activeColorMode === 2 ? 'Neon' : 'Rainbow';
+    const borderLabel = BORDER_FX_LABELS[drawerBorderFx] || 'Border Off';
+    return `${modeLabel} · ${borderLabel}`;
+  }, [previewColorMode, uiColorMode, drawerBorderFx]);
 
   return (
     <>
@@ -1706,60 +1705,30 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
 
                 <div className="mobile-nav-foot-bar">
                   {isSignedIn ? (
-                    <details className="mobile-nav-style">
+                    <details
+                      className="mobile-nav-style"
+                      open={mobileStyleOpen}
+                      onToggle={(e) => setMobileStyleOpen(e.currentTarget.open)}
+                    >
                       <summary className="mobile-nav-style__summary">
-                        Style · {uiColorMode === 1 ? 'Mono' : uiColorMode === 2 ? 'Neon' : 'Rainbow'} · {FX_INTENSITY_TIERS.find((t) => t.id === drawerIntensity)?.label || 'Custom'}
+                        Style · {styleSummaryLabel}
                       </summary>
                       <div className="mobile-nav-style__body errl-settings-compact errl-settings-compact--drawer">
-                        <div className="errl-settings-group">
-                          <h4 className="errl-settings-label">Color theme</h4>
-                          <ThemeSwatches
-                            value={uiColorMode}
-                            ariaLabel="Site color style"
-                            onSelect={(mode) => handleDrawerColorMode(mode, uiBorderColor || '#34e1ff')}
+                        {(mobileMenuOpen && mobileStyleOpen) ? (
+                          <ForumStyleControls
+                            user={user}
+                            mode="quick"
+                            onDirtyChange={handleQuickDirtyChange}
                           />
-                          {uiColorMode === 2 ? (
-                            <div className="errl-neon-picker">
-                              <input
-                                type="color"
-                                className="errl-neon-picker__color"
-                                value={uiBorderColor || '#34e1ff'}
-                                aria-label="Custom neon accent color"
-                                onChange={(e) => handleDrawerColorMode(2, e.target.value)}
-                              />
-                            </div>
-                          ) : null}
-                        </div>
-                        <div className="errl-settings-group">
-                          <h4 className="errl-settings-label">FX Intensity</h4>
-                          <FxTierPicker
-                            tiers={FX_INTENSITY_TIERS}
-                            activeId={drawerIntensity === 'custom' ? null : drawerIntensity}
-                            ariaLabel="Visual FX intensity"
-                            onSelect={(tier) => {
-                              applyIntensityTier(tier.id);
-                              setDrawerIntensity(tier.id);
-                            }}
-                          />
-                          <ToggleChip
-                            dataToggle="invert"
-                            title="Invert colors"
-                            on={uiInvertColors}
-                            onToggle={handleDrawerInvert}
-                            icon="◐"
-                          />
-                        </div>
+                        ) : null}
                         <div className="mobile-nav-style__links">
-                          <a href="https://errl.wtf/fx/hue-examples.html" className="mobile-nav-style__lab-link">
-                            Open Theme Lab ↗
-                          </a>
                           <Link
                             href="/account?tab=settings"
                             prefetch={false}
                             className="mobile-nav-style__lab-link"
                             onClick={() => closeMobileDrawer()}
                           >
-                            All FX Settings
+                            Full Studio →
                           </Link>
                         </div>
                       </div>

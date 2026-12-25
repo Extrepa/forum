@@ -9,6 +9,7 @@ import { getEasterEgg, getForumStrings } from '../lib/forum-texts';
 import { updateUserLastSeen } from '../lib/auth';
 import Username from '../components/Username';
 import { getUsernameColorIndex } from '../lib/usernameColor';
+import { getAvatarUrl } from '../lib/media';
 import { getDb } from '../lib/db';
 import ActiveTimeTracker from '../components/ActiveTimeTracker';
 import ClickTracker from '../components/ClickTracker';
@@ -88,6 +89,9 @@ export default async function RootLayout({ children }) {
       }
     : null;
 
+  const headerAvatarUrl = user?.avatar_key ? getAvatarUrl(user.avatar_key) : null;
+  const timeSpentMinutes = Number(user?.time_spent_minutes) || 0;
+
   return (
     <html lang="en">
       <body>
@@ -99,7 +103,7 @@ export default async function RootLayout({ children }) {
         >
           <BoomboxPrefsProvider>
           <PortalBackdrop isSignedIn={isSignedIn} />
-          <ForumBorderFxHost />
+          <ForumBorderFxHost isSignedIn={isSignedIn} avatarUrl={headerAvatarUrl} timeSpentMinutes={timeSpentMinutes} />
           <div className="site">
             <SiteHeader subtitle={strings.header.subtitle} isAdmin={isAdmin} isSignedIn={isSignedIn} user={headerUser} needsAccountSetup={needsAccountSetup} />
             <ActiveTimeTracker enabled={isSignedIn} />
