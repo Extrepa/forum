@@ -1247,7 +1247,11 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
           ref={mobileDrawerRef}
           aria-label="Errl Ecosystem Browse menu"
           onClick={(event) => {
-            if (mobileSheetRef.current && !mobileSheetRef.current.contains(event.target)) {
+            if (
+              mobileSheetRef.current &&
+              !mobileSheetRef.current.contains(event.target) &&
+              !event.target?.closest?.('.user-popover')
+            ) {
               closeMobileDrawer();
             }
           }}

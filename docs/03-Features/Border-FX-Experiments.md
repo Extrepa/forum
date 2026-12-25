@@ -28,7 +28,7 @@ All Forum UI & FX controls live in the reusable **`src/components/ForumStyleCont
      - `24h Clock` (`timeOfDay`) — ambient progress through the current day.
      - `60s Demo` (`hyper60s`) — fast 60-second fill & speed demo loop.
      - `Manual` (`manual`) — fixed `0–100%` fill slider (`0` = Solo head).
-   - **Canvas geometry & performance:** Replaced 210–420 animated SVG `<circle>` DOM nodes + `feGaussianBlur` + `getPointAtLength()` with a single `<canvas>` trail (`MAX_TRAIL_CIRCLES_PER_HEAD = 160`), O(1) rounded-rect perimeter math (`sampleRoundedRect`), and 0–2 CSS-glowing head badges moved via `transform: translate3d(...)`. Throttles to 30fps at calm speeds (`<= 0.5×`) and fully cancels `requestAnimationFrame` when the tab is hidden (`visibilitychange`) or the header scrolls offscreen (`IntersectionObserver`).
+   - **Canvas geometry & performance:** Replaced 210–420 animated SVG `<circle>` DOM nodes + `feGaussianBlur` + `getPointAtLength()` with a single `<canvas>` trail (`MAX_TRAIL_CIRCLES_PER_HEAD = 72`), precomputed `HUE_FILLS` + `globalAlpha`, a `1.25` DPR cap, O(1) rounded-rect perimeter math (`sampleRoundedRect`), rAF-debounced `ResizeObserver`, and 0–2 CSS-glowing head badges moved via `transform: translate3d(...)`. Throttles to 20fps at calm speeds (`<= 0.5×`) / 30fps when faster and fully cancels `requestAnimationFrame` when the tab is hidden (`visibilitychange`) or the header scrolls offscreen (`IntersectionObserver`).
 
 3. **Forum Backdrop & Bubbles (Forum-only — isolated from `errl.wtf`)**
    - **Module:** `src/lib/backdropFxPrefs.js`

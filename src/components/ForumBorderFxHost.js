@@ -12,7 +12,8 @@ const SNAKE_SESSION_MS_KEY = 'errl_header_snake_session_ms_v1';
 const VALID_GROWTH_MODES = new Set(['session60m', 'siteTime', 'timeOfDay', 'hyper60s', 'manual']);
 const SESSION_FILL_MS = 60 * 60 * 1000; // 60 active minutes to fill full header
 const SITE_TIME_FULL_MIN = 180; // 3 cumulative hours on Forum to fill full header
-const MAX_TRAIL_CIRCLES_PER_HEAD = 160;
+const MAX_TRAIL_CIRCLES_PER_HEAD = 72;
+const HUE_FILLS = Array.from({ length: 360 }, (_, h) => `hsl(${h}, 96%, 60%)`);
 const CANVAS_PAD = 16;
 
 const VALID_MODES = new Set(['off', 'diffraction', 'jumper', 'static', 'snake-css']);
@@ -750,7 +751,7 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
       const headSlot = Math.floor(emitRel / spacing);
 
       // Smooth tapering gradient snake: starts near avatar badge size (~9.5px r), tapers seamlessly
-      const startR = Math.max(8.2, spacing * 0.62);
+      const startR = Math.min(11.5, Math.max(8.2, spacing * 0.62));
       const endR = Math.max(2.0, Math.min(4.6, spacing * 0.54));
 
       if (count > 0 && emitRel >= 0) {
@@ -775,7 +776,8 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
 
             sampleRoundedRect(metrics, startOffset + dotRel, pt);
             const hue = (((slot * 4.5) + headIdx * 180) % 360 + 360) % 360;
-            ctx.fillStyle = `hsla(${hue}, 96%, 60%, ${opacity.toFixed(3)})`;
+            ctx.globalAlpha = opacity;
+            ctx.fillStyle = HUE_FILLS[Math.floor(hue) % 360];
             ctx.beginPath();
             ctx.arc(CANVAS_PAD + pt.x, CANVAS_PAD + pt.y, r, 0, Math.PI * 2);
             ctx.fill();
@@ -783,6 +785,7 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
         }
       }
 
+      ctx.globalAlpha = 1;
       for (let h = 0; h < heads.length; h += 1) {
         const head = heads[h];
         sampleRoundedRect(metrics, head.offsetFrac * pathLen + totalDist, pt);
@@ -816,7 +819,7 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
       rafId = null;
       if (!shouldRun()) return;
       const effSpeed = Math.max(0.05, Number(snakeOptsRef.current.snakeSpeed ?? 0.2));
-      const minFrameMs = effSpeed <= 0.5 ? 33 : 16; // 30fps default at calm speeds, 60fps when fast
+      const minFrameMs = effSpeed <= 0.5 ? 50 : 33; // 20fps at calm speeds, 30fps when fast
       if (metrics.total > 0 && now - lastDrawAt >= minFrameMs) {
         lastDrawAt = now;
         renderFrame(true);
@@ -836,7 +839,7 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
       const h = header.clientHeight;
       if (w < 40 || h < 20) return;
       const radius = parseFloat(window.getComputedStyle(header).borderTopLeftRadius) || 18;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
       canvasW = w + CANVAS_PAD * 2;
       canvasH = h + CANVAS_PAD * 2;
       canvas.width = Math.round(canvasW * dpr);
@@ -856,8 +859,15 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
     syncGeom();
 
     let ro = null;
+    let resizeRaf = 0;
     if (typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(syncGeom);
+      ro = new ResizeObserver(() => {
+        if (resizeRaf) return;
+        resizeRaf = requestAnimationFrame(() => {
+          resizeRaf = 0;
+          syncGeom();
+        });
+      });
       ro.observe(header);
     }
 
@@ -942,6 +952,7 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
       stopLoop();
       document.removeEventListener('visibilitychange', onVisibilityOrPageHide);
       window.removeEventListener('pagehide', onVisibilityOrPageHide);
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
       if (ro) ro.disconnect();
       if (io) io.disconnect();
       if (layer.parentNode) layer.parentNode.removeChild(layer);

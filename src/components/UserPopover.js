@@ -140,6 +140,8 @@ export default function UserPopover({
   // Keep a compact, content-driven width. Do not force viewport-based stretching.
   const computedWidth = Math.max(minContentWidth, baseWidth + extraWidth);
 
+  const portalTarget = anchorRef?.current?.closest?.('dialog[open]') || document.body;
+
   return createPortal(
     <div
       ref={popoverRef}
@@ -254,6 +256,6 @@ export default function UserPopover({
         </div>
       </div>
     </div>,
-    document.body
+    portalTarget
   );
 }
