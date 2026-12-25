@@ -410,7 +410,10 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
       };
 
       fetchGallery();
+      let lastStatsRefreshAt = 0;
       const refreshStats = async () => {
+        if (typeof document !== 'undefined' && document.hidden) return;
+        lastStatsRefreshAt = Date.now();
         try {
           const res = await fetch('/api/account/stats');
           if (res.ok) {
@@ -470,12 +473,18 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
       // Refresh on mount
       refreshStats();
 
-      // Refresh on window focus
-      const handleFocus = () => refreshStats();
+      // Refresh on window focus (throttled to at most once per 20s)
+      const handleFocus = () => {
+        if (Date.now() - lastStatsRefreshAt < 20000) return;
+        refreshStats();
+      };
       window.addEventListener('focus', handleFocus);
 
-      // Optional: Poll every 60 seconds when tab is active
-      const interval = setInterval(refreshStats, 60000);
+      // Optional: Poll every 60 seconds when tab is visible
+      const interval = setInterval(() => {
+        if (typeof document !== 'undefined' && document.hidden) return;
+        refreshStats();
+      }, 60000);
 
       return () => {
         window.removeEventListener('focus', handleFocus);
@@ -519,7 +528,10 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
     };
 
     sendPing(true);
-    const interval = setInterval(() => sendPing(false), 60000);
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      sendPing(false);
+    }, 60000);
     return () => {
       sendPing(false);
       active = false;
