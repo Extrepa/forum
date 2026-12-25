@@ -43,11 +43,7 @@ export async function POST(request, { params }) {
       .all();
     others = r.results || [];
   } catch (_) {
-    const r = await db
-      .prepare('SELECT p.user_id FROM dm_participants p WHERE p.conversation_id = ? AND p.user_id != ? AND p.left_at IS NULL')
-      .bind(id, user.id)
-      .all();
-    others = (r.results || []).map((o) => ({ user_id: o.user_id, notify_conversation_updates_enabled: 1 }));
+    others = [];
   }
 
   await db
@@ -56,7 +52,7 @@ export async function POST(request, { params }) {
     .run();
 
   for (const o of others) {
-    if (o.notify_conversation_updates_enabled) {
+    if (Number(o.notify_conversation_updates_enabled) === 1) {
       try {
         await insertNotificationWithOptionalSubId(db, {
           id: randomUUID(),

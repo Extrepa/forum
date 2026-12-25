@@ -5,6 +5,7 @@ import { getSessionUserWithRole, isAdminUser } from '../../../lib/admin';
 import { buildImageKey, canUploadImages, getUploadsBucket, isAllowedImage } from '../../../lib/uploads';
 import { createMentionNotifications } from '../../../lib/mentions';
 import { isImageUploadsEnabled } from '../../../lib/settings';
+import { notifyUsersOfNewContent } from '../../../lib/siteNotifications';
 
 export async function GET(request) {
   const user = await getSessionUserWithRole();
@@ -82,12 +83,13 @@ export async function POST(request) {
   }
 
   const logId = crypto.randomUUID();
+  const now = Date.now();
   try {
     await db
       .prepare(
         'INSERT INTO dev_logs (id, author_user_id, title, body, image_key, github_url, demo_url, links, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
       )
-      .bind(logId, user.id, title, body, imageKey, githubUrl, demoUrl, links, Date.now())
+      .bind(logId, user.id, title, body, imageKey, githubUrl, demoUrl, links, now)
       .run();
 
     // Create mention notifications
@@ -102,7 +104,7 @@ export async function POST(request) {
     // Rollout compatibility if columns aren't migrated yet.
     await db
       .prepare('INSERT INTO dev_logs (id, author_user_id, title, body, image_key, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-      .bind(logId, user.id, title, body, imageKey, Date.now())
+      .bind(logId, user.id, title, body, imageKey, now)
       .run();
     
     // Create mention notifications (fallback path)
@@ -113,6 +115,17 @@ export async function POST(request) {
       targetId: logId
     });
   }
+
+  await notifyUsersOfNewContent({
+    db,
+    actorUser: user,
+    targetType: 'dev_log',
+    targetId: logId,
+    sectionKey: 'devlog',
+    title,
+    requestUrl: request.url,
+    createdAt: now
+  });
 
   return NextResponse.redirect(redirectUrl, 303);
 }

@@ -79,29 +79,64 @@ export async function POST(request) {
   const notifySmsEnabled = payload.notifySmsEnabled ? 1 : 0;
 
   try {
-    await db
-      .prepare(
-        `INSERT INTO users
-          (id, username, username_norm, first_name, last_name, email, email_norm, phone, phone_norm, google_sub, password_hash, must_change_password, session_token, role, notify_email_enabled, notify_sms_enabled, default_landing_page, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'oauth_google_only', 0, ?, 'user', ?, ?, 'feed', ?)`
-      )
-      .bind(
-        userId,
-        validation.display,
-        validation.normalized,
-        firstName,
-        lastName,
-        email,
-        email,
-        phone,
-        phone,
-        googleSub,
-        sessionToken,
-        notifyEmailEnabled,
-        notifySmsEnabled,
-        now
-      )
-      .run();
+    try {
+      await db
+        .prepare(
+          `INSERT INTO users
+            (id, username, username_norm, first_name, last_name, email, email_norm, phone, phone_norm, google_sub, password_hash, must_change_password, session_token, role,
+             notify_email_enabled, notify_sms_enabled,
+             notify_private_message_enabled, notify_reply_enabled, notify_comment_enabled, notify_mention_enabled, notify_event_invite_enabled,
+             notify_like_enabled, notify_rsvp_enabled, notify_update_enabled, notify_conversation_updates_enabled,
+             notify_new_forum_threads_enabled, notify_nomad_activity_enabled,
+             default_landing_page, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'oauth_google_only', 0, ?, 'user', ?, ?, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 'feed', ?)`
+        )
+        .bind(
+          userId,
+          validation.display,
+          validation.normalized,
+          firstName,
+          lastName,
+          email,
+          email,
+          phone,
+          phone,
+          googleSub,
+          sessionToken,
+          notifyEmailEnabled,
+          notifySmsEnabled,
+          now
+        )
+        .run();
+    } catch (insertErr) {
+      const msg = String(insertErr?.message || '').toLowerCase();
+      if (msg.includes('unique') || msg.includes('username_norm') || msg.includes('email_norm') || msg.includes('google_sub')) {
+        throw insertErr;
+      }
+      await db
+        .prepare(
+          `INSERT INTO users
+            (id, username, username_norm, first_name, last_name, email, email_norm, phone, phone_norm, google_sub, password_hash, must_change_password, session_token, role, notify_email_enabled, notify_sms_enabled, default_landing_page, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'oauth_google_only', 0, ?, 'user', ?, ?, 'feed', ?)`
+        )
+        .bind(
+          userId,
+          validation.display,
+          validation.normalized,
+          firstName,
+          lastName,
+          email,
+          email,
+          phone,
+          phone,
+          googleSub,
+          sessionToken,
+          notifyEmailEnabled,
+          notifySmsEnabled,
+          now
+        )
+        .run();
+    }
   } catch (error) {
     const msg = String(error?.message || '').toLowerCase();
     if (msg.includes('username_norm')) {

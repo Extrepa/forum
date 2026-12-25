@@ -1,41 +1,30 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Username from './Username';
-import { formatTimeAgo, formatDateTimeShort } from '../lib/dates';
-import { getUsernameColorIndex } from '../lib/usernameColor';
-import { renderMarkdown } from '../lib/markdown';
+import AvatarImage from './AvatarImage';
+import ErrlFaceSvg from './ErrlFaceSvg';
 import CreatePostModal from './CreatePostModal';
 import MentionableTextarea from './MentionableTextarea';
+import { formatTimeAgo, formatDateTimeShort } from '../lib/dates';
+import { renderMarkdown } from '../lib/markdown';
+import { roleDisplayLabel } from '../lib/roles';
 
 const MOBILE_BREAKPOINT = 720;
-/* Shared with sidebar/conversation UI (compose modal uses CreatePostModal + global form styles) */
-const BUTTON_STYLE = {
-  padding: '8px 16px',
-  borderRadius: '999px',
-  border: '1px solid rgba(52, 225, 255, 0.35)',
-  background: 'rgba(2, 7, 10, 0.6)',
-  color: 'var(--muted)',
-  fontWeight: 600,
-  fontSize: '13px',
-  cursor: 'pointer',
-};
-const INPUT_STYLE = {
-  width: '100%',
-  padding: '10px 14px',
-  borderRadius: '12px',
-  border: '1px solid rgba(52, 225, 255, 0.3)',
-  background: 'rgba(2, 7, 10, 0.6)',
-  color: 'var(--ink)',
-  fontSize: '14px',
-};
+const ONLINE_WINDOW_MS = 10 * 60 * 1000;
 
-function truncate(str, max = 60) {
+function truncate(str, max = 56) {
   if (!str) return '';
-  const s = String(str).trim();
-  return s.length <= max ? s : s.slice(0, max - 1) + '...';
+  const s = String(str).replace(/\s+/g, ' ').trim();
+  return s.length <= max ? s : s.slice(0, max - 1) + '…';
+}
+
+function isRecentlyActive(lastSeen) {
+  const ts = Number(lastSeen || 0);
+  if (!ts) return false;
+  return Date.now() - ts <= ONLINE_WINDOW_MS;
 }
 
 function applyFormatting(textareaRef, setBody, before, after = '') {
@@ -54,33 +43,213 @@ function applyFormatting(textareaRef, setBody, before, after = '') {
   }, 0);
 }
 
+function MemberAvatar({ avatarKey, avatarUrl, size = 34, alt = 'Member avatar', isGroup = false }) {
+  if (isGroup) {
+    return (
+      <span
+        className="messages-avatar messages-avatar--group"
+        style={{ width: size, height: size }}
+        aria-hidden="true"
+      >
+        <svg width={Math.round(size * 0.52)} height={Math.round(size * 0.52)} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+        </svg>
+      </span>
+    );
+  }
+  const src = avatarUrl || (avatarKey ? `/api/media/${avatarKey}` : null);
+  return (
+    <span className="messages-avatar" style={{ width: size, height: size }}>
+      {src ? (
+        <AvatarImage
+          src={src}
+          alt={alt}
+          size={size}
+          style={{ width: size, height: size, borderRadius: '999px', objectFit: 'cover' }}
+        />
+      ) : (
+        <ErrlFaceSvg size={Math.round(size * 0.78)} />
+      )}
+    </span>
+  );
+}
+
+function MemberPicker({
+  members,
+  recentIds,
+  loading,
+  selectedUsers,
+  onToggleUser,
+  excludeIds = new Set(),
+  placeholder = 'Filter members by name or role...'
+}) {
+  const [filter, setFilter] = useState('');
+
+  const filtered = useMemo(() => {
+    const q = filter.trim().toLowerCase();
+    return (members || []).filter((m) => {
+      if (excludeIds.has(m.id)) return false;
+      if (!q) return true;
+      const roleLabel = roleDisplayLabel(m.role).toLowerCase();
+      return (
+        m.username.toLowerCase().includes(q) ||
+        roleLabel.includes(q) ||
+        String(m.role || '').toLowerCase().includes(q)
+      );
+    });
+  }, [members, filter, excludeIds]);
+
+  const recentSet = useMemo(() => new Set(recentIds || []), [recentIds]);
+  const selectedSet = useMemo(() => new Set((selectedUsers || []).map((u) => u.id)), [selectedUsers]);
+
+  const recentList = useMemo(
+    () => (filter.trim() ? [] : filtered.filter((m) => recentSet.has(m.id))),
+    [filtered, recentSet, filter]
+  );
+  const directoryList = useMemo(
+    () => (filter.trim() ? filtered : filtered.filter((m) => !recentSet.has(m.id))),
+    [filtered, recentSet, filter]
+  );
+
+  const renderRow = (m) => {
+    const isSelected = selectedSet.has(m.id);
+    const active = isRecentlyActive(m.last_seen);
+    return (
+      <button
+        key={m.id}
+        type="button"
+        role="option"
+        aria-selected={isSelected}
+        onClick={() => onToggleUser(m)}
+        className={`messages-member-row${isSelected ? ' is-selected' : ''}`}
+      >
+        <span className="messages-member-row__avatar-wrap">
+          <MemberAvatar avatarKey={m.avatar_key} avatarUrl={m.avatarUrl} size={32} alt={m.username} />
+          {active ? <span className="messages-presence-dot" title="Active recently" /> : null}
+        </span>
+        <span className="messages-member-row__info">
+          <span className="messages-member-row__name">
+            <Username name={m.username} preferredColorIndex={m.preferred_username_color_index} href={false} />
+          </span>
+          <span className="messages-member-row__meta">
+            <span className="messages-role-pill">{roleDisplayLabel(m.role)}</span>
+            {m.profile_mood_emoji ? <span aria-hidden="true">{m.profile_mood_emoji}</span> : null}
+            {m.last_seen ? (
+              <span className="muted">{active ? 'Active now' : formatTimeAgo(m.last_seen)}</span>
+            ) : null}
+          </span>
+        </span>
+        <span className="messages-member-row__check" aria-hidden="true">
+          {isSelected ? '✓' : '+'}
+        </span>
+      </button>
+    );
+  };
+
+  return (
+    <div className="messages-member-picker">
+      <input
+        type="search"
+        value={filter}
+        onChange={(e) => setFilter(e.target.value)}
+        placeholder={placeholder}
+        autoComplete="off"
+        className="messages-member-picker__search"
+        aria-label="Filter members"
+      />
+      <div className="messages-member-picker__list" role="listbox" aria-multiselectable="true" aria-label="Forum members">
+        {loading ? (
+          <div className="messages-member-picker__empty">Loading members...</div>
+        ) : filtered.length === 0 ? (
+          <div className="messages-member-picker__empty">No members match your filter.</div>
+        ) : (
+          <>
+            {recentList.length > 0 && (
+              <div className="messages-member-group">
+                <div className="messages-member-group__label">Recent</div>
+                {recentList.map(renderRow)}
+              </div>
+            )}
+            {directoryList.length > 0 && (
+              <div className="messages-member-group">
+                <div className="messages-member-group__label">
+                  {recentList.length > 0 ? 'All members' : `Members (${directoryList.length})`}
+                </div>
+                {directoryList.map(renderRow)}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function notifyHeaderBadges() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('errl:messages-updated'));
+    window.dispatchEvent(new Event('errl:notifications-updated'));
+  }
+}
+
 export default function MessagesClient({ user, isAdmin }) {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const initialConversationId = searchParams?.get('conversation') || searchParams?.get('id') || null;
+  const toUsernameParam = searchParams?.get('to') || null;
 
   const [conversations, setConversations] = useState([]);
   const [selectedId, setSelectedId] = useState(initialConversationId);
   const [conversation, setConversation] = useState(null);
   const [messages, setMessages] = useState([]);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingConv, setLoadingConv] = useState(false);
-  const [composeOpen, setComposeOpen] = useState(false);
-  const [userSearch, setUserSearch] = useState('');
-  const [userResults, setUserResults] = useState([]);
-  const [selectedUsers, setSelectedUsers] = useState([]);
+
+  // Inbox filtering
+  const [inboxQuery, setInboxQuery] = useState('');
+  const [inboxFilter, setInboxFilter] = useState('all'); // 'all' | 'unread'
+
+  // Separate composer states (fix shared draft bug!)
+  const [replyBody, setReplyBody] = useState('');
   const [composeBody, setComposeBody] = useState('');
   const [composeSubject, setComposeSubject] = useState('');
   const [broadcastRole, setBroadcastRole] = useState('');
+  const [selectedUsers, setSelectedUsers] = useState([]);
+  const [composeOpen, setComposeOpen] = useState(false);
+
+  // Member directory cache
+  const [directoryUsers, setDirectoryUsers] = useState([]);
+  const [recentIds, setRecentIds] = useState([]);
+  const [loadingDirectory, setLoadingDirectory] = useState(false);
+
+  // Message editing
+  const [editingMessageId, setEditingMessageId] = useState(null);
+  const [editingBody, setEditingBody] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  // Group management drawer/modal
+  const [groupSettingsOpen, setGroupSettingsOpen] = useState(false);
+  const [groupSubjectDraft, setGroupSubjectDraft] = useState('');
+  const [groupAddUsers, setGroupAddUsers] = useState([]);
+  const [savingGroup, setSavingGroup] = useState(false);
+
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(null);
-  const [mobileView, setMobileView] = useState('list'); // 'list' | 'conversation'
-  const [recentUsers, setRecentUsers] = useState([]);
+  const [composeError, setComposeError] = useState(null);
+  const [mobileView, setMobileView] = useState('list');
+  const [isMobile, setIsMobile] = useState(false);
+
   const messagesEndRef = useRef(null);
-  const searchDebounceRef = useRef(null);
   const replyBodyRef = useRef(null);
   const composeBodyRef = useRef(null);
+  const handledToRef = useRef(null);
+  const shouldScrollToBottomRef = useRef(true);
 
-  const [isMobile, setIsMobile] = useState(false);
   useEffect(() => {
     const check = () => setIsMobile(typeof window !== 'undefined' && window.innerWidth < MOBILE_BREAKPOINT);
     check();
@@ -88,47 +257,141 @@ export default function MessagesClient({ user, isAdmin }) {
     return () => window.removeEventListener('resize', check);
   }, []);
 
-  const fetchConversations = useCallback(async () => {
+  const loadDirectory = useCallback(async () => {
     if (!user) return;
+    setLoadingDirectory(true);
     try {
-      const res = await fetch('/api/messages/conversations');
-      if (!res.ok) throw new Error('Failed to load conversations');
+      const res = await fetch('/api/messages/users?list=all', { cache: 'no-store' });
       const data = await res.json();
-      setConversations(data.conversations || []);
-    } catch (e) {
-      setError(e.message);
+      setDirectoryUsers(Array.isArray(data.users) ? data.users : []);
+      setRecentIds(Array.isArray(data.recentIds) ? data.recentIds : []);
+    } catch {
+      setDirectoryUsers([]);
+      setRecentIds([]);
     } finally {
-      setLoading(false);
+      setLoadingDirectory(false);
     }
   }, [user]);
 
-  const fetchConversation = useCallback(async (id) => {
+  const fetchConversations = useCallback(async ({ silent = false } = {}) => {
+    if (!user) return [];
+    try {
+      const res = await fetch('/api/messages/conversations', { cache: 'no-store' });
+      if (!res.ok) throw new Error('Failed to load conversations');
+      const data = await res.json();
+      const list = Array.isArray(data.conversations) ? data.conversations : [];
+      setConversations(list);
+      return list;
+    } catch (e) {
+      if (!silent) setError(e.message);
+      return [];
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  }, [user]);
+
+  const fetchConversation = useCallback(async (id, { silent = false } = {}) => {
     if (!id) {
       setConversation(null);
       setMessages([]);
+      setHasMore(false);
       return;
     }
-    setLoadingConv(true);
+    if (!silent) setLoadingConv(true);
     try {
-      const res = await fetch(`/api/messages/conversations/${id}`);
+      const res = await fetch(`/api/messages/conversations/${id}`, { cache: 'no-store' });
       if (!res.ok) throw new Error('Failed to load conversation');
       const data = await res.json();
       setConversation(data.conversation);
-      setMessages(data.messages || []);
+      setMessages((prev) => {
+        const next = Array.isArray(data.messages) ? data.messages : [];
+        if (silent && prev.length === next.length && prev[prev.length - 1]?.id === next[next.length - 1]?.id && prev[prev.length - 1]?.edited_at === next[next.length - 1]?.edited_at) {
+          return prev;
+        }
+        return next;
+      });
+      setHasMore(Boolean(data.hasMore));
+      if (!silent) {
+        shouldScrollToBottomRef.current = true;
+      }
+      // Clear unread count locally for this conversation and sync header badge
+      setConversations((prev) =>
+        prev.map((c) => (c.id === id ? { ...c, unread_count: 0 } : c))
+      );
+      notifyHeaderBadges();
+    } catch (e) {
+      if (!silent) setError(e.message);
+    } finally {
+      if (!silent) setLoadingConv(false);
+    }
+  }, []);
+
+  const handleLoadOlder = async () => {
+    if (!conversation?.id || !messages.length || loadingOlder) return;
+    setLoadingOlder(true);
+    shouldScrollToBottomRef.current = false;
+    try {
+      const oldestTs = messages[0].created_at;
+      const res = await fetch(`/api/messages/conversations/${conversation.id}?before=${oldestTs}`, { cache: 'no-store' });
+      if (!res.ok) throw new Error('Failed to load older messages');
+      const data = await res.json();
+      const older = Array.isArray(data.messages) ? data.messages : [];
+      setMessages((prev) => {
+        const seen = new Set(prev.map((m) => m.id));
+        return [...older.filter((m) => !seen.has(m.id)), ...prev];
+      });
+      setHasMore(Boolean(data.hasMore));
     } catch (e) {
       setError(e.message);
     } finally {
-      setLoadingConv(false);
+      setLoadingOlder(false);
     }
-  }, []);
+  };
 
   useEffect(() => {
     fetchConversations();
   }, [fetchConversations]);
 
   useEffect(() => {
-    setSelectedId(initialConversationId);
+    if (initialConversationId) {
+      setSelectedId(initialConversationId);
+    }
   }, [initialConversationId]);
+
+  // Handle /messages?to=<username> deep-link from Profile or UserPopover
+  useEffect(() => {
+    if (!user || !toUsernameParam || loading) return;
+    if (handledToRef.current === toUsernameParam.toLowerCase()) return;
+    handledToRef.current = toUsernameParam.toLowerCase();
+
+    const targetNorm = toUsernameParam.trim().toLowerCase();
+    const existingDirect = conversations.find(
+      (c) =>
+        c.type === 'direct' &&
+        c.participants?.length === 1 &&
+        c.participants[0].username.toLowerCase() === targetNorm
+    );
+    if (existingDirect) {
+      setSelectedId(existingDirect.id);
+      if (isMobile) setMobileView('conversation');
+      return;
+    }
+
+    fetch(`/api/messages/users?username=${encodeURIComponent(toUsernameParam)}`, { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data?.user) {
+          setSelectedUsers([data.user]);
+          setBroadcastRole('');
+          setComposeSubject('');
+          setComposeError(null);
+          setComposeOpen(true);
+          loadDirectory();
+          setTimeout(() => composeBodyRef.current?.focus(), 120);
+        }
+      })
+      .catch(() => {});
+  }, [user, toUsernameParam, loading, conversations, isMobile, loadDirectory]);
 
   useEffect(() => {
     if (isMobile) {
@@ -138,36 +401,84 @@ export default function MessagesClient({ user, isAdmin }) {
 
   useEffect(() => {
     setError(null);
+    setEditingMessageId(null);
+    setGroupSettingsOpen(false);
     if (selectedId) {
       fetchConversation(selectedId);
     } else {
       setConversation(null);
       setMessages([]);
+      setHasMore(false);
     }
   }, [selectedId, fetchConversation]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (shouldScrollToBottomRef.current) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
   }, [messages]);
 
+  // Visibility-aware polling (every 12s)
+  useEffect(() => {
+    if (!user) return undefined;
+    const id = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      fetchConversations({ silent: true });
+      if (selectedId) {
+        fetchConversation(selectedId, { silent: true });
+      }
+    }, 12000);
+    return () => clearInterval(id);
+  }, [user, selectedId, fetchConversations, fetchConversation]);
+
+  // Load directory whenever compose or group settings opens
+  useEffect(() => {
+    if (composeOpen || groupSettingsOpen) {
+      loadDirectory();
+    }
+  }, [composeOpen, groupSettingsOpen, loadDirectory]);
+
+  const handleSelectConversation = (id) => {
+    setSelectedId(id);
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      params.delete('to');
+      params.set('conversation', id);
+      router.replace(`/messages?${params.toString()}`, { scroll: false });
+    }
+  };
+
+  const openComposeModal = () => {
+    setComposeError(null);
+    setBroadcastRole('');
+    setComposeOpen(true);
+  };
+
+  const toggleComposeUser = (u) => {
+    setSelectedUsers((prev) =>
+      prev.some((x) => x.id === u.id) ? prev.filter((x) => x.id !== u.id) : [...prev, u]
+    );
+  };
+
   const handleSendMessage = async (e) => {
-    e.preventDefault();
-    const body = String(composeBody).trim();
-    if (!body || !conversation) return;
+    e?.preventDefault?.();
+    const body = String(replyBody).trim();
+    if (!body || !conversation || sending) return;
     setSending(true);
     setError(null);
+    shouldScrollToBottomRef.current = true;
     try {
       const res = await fetch(`/api/messages/conversations/${conversation.id}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ body }),
+        body: JSON.stringify({ body })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to send');
       setMessages((prev) => [...prev, data.message]);
-      setComposeBody('');
-      setError(null);
-      fetchConversations();
+      setReplyBody('');
+      await fetchConversations({ silent: true });
+      notifyHeaderBadges();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -178,91 +489,184 @@ export default function MessagesClient({ user, isAdmin }) {
   const handleComposeSubmit = async (e) => {
     e.preventDefault();
     const body = String(composeBody).trim();
-    if (!body && selectedUsers.length === 0 && !broadcastRole) return;
     if (!broadcastRole && selectedUsers.length === 0) {
-      setError('Select at least one recipient');
+      setComposeError('Pick at least one member from the list.');
+      return;
+    }
+    if (!body) {
+      setComposeError('Write a message before sending.');
       return;
     }
     setSending(true);
-    setError(null);
+    setComposeError(null);
     try {
       const payload = {
         participantIds: selectedUsers.map((u) => u.id),
-        body: body || undefined,
-        subject: composeSubject || undefined,
-        broadcastRole: broadcastRole || undefined,
+        body,
+        subject: composeSubject.trim() || undefined,
+        broadcastRole: broadcastRole || undefined
       };
       const res = await fetch('/api/messages/conversations/create', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(payload)
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to create');
+      if (!res.ok) throw new Error(data.error || 'Failed to start conversation');
+
       setComposeOpen(false);
       setComposeBody('');
       setComposeSubject('');
       setSelectedUsers([]);
       setBroadcastRole('');
-      setSelectedId(data.conversationId);
-      fetchConversations();
-      fetchConversation(data.conversationId);
+      await fetchConversations({ silent: true });
+      handleSelectConversation(data.conversationId);
+      notifyHeaderBadges();
     } catch (err) {
-      setError(err.message);
+      setComposeError(err.message);
     } finally {
       setSending(false);
     }
   };
 
-  useEffect(() => {
-    if (composeOpen) {
-      fetch('/api/messages/users?list=recent')
-        .then((r) => r.json())
-        .then((d) => setRecentUsers(d.users || []))
-        .catch(() => setRecentUsers([]));
-    } else {
-      setRecentUsers([]);
+  const handleSaveEdit = async (messageId) => {
+    const nextBody = String(editingBody).trim();
+    if (!nextBody || !conversation || savingEdit) return;
+    setSavingEdit(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/messages/conversations/${conversation.id}/messages/${messageId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ body: nextBody })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to edit message');
+      setMessages((prev) =>
+        prev.map((m) => (m.id === messageId ? { ...m, body: data.message.body, edited_at: data.message.edited_at } : m))
+      );
+      setEditingMessageId(null);
+      setEditingBody('');
+      fetchConversations({ silent: true });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSavingEdit(false);
     }
-  }, [composeOpen]);
+  };
 
-  useEffect(() => {
-    if (!userSearch || userSearch.length < 2) {
-      setUserResults([]);
-      return;
-    }
-    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
-    searchDebounceRef.current = setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/messages/users?q=${encodeURIComponent(userSearch)}`);
-        const data = await res.json();
-        setUserResults(data.users || []);
-      } catch {
-        setUserResults([]);
+  const handleDeleteMessage = async (messageId) => {
+    if (!conversation || !window.confirm('Delete this message?')) return;
+    try {
+      const res = await fetch(`/api/messages/conversations/${conversation.id}/messages/${messageId}`, {
+        method: 'DELETE'
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || 'Failed to delete message');
       }
-    }, 200);
-    return () => {
-      if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
-    };
-  }, [userSearch]);
-
-  const addUser = (u) => {
-    if (selectedUsers.some((x) => x.id === u.id)) return;
-    setSelectedUsers((prev) => [...prev, u]);
-    setUserSearch('');
-    setUserResults([]);
+      setMessages((prev) => prev.filter((m) => m.id !== messageId));
+      fetchConversations({ silent: true });
+      notifyHeaderBadges();
+    } catch (err) {
+      setError(err.message);
+    }
   };
 
-  const removeUser = (id) => {
-    setSelectedUsers((prev) => prev.filter((u) => u.id !== id));
+  const handleLeaveConversation = async () => {
+    if (!conversation?.id) return;
+    if (!window.confirm('Leave this conversation?')) return;
+    try {
+      const res = await fetch(`/api/messages/conversations/${conversation.id}/leave`, { method: 'POST' });
+      if (!res.ok) throw new Error('Failed to leave conversation');
+      setSelectedId(null);
+      setConversation(null);
+      setMessages([]);
+      await fetchConversations({ silent: true });
+      notifyHeaderBadges();
+    } catch (err) {
+      setError(err.message);
+    }
   };
+
+  const handleDeleteConversation = async () => {
+    if (!conversation?.id) return;
+    if (!window.confirm('Move this conversation to Trash?')) return;
+    try {
+      const res = await fetch(`/api/messages/conversations/${conversation.id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error('Failed to delete conversation');
+      setSelectedId(null);
+      setConversation(null);
+      setMessages([]);
+      await fetchConversations({ silent: true });
+      notifyHeaderBadges();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const openGroupSettings = () => {
+    if (!conversation || conversation.type !== 'group') return;
+    setGroupSubjectDraft(conversation.subject || '');
+    setGroupAddUsers([]);
+    setGroupSettingsOpen(true);
+  };
+
+  const handleSaveGroupSettings = async (e) => {
+    e.preventDefault();
+    if (!conversation || savingGroup) return;
+    setSavingGroup(true);
+    try {
+      const res = await fetch(`/api/messages/conversations/${conversation.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subject: groupSubjectDraft,
+          addParticipantIds: groupAddUsers.map((u) => u.id)
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to update group');
+      setConversation(data.conversation);
+      setGroupSettingsOpen(false);
+      setGroupAddUsers([]);
+      fetchConversations({ silent: true });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSavingGroup(false);
+    }
+  };
+
+  const totalUnreadConversations = useMemo(
+    () => conversations.filter((c) => Number(c.unread_count || 0) > 0).length,
+    [conversations]
+  );
+
+  const filteredConversations = useMemo(() => {
+    const q = inboxQuery.trim().toLowerCase();
+    return conversations.filter((c) => {
+      if (inboxFilter === 'unread' && Number(c.unread_count || 0) === 0) return false;
+      if (!q) return true;
+      const inName = String(c.display_name || '').toLowerCase().includes(q);
+      const inPreview = String(c.last_message_preview || '').toLowerCase().includes(q);
+      const inParticipants = (c.participants || []).some((p) => String(p.username || '').toLowerCase().includes(q));
+      return inName || inPreview || inParticipants;
+    });
+  }, [conversations, inboxQuery, inboxFilter]);
+
+  const currentParticipantIds = useMemo(
+    () => new Set((conversation?.participants || []).map((p) => p.id)),
+    [conversation]
+  );
 
   if (!user) {
     return (
-      <div className="card" style={{ padding: '16px 20px' }}>
-        <h2 style={{ marginTop: 0 }}>Messages</h2>
-        <p className="muted">Log in to send and view private messages.</p>
-        <Link href="/account?tab=login" className="link" style={{ color: 'var(--errl-accent)' }}>
-          Log in
+      <div className="card" style={{ padding: '24px' }}>
+        <h2 className="section-title" style={{ marginTop: 0 }}>Messages</h2>
+        <p className="muted">Sign in to browse members and send private messages.</p>
+        <Link href="/?mode=login&next=/messages" className="button" style={{ display: 'inline-block', marginTop: 8, textDecoration: 'none' }}>
+          Sign in
         </Link>
       </div>
     );
@@ -270,339 +674,389 @@ export default function MessagesClient({ user, isAdmin }) {
 
   const showSidebar = !isMobile || mobileView === 'list';
   const showMain = !isMobile || mobileView === 'conversation';
+  const directOther = conversation?.type === 'direct'
+    ? conversation.participants?.find((p) => p.id !== user.id)
+    : null;
 
   return (
-    <div
-      className="messages-layout"
-      style={{
-        display: 'flex',
-        minHeight: 400,
-        marginTop: 4,
-        gap: 0,
-      }}
-    >
-      <aside
-        className="messages-sidebar"
-        style={{
-          width: isMobile ? '100%' : 280,
-          flexShrink: 0,
-          padding: '16px 20px',
-          borderRight: isMobile ? 'none' : '1px solid rgba(22, 58, 74, 0.4)',
-          background: isMobile ? 'transparent' : 'rgba(4, 16, 23, 0.35)',
-          maxHeight: isMobile ? 'none' : 'min(70vh, 520px)',
-          overflowY: 'auto',
-          display: showSidebar ? undefined : 'none',
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: isMobile ? 'column' : 'row',
-            alignItems: isMobile ? 'stretch' : 'center',
-            justifyContent: 'space-between',
-            gap: isMobile ? 8 : 0,
-            marginBottom: 12,
-          }}
-        >
-          <h2 style={{ margin: 0, fontSize: '16px' }}>Inbox</h2>
+    <div className="card messages-shell">
+      <aside className="messages-sidebar" style={{ display: showSidebar ? 'flex' : 'none' }}>
+        <div className="messages-sidebar__head">
+          <div className="messages-sidebar__title-wrap">
+            <h2 className="messages-sidebar__title">Messages</h2>
+            {totalUnreadConversations > 0 ? (
+              <span className="messages-unread-pill">{totalUnreadConversations}</span>
+            ) : null}
+          </div>
           <button
             type="button"
-            onClick={() => setComposeOpen(true)}
-            style={{
-              ...BUTTON_STYLE,
-              borderColor: 'rgba(255, 52, 245, 0.4)',
-              color: 'var(--errl-accent-2)',
-              ...(isMobile && {
-                padding: '6px 12px',
-                fontSize: '12px',
-                alignSelf: 'flex-start',
-              }),
-            }}
+            onClick={openComposeModal}
+            className="messages-compose-btn"
           >
-            New message
+            + New
           </button>
         </div>
 
-        {loading ? (
-          <p className="muted" style={{ fontSize: 13 }}>Loading...</p>
-        ) : conversations.length === 0 ? (
-          <p className="muted" style={{ fontSize: 13 }}>
-            No conversations yet. Tap New message above to start.
-          </p>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            {conversations.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => setSelectedId(c.id)}
-                style={{
-                  display: 'block',
-                  width: '100%',
-                  textAlign: 'left',
-                  padding: '10px 12px',
-                  borderRadius: '12px',
-                  border: selectedId === c.id ? '1px solid rgba(255, 52, 245, 0.5)' : '1px solid transparent',
-                  background: selectedId === c.id ? 'rgba(255, 52, 245, 0.12)' : 'transparent',
-                  color: 'var(--ink)',
-                  cursor: 'pointer',
-                  transition: 'background 0.2s, border-color 0.2s',
-                }}
-              >
-                <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 2, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                  {c.type === 'group' && (
-                    <span
-                      style={{
-                        fontSize: 10,
-                        padding: '2px 8px',
-                        borderRadius: '999px',
-                        background: 'rgba(255, 52, 245, 0.2)',
-                        color: 'var(--errl-accent-2)',
-                        fontWeight: 600,
-                      }}
-                    >
-                      Group
-                    </span>
-                  )}
-                  {c.display_name || 'Conversation'}
-                  {c.type === 'group' && c.participants?.length > 0 && (
-                    <span className="muted" style={{ fontSize: 10 }}>({c.participants.length} people)</span>
-                  )}
-                </div>
-                <div className="muted" style={{ fontSize: 11, lineHeight: 1.3 }}>
-                  {truncate(c.last_message_preview, 45)}
-                </div>
-                <div className="muted" style={{ fontSize: 10, marginTop: 4 }}>
-                  {formatTimeAgo(c.last_message_at)}
-                </div>
-              </button>
-            ))}
+        <div className="messages-sidebar__controls">
+          <input
+            type="search"
+            value={inboxQuery}
+            onChange={(e) => setInboxQuery(e.target.value)}
+            placeholder="Search inbox..."
+            aria-label="Search conversations"
+            className="messages-inbox-search"
+          />
+          <div className="messages-filter-tabs" role="tablist" aria-label="Filter inbox">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={inboxFilter === 'all'}
+              onClick={() => setInboxFilter('all')}
+              className={`messages-filter-tab${inboxFilter === 'all' ? ' is-active' : ''}`}
+            >
+              All ({conversations.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={inboxFilter === 'unread'}
+              onClick={() => setInboxFilter('unread')}
+              className={`messages-filter-tab${inboxFilter === 'unread' ? ' is-active' : ''}`}
+            >
+              Unread{totalUnreadConversations > 0 ? ` (${totalUnreadConversations})` : ''}
+            </button>
           </div>
-        )}
+        </div>
+
+        <div className="messages-thread-list">
+          {loading ? (
+            <p className="muted messages-empty-note">Loading conversations...</p>
+          ) : filteredConversations.length === 0 ? (
+            <div className="messages-empty-note">
+              <p className="muted" style={{ margin: '0 0 10px' }}>
+                {conversations.length === 0
+                  ? 'No conversations yet.'
+                  : inboxFilter === 'unread'
+                    ? 'You’re all caught up.'
+                    : 'No conversations match your search.'}
+              </p>
+              {conversations.length === 0 && (
+                <button type="button" onClick={openComposeModal} className="messages-compose-btn">
+                  Start a conversation
+                </button>
+              )}
+            </div>
+          ) : (
+            filteredConversations.map((c) => {
+              const unread = Number(c.unread_count || 0);
+              const isSelected = selectedId === c.id;
+              const isGroup = c.type === 'group';
+              const lead = !isGroup ? c.participants?.[0] : null;
+              const prefix = c.last_message_author_id === user.id ? 'You: ' : isGroup && c.last_message_author ? `${c.last_message_author}: ` : '';
+
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => handleSelectConversation(c.id)}
+                  className={`messages-thread-item${isSelected ? ' is-selected' : ''}${unread > 0 ? ' is-unread' : ''}`}
+                >
+                  <span className="messages-thread-item__avatar">
+                    <MemberAvatar
+                      avatarKey={lead?.avatar_key}
+                      avatarUrl={lead?.avatarUrl}
+                      size={38}
+                      alt={c.display_name || 'Conversation'}
+                      isGroup={isGroup}
+                    />
+                    {!isGroup && lead && isRecentlyActive(lead.last_seen) ? (
+                      <span className="messages-presence-dot" title="Active recently" />
+                    ) : null}
+                  </span>
+                  <span className="messages-thread-item__content">
+                    <span className="messages-thread-item__top">
+                      <span className="messages-thread-item__name">
+                        {isGroup ? (
+                          <>
+                            <span className="messages-group-badge">Group</span>
+                            {c.display_name || 'Group chat'}
+                          </>
+                        ) : lead ? (
+                          <Username name={lead.username} preferredColorIndex={lead.preferred_username_color_index} href={false} />
+                        ) : (
+                          c.display_name || 'Conversation'
+                        )}
+                      </span>
+                      <span className="messages-thread-item__time" suppressHydrationWarning>
+                        {formatTimeAgo(c.last_message_at)}
+                      </span>
+                    </span>
+                    <span className="messages-thread-item__bottom">
+                      <span className="messages-thread-item__preview">
+                        {c.last_message_preview ? `${prefix}${truncate(c.last_message_preview, 44)}` : 'No messages yet'}
+                      </span>
+                      {unread > 0 ? (
+                        <span className="messages-unread-pill messages-unread-pill--sm">{unread > 99 ? '99+' : unread}</span>
+                      ) : null}
+                    </span>
+                  </span>
+                </button>
+              );
+            })
+          )}
+        </div>
       </aside>
 
-      <div
-        className="messages-main"
-        style={{
-          flex: 1,
-          minWidth: 0,
-          padding: '16px 20px',
-          display: showMain ? 'flex' : 'none',
-          flexDirection: 'column',
-          maxHeight: isMobile ? 'none' : 'min(70vh, 520px)',
-        }}
-      >
-        {isMobile && showMain && (
-          <button
-            type="button"
-            onClick={() => setMobileView('list')}
-            style={{
-              ...BUTTON_STYLE,
-              alignSelf: 'flex-start',
-              marginBottom: 12,
-              fontSize: 12,
-            }}
-          >
-            ← Back to inbox
-          </button>
-        )}
+      <div className="messages-main" style={{ display: showMain ? 'flex' : 'none' }}>
         {!selectedId ? (
-          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <p className="muted" style={{ textAlign: 'center' }}>
-              Select a conversation or start a new one.
-            </p>
+          <div className="messages-placeholder">
+            <div className="messages-placeholder__icon" aria-hidden="true">
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+              </svg>
+            </div>
+            <h3>Your Messages</h3>
+            <p className="muted">Select a conversation on the left or pick any member to start chatting.</p>
+            <button type="button" onClick={openComposeModal} className="messages-compose-btn">
+              + New message
+            </button>
           </div>
         ) : loadingConv ? (
-          <p className="muted">Loading...</p>
+          <div className="messages-placeholder"><p className="muted">Loading conversation...</p></div>
         ) : conversation ? (
           <>
-            <div
-              style={{
-                borderBottom: '1px solid rgba(52, 225, 255, 0.2)',
-                paddingBottom: 12,
-                marginBottom: 12,
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'flex-start',
-                gap: 12,
-              }}
-            >
-              <div>
-                <h3 style={{ margin: 0, fontSize: 15 }}>
-                  {conversation.display_name || 'Conversation'}
-                </h3>
-                <div className="muted" style={{ fontSize: 12 }}>
-                  {conversation.participants?.map((p) => p.username).join(', ')}
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                {isAdmin && (
+            <header className="messages-thread-head">
+              <div className="messages-thread-head__left">
+                {isMobile && (
                   <button
                     type="button"
-                    onClick={async () => {
-                      if (!conversation?.id || !window.confirm('Permanently delete this conversation? This cannot be undone.')) return;
-                      try {
-                        const res = await fetch(`/api/messages/conversations/${conversation.id}`, { method: 'DELETE' });
-                        if (res.ok) {
-                          setSelectedId(null);
-                          setConversation(null);
-                          setMessages([]);
-                          fetchConversations();
-                        } else {
-                          setError('Failed to delete');
-                        }
-                      } catch (e) {
-                        setError('Failed to delete');
-                      }
+                    onClick={() => {
+                      setMobileView('list');
+                      setSelectedId(null);
                     }}
-                    style={{
-                      ...BUTTON_STYLE,
-                      fontSize: 11,
-                      padding: '6px 12px',
-                      opacity: 0.8,
-                      color: '#ff6b6b',
-                    }}
+                    className="messages-action-btn"
+                    aria-label="Back to inbox"
                   >
+                    ← Inbox
+                  </button>
+                )}
+                <MemberAvatar
+                  avatarKey={directOther?.avatar_key}
+                  avatarUrl={directOther?.avatarUrl}
+                  size={36}
+                  alt={conversation.display_name || 'Conversation'}
+                  isGroup={conversation.type === 'group'}
+                />
+                <div className="messages-thread-head__meta">
+                  <h3 className="messages-thread-head__title">
+                    {directOther ? (
+                      <Link href={`/profile/${encodeURIComponent(directOther.username)}`} className="messages-thread-head__profile-link">
+                        <Username name={directOther.username} preferredColorIndex={directOther.preferred_username_color_index} href={false} />
+                      </Link>
+                    ) : (
+                      conversation.display_name || 'Group conversation'
+                    )}
+                  </h3>
+                  <div className="muted messages-thread-head__sub">
+                    {conversation.type === 'group'
+                      ? `${conversation.participants?.length || 0} members · ${(conversation.participants || []).map((p) => p.username).join(', ')}`
+                      : directOther && isRecentlyActive(directOther.last_seen)
+                        ? 'Active recently'
+                        : directOther
+                          ? roleDisplayLabel(directOther.role)
+                          : ''}
+                  </div>
+                </div>
+              </div>
+              <div className="messages-thread-head__actions">
+                {conversation.type === 'group' && (
+                  <button type="button" onClick={openGroupSettings} className="messages-action-btn">
+                    Group
+                  </button>
+                )}
+                <button type="button" onClick={handleLeaveConversation} className="messages-action-btn">
+                  Leave
+                </button>
+                {isAdmin && (
+                  <button type="button" onClick={handleDeleteConversation} className="messages-action-btn messages-action-btn--danger">
                     Delete
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={async () => {
-                    if (!conversation?.id) return;
-                    try {
-                      const res = await fetch(`/api/messages/conversations/${conversation.id}/leave`, { method: 'POST' });
-                      if (res.ok) {
-                        setSelectedId(null);
-                        setConversation(null);
-                        setMessages([]);
-                        fetchConversations();
-                      }
-                    } catch (e) {
-                      setError('Failed to leave');
-                    }
-                  }}
-                  style={{
-                    ...BUTTON_STYLE,
-                    fontSize: 11,
-                    padding: '6px 12px',
-                    opacity: 0.8,
-                  }}
-                >
-                  Leave
-                </button>
               </div>
-            </div>
+            </header>
 
-            <div
-              style={{
-                flex: 1,
-                overflowY: 'auto',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 12,
-                marginBottom: 12,
-              }}
-            >
-              {messages.map((m) => {
-                const isOwn = m.author_user_id === user.id;
-                const colorIdx = getUsernameColorIndex(m.author_username, {
-                  preferredColorIndex: m.author_color_preference,
-                });
-                return (
-                  <div
-                    key={m.id}
-                    style={{
-                      alignSelf: isOwn ? 'flex-end' : 'flex-start',
-                      maxWidth: '85%',
-                      padding: '10px 14px',
-                      borderRadius: '14px',
-                      background: isOwn ? 'rgba(52, 225, 255, 0.15)' : 'rgba(7, 27, 37, 0.8)',
-                      border: `1px solid ${isOwn ? 'rgba(52, 225, 255, 0.3)' : 'rgba(52, 225, 255, 0.2)'}`,
-                    }}
+            <div className="messages-feed">
+              {hasMore && (
+                <div style={{ textAlign: 'center', marginBottom: 8 }}>
+                  <button
+                    type="button"
+                    onClick={handleLoadOlder}
+                    disabled={loadingOlder}
+                    className="messages-action-btn"
                   >
-                    <div style={{ fontSize: 11, marginBottom: 4 }}>
-                      <Username
-                        name={m.author_username}
-                        preferredColorIndex={m.author_color_preference}
-                      />
-                      {' · '}
-                      <span className="muted">{formatDateTimeShort(m.created_at)}</span>
+                    {loadingOlder ? 'Loading...' : 'Load older messages'}
+                  </button>
+                </div>
+              )}
+
+              {messages.length === 0 ? (
+                <div className="messages-empty-note" style={{ marginTop: 24 }}>
+                  <p className="muted">No messages in this conversation yet. Say hi below!</p>
+                </div>
+              ) : (
+                messages.map((m) => {
+                  const isOwn = m.author_user_id === user.id;
+                  const isEditing = editingMessageId === m.id;
+                  return (
+                    <div key={m.id} className={`messages-bubble-row${isOwn ? ' is-own' : ''}`}>
+                      {!isOwn && (
+                        <MemberAvatar
+                          avatarKey={m.author_avatar_key}
+                          avatarUrl={m.author_avatar_url}
+                          size={28}
+                          alt={m.author_username || 'Member'}
+                        />
+                      )}
+                      <div className={`messages-bubble${isOwn ? ' is-own' : ''}`}>
+                        <div className="messages-bubble__meta">
+                          <Username name={m.author_username} preferredColorIndex={m.author_color_preference} />
+                          <span className="muted" suppressHydrationWarning>
+                            · {formatDateTimeShort(m.created_at)}
+                            {m.edited_at ? ' · edited' : ''}
+                          </span>
+                          {!isEditing && (isOwn || isAdmin) ? (
+                            <span className="messages-bubble__actions">
+                              {isOwn && (
+                                <button
+                                  type="button"
+                                  className="messages-inline-action"
+                                  onClick={() => {
+                                    setEditingMessageId(m.id);
+                                    setEditingBody(m.body || '');
+                                  }}
+                                >
+                                  Edit
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                className="messages-inline-action messages-inline-action--danger"
+                                onClick={() => handleDeleteMessage(m.id)}
+                              >
+                                Delete
+                              </button>
+                            </span>
+                          ) : null}
+                        </div>
+                        {isEditing ? (
+                          <div className="messages-edit-box">
+                            <textarea
+                              value={editingBody}
+                              onChange={(e) => setEditingBody(e.target.value)}
+                              rows={3}
+                              className="messages-edit-textarea"
+                            />
+                            <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', marginTop: 6 }}>
+                              <button
+                                type="button"
+                                className="messages-action-btn"
+                                onClick={() => {
+                                  setEditingMessageId(null);
+                                  setEditingBody('');
+                                }}
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                className="messages-compose-btn"
+                                disabled={savingEdit || !editingBody.trim()}
+                                onClick={() => handleSaveEdit(m.id)}
+                              >
+                                {savingEdit ? 'Saving...' : 'Save'}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div
+                            className="dm-message-body"
+                            dangerouslySetInnerHTML={{ __html: renderMarkdown(m.body) }}
+                          />
+                        )}
+                      </div>
                     </div>
-                    <div
-                      className="dm-message-body"
-                      dangerouslySetInnerHTML={{
-                        __html: renderMarkdown(m.body),
-                      }}
-                      style={{ fontSize: 14, lineHeight: 1.5 }}
-                    />
-                  </div>
-                );
-              })}
+                  );
+                })
+              )}
               <div ref={messagesEndRef} />
             </div>
 
-            {error && (
-              <p style={{ color: '#ff6b6b', fontSize: 13, marginBottom: 8 }}>{error}</p>
-            )}
+            {error ? <p className="messages-error">{error}</p> : null}
 
-            <form onSubmit={handleSendMessage} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div className="formatting-toolbar" style={{ marginBottom: 0 }}>
-                <button type="button" title="Bold" onClick={() => applyFormatting(replyBodyRef, setComposeBody, '**', '**')}>B</button>
-                <button type="button" title="Italic" onClick={() => applyFormatting(replyBodyRef, setComposeBody, '*', '*')}>I</button>
-                <button type="button" title="Code" onClick={() => applyFormatting(replyBodyRef, setComposeBody, '`', '`')}>`</button>
-                <button type="button" title="Link" onClick={() => applyFormatting(replyBodyRef, setComposeBody, '[text](', ')')}>[]</button>
+            <form
+              onSubmit={handleSendMessage}
+              className="messages-composer"
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                  e.preventDefault();
+                  handleSendMessage(e);
+                }
+              }}
+            >
+              <div className="formatting-toolbar messages-toolbar">
+                <button type="button" title="Bold" onClick={() => applyFormatting(replyBodyRef, setReplyBody, '**', '**')}>B</button>
+                <button type="button" title="Italic" onClick={() => applyFormatting(replyBodyRef, setReplyBody, '*', '*')}>I</button>
+                <button type="button" title="Code" onClick={() => applyFormatting(replyBodyRef, setReplyBody, '`', '`')}>`</button>
+                <button type="button" title="Link" onClick={() => applyFormatting(replyBodyRef, setReplyBody, '[text](', ')')}>[]</button>
+                <span className="muted messages-toolbar__hint">Ctrl/⌘ + Enter to send</span>
               </div>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+              <div className="messages-composer__row">
                 <MentionableTextarea
                   innerRef={replyBodyRef}
-                  value={composeBody}
-                  onChange={setComposeBody}
+                  value={replyBody}
+                  onChange={setReplyBody}
                   placeholder="Write a message... (Markdown supported, @ to mention)"
                   rows={2}
-                  style={{
-                    ...INPUT_STYLE,
-                    flex: 1,
-                    resize: 'vertical',
-                    minHeight: 44,
-                  }}
+                  className="messages-composer__input"
                 />
                 <button
                   type="submit"
-                  disabled={sending || !composeBody.trim()}
-                  style={{
-                    ...BUTTON_STYLE,
-                    opacity: sending || !composeBody.trim() ? 0.6 : 1,
-                  }}
+                  disabled={sending || !replyBody.trim()}
+                  className="messages-send-btn"
                 >
-                  Send
+                  {sending ? 'Sending...' : 'Send'}
                 </button>
               </div>
             </form>
           </>
-        ) : null}
+        ) : (
+          <div className="messages-placeholder">
+            <p className="muted">Conversation not found or you left it.</p>
+          </div>
+        )}
       </div>
 
+      {/* Compose / New Message Modal */}
       <CreatePostModal
         isOpen={composeOpen}
         onClose={() => setComposeOpen(false)}
         title="New message"
         className="messages-compose-modal"
-        maxWidth="440px"
-        maxHeight="90vh"
+        maxWidth="520px"
+        maxHeight="92vh"
         confirmOnUnsavedChanges={false}
       >
-        <form onSubmit={handleComposeSubmit} className="stack" style={{ gap: 16 }}>
+        <form onSubmit={handleComposeSubmit} className="stack" style={{ gap: 14 }}>
           {isAdmin && (
             <label className="text-field">
-              <div className="muted">Admin: Send to role</div>
+              <div className="muted">Admin: Broadcast to role (optional)</div>
               <select
                 value={broadcastRole}
                 onChange={(e) => setBroadcastRole(e.target.value)}
               >
-                <option value="">-- Select role (optional) --</option>
-                <option value="all">All users</option>
-                <option value="user">Driplets (user)</option>
+                <option value="">-- Select specific members below --</option>
+                <option value="all">All active members</option>
+                <option value="user">Driplets (members)</option>
                 <option value="drip_nomad">Drip Nomads</option>
                 <option value="mod">Moderators</option>
                 <option value="admin">Admins</option>
@@ -612,94 +1066,23 @@ export default function MessagesClient({ user, isAdmin }) {
 
           {!broadcastRole && (
             <>
-              <label className="text-field">
-                <div className="muted">To</div>
-                <input
-                  type="text"
-                  value={userSearch}
-                  onChange={(e) => setUserSearch(e.target.value)}
-                  placeholder={recentUsers.length > 0 ? 'Search users or pick from recent below' : 'Type 2+ characters to search users'}
-                  autoComplete="off"
-                />
-                {recentUsers.length > 0 && userSearch.length < 2 && (
-                  <p className="muted" style={{ fontSize: 11, marginTop: 4 }}>
-                    Recent conversations shown below. Or type to search.
-                  </p>
-                )}
-                {selectedUsers.length >= 2 && (
-                  <div
-                    style={{
-                      marginTop: 8,
-                      padding: '8px 12px',
-                      borderRadius: '12px',
-                      background: 'rgba(255, 52, 245, 0.12)',
-                      border: '1px solid rgba(255, 52, 245, 0.3)',
-                      fontSize: 12,
-                      color: 'var(--errl-accent-2)',
-                    }}
-                  >
-                    Group conversation ({selectedUsers.length} recipients). Add a subject below to name the group.
-                  </div>
-                )}
-                {userSearch.length >= 2 && userResults.length > 0 && (
-                  <div className="messages-compose-userlist">
-                    <div className="muted" style={{ padding: '6px 10px', fontSize: 11 }}>Search results</div>
-                    {userResults.map((u) => (
-                      <button
-                        key={u.id}
-                        type="button"
-                        onClick={() => addUser(u)}
-                        disabled={selectedUsers.some((x) => x.id === u.id)}
-                        className="messages-compose-user-option"
-                      >
-                        <Username name={u.username} preferredColorIndex={u.preferred_username_color_index} />
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {userSearch.length < 2 && recentUsers.length > 0 && (
-                  <div className="messages-compose-userlist">
-                    <div className="muted" style={{ padding: '6px 10px', fontSize: 11 }}>Recent conversations</div>
-                    {recentUsers.map((u) => (
-                      <button
-                        key={u.id}
-                        type="button"
-                        onClick={() => addUser(u)}
-                        disabled={selectedUsers.some((x) => x.id === u.id)}
-                        className="messages-compose-user-option"
-                      >
-                        <Username name={u.username} preferredColorIndex={u.preferred_username_color_index} />
-                      </button>
-                    ))}
-                  </div>
-                )}
+              <div className="text-field">
+                <div className="muted" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span>Recipients {selectedUsers.length > 0 ? `(${selectedUsers.length})` : ''}</span>
+                  {selectedUsers.length >= 2 && (
+                    <span className="messages-group-badge">Group conversation</span>
+                  )}
+                </div>
+
                 {selectedUsers.length > 0 && (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                  <div className="messages-member-chips">
                     {selectedUsers.map((u) => (
-                      <span
-                        key={u.id}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 6,
-                          padding: '4px 10px',
-                          borderRadius: 999,
-                          background: 'rgba(52, 225, 255, 0.2)',
-                          fontSize: 12,
-                        }}
-                      >
-                        {u.username}
+                      <span key={u.id} className="messages-member-chip">
+                        <MemberAvatar avatarKey={u.avatar_key} avatarUrl={u.avatarUrl} size={18} alt={u.username} />
+                        <span>{u.username}</span>
                         <button
                           type="button"
-                          onClick={() => removeUser(u.id)}
-                          style={{
-                            background: 'none',
-                            border: 'none',
-                            color: 'var(--muted)',
-                            cursor: 'pointer',
-                            padding: 0,
-                            fontSize: 14,
-                          }}
+                          onClick={() => toggleComposeUser(u)}
                           aria-label={`Remove ${u.username}`}
                         >
                           ×
@@ -708,19 +1091,40 @@ export default function MessagesClient({ user, isAdmin }) {
                     ))}
                   </div>
                 )}
-              </label>
-              <label className="text-field">
-                <div className="muted">
-                  {selectedUsers.length >= 2 ? 'Group name (recommended)' : 'Subject (optional, for groups)'}
-                </div>
-                <input
-                  type="text"
-                  value={composeSubject}
-                  onChange={(e) => setComposeSubject(e.target.value)}
-                  placeholder={selectedUsers.length >= 2 ? 'e.g. Trip planning, Project team' : 'Group subject'}
+
+                <MemberPicker
+                  members={directoryUsers}
+                  recentIds={recentIds}
+                  loading={loadingDirectory}
+                  selectedUsers={selectedUsers}
+                  onToggleUser={toggleComposeUser}
                 />
-              </label>
+              </div>
+
+              {selectedUsers.length >= 2 && (
+                <label className="text-field">
+                  <div className="muted">Group name (optional)</div>
+                  <input
+                    type="text"
+                    value={composeSubject}
+                    onChange={(e) => setComposeSubject(e.target.value)}
+                    placeholder="e.g. Weekend hangout, Build team"
+                  />
+                </label>
+              )}
             </>
+          )}
+
+          {broadcastRole && (
+            <label className="text-field">
+              <div className="muted">Subject (optional)</div>
+              <input
+                type="text"
+                value={composeSubject}
+                onChange={(e) => setComposeSubject(e.target.value)}
+                placeholder="Announcement subject"
+              />
+            </label>
           )}
 
           <label className="text-field">
@@ -735,27 +1139,73 @@ export default function MessagesClient({ user, isAdmin }) {
               innerRef={composeBodyRef}
               value={composeBody}
               onChange={setComposeBody}
-              placeholder="Write your message... (Markdown supported). Type @ to mention users."
-              rows={4}
+              placeholder="Write your message... (Markdown supported)"
+              rows={3}
               style={{ resize: 'vertical' }}
             />
           </label>
 
-          {error && (
-            <p style={{ color: '#ff6b6b', fontSize: 13 }}>{error}</p>
-          )}
+          {composeError ? <p className="messages-error" style={{ margin: 0 }}>{composeError}</p> : null}
 
-          <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end' }}>
-            <button type="button" onClick={() => setComposeOpen(false)} className="button" style={{ background: 'rgba(2, 7, 10, 0.6)', color: 'var(--ink)', border: '1px solid rgba(52, 225, 255, 0.3)' }}>
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+            <button type="button" onClick={() => setComposeOpen(false)} className="messages-action-btn">
               Cancel
             </button>
             <button
               type="submit"
               disabled={sending}
-              className="button"
-              style={sending ? { opacity: 0.7 } : {}}
+              className="messages-send-btn"
             >
-              {sending ? 'Sending...' : 'Send'}
+              {sending ? 'Sending...' : 'Send message'}
+            </button>
+          </div>
+        </form>
+      </CreatePostModal>
+
+      {/* Group Settings Modal */}
+      <CreatePostModal
+        isOpen={groupSettingsOpen}
+        onClose={() => setGroupSettingsOpen(false)}
+        title="Group settings"
+        className="messages-compose-modal"
+        maxWidth="480px"
+        maxHeight="88vh"
+        confirmOnUnsavedChanges={false}
+      >
+        <form onSubmit={handleSaveGroupSettings} className="stack" style={{ gap: 14 }}>
+          <label className="text-field">
+            <div className="muted">Group name</div>
+            <input
+              type="text"
+              value={groupSubjectDraft}
+              onChange={(e) => setGroupSubjectDraft(e.target.value)}
+              placeholder="Name this group..."
+            />
+          </label>
+
+          <div className="text-field">
+            <div className="muted">Add members {groupAddUsers.length > 0 ? `(${groupAddUsers.length} selected)` : ''}</div>
+            <MemberPicker
+              members={directoryUsers}
+              recentIds={recentIds}
+              loading={loadingDirectory}
+              selectedUsers={groupAddUsers}
+              excludeIds={currentParticipantIds}
+              onToggleUser={(u) =>
+                setGroupAddUsers((prev) =>
+                  prev.some((x) => x.id === u.id) ? prev.filter((x) => x.id !== u.id) : [...prev, u]
+                )
+              }
+              placeholder="Find members to add..."
+            />
+          </div>
+
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+            <button type="button" onClick={() => setGroupSettingsOpen(false)} className="messages-action-btn">
+              Cancel
+            </button>
+            <button type="submit" disabled={savingGroup} className="messages-send-btn">
+              {savingGroup ? 'Saving...' : 'Save changes'}
             </button>
           </div>
         </form>

@@ -126,10 +126,12 @@ export default function NotificationsMenu({
   const [refreshing, setRefreshing] = useState(false);
   const [filterTab, setFilterTab] = useState('all'); // 'all' | 'unread' | 'social' | 'admin'
   const [confirmClear, setConfirmClear] = useState(false);
-  const hasItems = items && items.length > 0;
   const ADMIN_TYPES = new Set(['admin_signup', 'new_visitor', 'admin_post', 'admin_event', 'broadcast', 'test']);
-  const hasAdminItems = Boolean(items?.some((n) => ADMIN_TYPES.has(n.type)));
-  const filteredItems = (items || []).filter((n) => {
+  // Private message alerts now live in the dedicated Messages icon/inbox.
+  const bellItems = (items || []).filter((n) => n.type !== 'private_message');
+  const hasItems = bellItems.length > 0;
+  const hasAdminItems = Boolean(bellItems.some((n) => ADMIN_TYPES.has(n.type)));
+  const filteredItems = bellItems.filter((n) => {
     if (filterTab === 'unread') return !n.read_at;
     if (filterTab === 'social') return !ADMIN_TYPES.has(n.type);
     if (filterTab === 'admin') return ADMIN_TYPES.has(n.type);
@@ -340,7 +342,7 @@ export default function NotificationsMenu({
           <div className="list" style={{ display: 'flex', flexDirection: 'column', gap: 0, borderRadius: '12px', border: '1px solid rgba(52, 225, 255, 0.24)', overflow: 'hidden', background: 'rgba(2, 5, 10, 0.72)' }}>
             {filteredItems.map((n, index) => {
               const isUnread = !n.read_at;
-              const isLastItem = index === items.length - 1;
+              const isLastItem = index === filteredItems.length - 1;
               let href = '#';
               let label = 'Notification';
               
@@ -378,10 +380,30 @@ export default function NotificationsMenu({
                 label = n.target_id ? `Moderation: ${resolveContentLabel(resolvedTarget, n.target_post_category)} updated` : 'Moderation activity';
               } else if (n.type === 'new_forum_thread' && n.target_type === 'forum_thread') {
                 href = `/lobby/${n.target_id}`;
-                label = `${actor} started a new forum thread`;
-              } else if (n.type === 'new_content' && n.target_type === 'post') {
-                href = resolveContentHref('post', n.target_id, n.target_post_category);
-                label = `${actor} posted in ${postTypeLabel(n.target_post_category || 'post')}`;
+                label = `${actor} started a new thread`;
+              } else if (n.type === 'new_content') {
+                if (n.target_type === 'timeline_update') {
+                  href = `/announcements/${n.target_id}`;
+                  label = `${actor} posted a new announcement`;
+                } else if (n.target_type === 'event') {
+                  href = `/events/${n.target_id}`;
+                  label = `${actor} posted a new event`;
+                } else if (n.target_type === 'music_post') {
+                  href = `/music/${n.target_id}`;
+                  label = `${actor} shared new music`;
+                } else if (n.target_type === 'project') {
+                  href = `/projects/${n.target_id}`;
+                  label = `${actor} posted a new project`;
+                } else if (n.target_type === 'dev_log') {
+                  href = `/devlog/${n.target_id}`;
+                  label = `${actor} posted a new dev log`;
+                } else if (n.target_type === 'forum_thread') {
+                  href = `/lobby/${n.target_id}`;
+                  label = `${actor} started a new thread`;
+                } else {
+                  href = resolveContentHref('post', n.target_id, n.target_post_category);
+                  label = `${actor} posted in ${postTypeLabel(n.target_post_category || 'post')}`;
+                }
               } else if (n.type === 'reply' && n.target_type === 'forum_thread') {
                 href = `/lobby/${n.target_id}`;
                 label = `${actor} replied to a thread`;
@@ -555,7 +577,7 @@ export default function NotificationsMenu({
             type="button"
             onClick={() => {
               onClose?.();
-              router.push('/messages');
+              router.push('/account?tab=account');
             }}
             style={{
               ...panelButtonStyle,
@@ -571,7 +593,7 @@ export default function NotificationsMenu({
               e.currentTarget.style.background = 'rgba(2, 7, 10, 0.45)';
             }}
           >
-            Messages
+            Notification Settings
           </button>
         </div>
         <button 

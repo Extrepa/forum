@@ -5,6 +5,7 @@ import { getSessionUser } from '../../../lib/auth';
 import { isAdminUser } from '../../../lib/admin';
 import { buildImageKey, canUploadImages, getUploadsBucket, isAllowedImage } from '../../../lib/uploads';
 import { isImageUploadsEnabled } from '../../../lib/settings';
+import { notifyUsersOfNewContent } from '../../../lib/siteNotifications';
 
 export async function POST(request) {
   const user = await getSessionUser();
@@ -58,12 +59,25 @@ export async function POST(request) {
     });
   }
 
+  const updateId = crypto.randomUUID();
+  const now = Date.now();
   await db
     .prepare(
       'INSERT INTO timeline_updates (id, author_user_id, title, body, created_at, image_key) VALUES (?, ?, ?, ?, ?, ?)'
     )
-    .bind(crypto.randomUUID(), user.id, title, body, Date.now(), imageKey)
+    .bind(updateId, user.id, title, body, now, imageKey)
     .run();
+
+  await notifyUsersOfNewContent({
+    db,
+    actorUser: user,
+    targetType: 'timeline_update',
+    targetId: updateId,
+    sectionKey: 'announcements',
+    title: title || 'New announcement',
+    requestUrl: request.url,
+    createdAt: now
+  });
 
   return NextResponse.redirect(redirectUrl, 303);
 }

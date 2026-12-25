@@ -99,6 +99,8 @@ export async function POST(request) {
     actorUser: user,
     threadId,
     sectionKey: 'lobby_shitposts',
+    title: finalTitle,
+    requestUrl: request.url,
     createdAt: now
   });
 

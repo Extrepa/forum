@@ -31,7 +31,7 @@ npx wrangler d1 migrations apply errl_forum_db --remote
 npm run db:migrations:list
 ```
 
-## Files (79 files, 0001–0079)
+## Files (85 files, 0001–0085)
 
 | Range | Notes |
 |-------|--------|
@@ -41,6 +41,8 @@ npm run db:migrations:list
 | **0072** | **`0072_noop.sql`** — no-op placeholder between 0071 and 0073. |
 | 0073–0078 | Threading, DM notify prefs, conversation prefs, **`user_activity_log`**. |
 | **0079** | **`0079_add_user_names.sql`** — `first_name` / `last_name` on `users`. |
+| 0080–0084 | Portal state sync, perf indexes/telemetry, password reset & Google OAuth, trash retention & DM soft delete, portal presets. |
+| **0085** | **`0085_messaging_and_notification_overhaul.sql`** — `dm_participants.last_read_at`, `dm_messages.edited_at`, `users.notify_event_invite_enabled`, default notification normalization, DM/notification indexes. |
 
 There is **no** `0072` schema change in history except this placeholder; **0071 → 0073** was a jump in original numbering.
 

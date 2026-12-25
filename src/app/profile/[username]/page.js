@@ -1,4 +1,5 @@
 import Image from 'next/image';
+import Link from 'next/link';
 import { getDb } from '../../../lib/db';
 import { getSessionUser } from '../../../lib/auth';
 import { getStatsForUser } from '../../../lib/stats';
@@ -440,6 +441,31 @@ export default async function ProfilePage({ params }) {
             {showRoleOnProfile && (
               <div className="profile-role-label" style={{ color: roleColor, textShadow: '0 0 10px currentColor', fontSize: '14px', textTransform: 'uppercase', letterSpacing: '0.1em', marginTop: '2px', marginBottom: '12px' }}>
                 {roleLabel}
+              </div>
+            )}
+            {currentUser && !isOwnProfile && (
+              <div style={{ marginBottom: '10px' }}>
+                <Link
+                  href={`/messages?to=${encodeURIComponent(profileUser.username)}`}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '6px 14px',
+                    borderRadius: '999px',
+                    border: '1px solid rgba(52, 225, 255, 0.45)',
+                    background: 'rgba(52, 225, 255, 0.12)',
+                    color: 'var(--ink)',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    textDecoration: 'none'
+                  }}
+                >
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                  </svg>
+                  Message {profileUser.username}
+                </Link>
               </div>
             )}
             {/* Mood/song/player; client fetches profile-extras when server data empty and own profile */}

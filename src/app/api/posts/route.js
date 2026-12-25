@@ -187,7 +187,9 @@ export async function POST(request) {
       actorUser: user,
       targetType: 'post',
       targetId: postId,
-      sectionKey: type,
+      sectionKey: sectionScope === 'nomads' ? 'nomads' : type,
+      title: finalTitle,
+      requestUrl: request.url,
       createdAt: now
     });
 

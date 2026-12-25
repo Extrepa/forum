@@ -4,6 +4,7 @@ import { getUsernameColorIndex, assignUniqueColorsForPage } from '../../lib/user
 import { useUiPrefs } from '../../components/UiPrefsProvider';
 import { getForumStrings } from '../../lib/forum-texts';
 import PostMetaBar from '../../components/PostMetaBar';
+import SectionNotifyBell from '../../components/SectionNotifyBell';
 
 export default function ForumClient({ announcements = [], stickies = [], threads = [], notice, basePath = '/forum' , headerActions}) {
   const { loreEnabled } = useUiPrefs();
@@ -116,7 +117,10 @@ export default function ForumClient({ announcements = [], stickies = [], threads
       <section className="card">
         <div className="section-intro">
           <div className="section-intro__meta">
-            <h2 className="section-title section-intro__title">{strings.cards.general.title}</h2>
+            <div className="section-intro__title-row">
+              <h2 className="section-title section-intro__title">{strings.cards.general.title}</h2>
+              <SectionNotifyBell sectionKeys="lobby_general" label={strings.cards.general.title} />
+            </div>
             <p className="section-intro__desc">{strings.cards.general.description}</p>
           </div>
           {headerActions ? (

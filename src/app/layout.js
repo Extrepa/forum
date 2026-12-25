@@ -84,6 +84,7 @@ export default async function RootLayout({ children }) {
         preferred_username_color_index: user.preferred_username_color_index ?? null,
         profile_mood_text: user.profile_mood_text ?? '',
         profile_mood_emoji: user.profile_mood_emoji ?? '',
+        profile_headline: user.profile_headline ?? '',
       }
     : null;
 

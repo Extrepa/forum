@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getDb } from '../../../../../lib/db';
 import { getSessionUser } from '../../../../../lib/auth';
 import { isAdminUser } from '../../../../../lib/admin';
+import { sendOutboundNotification } from '../../../../../lib/outboundNotifications';
 
 export async function POST(request, { params }) {
   const { id } = await params;
@@ -12,7 +13,7 @@ export async function POST(request, { params }) {
 
   const db = await getDb();
   const event = await db
-    .prepare('SELECT author_user_id FROM events WHERE id = ?')
+    .prepare('SELECT author_user_id, title FROM events WHERE id = ?')
     .bind(id)
     .first();
 
@@ -132,6 +133,23 @@ export async function POST(request, { params }) {
   const finalTargets = newTargets.filter((userId) => !alreadyNotifiedSet.has(userId));
   const now = Date.now();
 
+  let recipientPrefsMap = new Map();
+  if (finalTargets.length > 0) {
+    try {
+      const placeholders = finalTargets.map(() => '?').join(',');
+      const prefsOut = await db
+        .prepare(
+          `SELECT id, email, phone, notify_email_enabled, notify_sms_enabled, notify_event_invite_enabled
+           FROM users WHERE id IN (${placeholders})`
+        )
+        .bind(...finalTargets)
+        .all();
+      recipientPrefsMap = new Map((prefsOut?.results || []).map((r) => [String(r.id), r]));
+    } catch {
+      recipientPrefsMap = new Map();
+    }
+  }
+
   for (const targetUserId of finalTargets) {
     try {
       await db
@@ -144,12 +162,31 @@ export async function POST(request, { params }) {
       // Rollout-safe: event_invites table may not exist yet.
     }
 
-    await db
-      .prepare(
-        'INSERT INTO notifications (id, user_id, actor_user_id, type, target_type, target_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
-      )
-      .bind(crypto.randomUUID(), targetUserId, user.id, 'event_invite', 'event', id, now)
-      .run();
+    const recipient = recipientPrefsMap.get(String(targetUserId));
+    const wantsInviteNotif = recipient ? recipient.notify_event_invite_enabled !== 0 : true;
+    if (wantsInviteNotif) {
+      await db
+        .prepare(
+          'INSERT INTO notifications (id, user_id, actor_user_id, type, target_type, target_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+        )
+        .bind(crypto.randomUUID(), targetUserId, user.id, 'event_invite', 'event', id, now)
+        .run();
+
+      try {
+        await sendOutboundNotification({
+          requestUrl: request.url,
+          recipient: recipient || {},
+          actorUsername: user.username || 'Someone',
+          type: 'event_invite',
+          targetType: 'event',
+          targetId: id,
+          targetTitle: event?.title || null,
+          typeEnabled: true
+        });
+      } catch {
+        // ignore outbound failure
+      }
+    }
   }
 
   return NextResponse.json({
