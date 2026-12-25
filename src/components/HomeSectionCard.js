@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Username from './Username';
-import SectionNotifyBell from './SectionNotifyBell';
 import { getUsernameColorIndex } from '../lib/usernameColor';
 
 export default function HomeSectionCard({
@@ -13,8 +12,6 @@ export default function HomeSectionCard({
   recentActivities,
   recentActivity,
   href,
-  sectionKeys = [],
-  showNotifyBell = false,
   usernameColorMap,
   compactMode = false,
   isExpanded = false,
@@ -35,7 +32,6 @@ export default function HomeSectionCard({
   const nowTs = Date.now();
   const latestActivityTs = Number(recentItems[0]?.createdAt || recentActivity?.createdAt || 0);
   const hasRecentInLast24h = Number.isFinite(latestActivityTs) && latestActivityTs > 0 && (nowTs - latestActivityTs) <= (24 * 60 * 60 * 1000);
-  const hasBell = showNotifyBell && Array.isArray(sectionKeys) && sectionKeys.length > 0;
 
   const renderActivityDescription = (activity) => (
     activity.type === 'reply' || activity.type === 'comment' ? (
@@ -73,7 +69,7 @@ export default function HomeSectionCard({
   if (compactMode) {
     return (
       <article className={`list-item home-section-card home-section-card--compact${isExpanded ? ' is-expanded' : ''}`}>
-        <div className="home-section-card__top home-section-card__top--with-bell">
+        <div className="home-section-card__top">
           <button
             type="button"
             className="home-section-card__toggle"
@@ -102,15 +98,6 @@ export default function HomeSectionCard({
               <span className="home-section-card__chevron" aria-hidden="true">{isExpanded ? '-' : '+'}</span>
             </span>
           </button>
-          {hasBell ? (
-            <SectionNotifyBell
-              sectionKeys={sectionKeys}
-              label={title}
-              size="sm"
-              stopPropagation
-              className="home-section-card__bell"
-            />
-          ) : null}
         </div>
 
         {isExpanded && (
@@ -161,13 +148,12 @@ export default function HomeSectionCard({
           }
         }}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', flexWrap: 'wrap' }}>
-          <strong>{title}</strong>
+        <div className="home-section-card__top">
+          <span className="home-section-card__title-wrap">
+            <span className="home-section-card__title">{title}</span>
+          </span>
           <span className="home-section-card__count-wrap">
             <span className="section-card-count" suppressHydrationWarning>{countLabel}</span>
-            {hasBell ? (
-              <SectionNotifyBell sectionKeys={sectionKeys} label={title} size="sm" stopPropagation />
-            ) : null}
           </span>
         </div>
         <div className="list-meta">{description}</div>
@@ -206,9 +192,6 @@ export default function HomeSectionCard({
         </span>
         <span className="home-section-card__count-wrap">
           <span className="section-card-count" suppressHydrationWarning title={countLabel}>{countLabel}</span>
-          {hasBell ? (
-            <SectionNotifyBell sectionKeys={sectionKeys} label={title} size="sm" stopPropagation />
-          ) : null}
         </span>
       </div>
       <div className="home-section-card__details">

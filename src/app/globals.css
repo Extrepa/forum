@@ -8051,9 +8051,18 @@ span:has(.username) + .status-badge {
   font-style: italic;
 }
 
+.home-section-card {
+  container: section-card / inline-size;
+  min-width: 0;
+}
+
 .home-section-card__top {
   display: flex;
-  align-items: stretch;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  width: 100%;
 }
 
 .home-section-card__toggle {
@@ -8062,8 +8071,9 @@ span:has(.username) + .status-badge {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
+  min-width: 0;
   text-align: left;
   cursor: pointer;
 }
@@ -8075,29 +8085,34 @@ span:has(.username) + .status-badge {
 }
 
 .home-section-card__title-wrap {
+  flex: 1 1 auto;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   min-width: 0;
 }
 
 .home-section-card__headline {
   min-width: 0;
-  display: inline-flex;
+  width: 100%;
+  display: flex;
   align-items: baseline;
-  gap: 3px;
+  gap: 4px;
 }
 
 .home-section-card__title {
   font-weight: 700;
   flex-shrink: 0;
+  line-height: 1.25;
 }
 
 .home-section-card__headline-sep {
   color: var(--muted);
+  flex-shrink: 0;
 }
 
 .home-section-card__headline-description {
   min-width: 0;
+  flex: 1 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -8106,17 +8121,55 @@ span:has(.username) + .status-badge {
   opacity: 0.9;
 }
 
-@media (max-width: 640px) {
+@container section-card (inline-size <= 460px) {
+  .home-section-card__headline {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
   .home-section-card__headline-sep {
     display: none;
+  }
+  .home-section-card__title {
+    flex-shrink: 1;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   .home-section-card__headline-description {
     display: block;
     width: 100%;
     white-space: normal;
-    line-height: 1.25;
-    font-size: 10.5px;
-    opacity: 0.82;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.3;
+    font-size: 11px;
+    opacity: 0.85;
+  }
+}
+
+@media (max-width: 640px) {
+  .home-section-card__headline {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+  .home-section-card__headline-sep {
+    display: none;
+  }
+  .home-section-card__title {
+    flex-shrink: 1;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .home-section-card__headline-description {
+    display: block;
+    width: 100%;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.3;
+    font-size: 11px;
+    opacity: 0.85;
   }
 }
 
@@ -8131,7 +8184,9 @@ span:has(.username) + .status-badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-left: 8px;
+  margin-left: 0;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .home-section-card__status-dot {
@@ -8284,10 +8339,11 @@ span:has(.username) + .status-badge {
   margin-top: 0;
 }
 
-/* Section cards grid: variable height by content, tighter gap on all viewports */
+/* Section cards grid: variable height by content, adapts smoothly without cramped columns */
 .home-sections-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
   align-items: start;
-  gap: 4px;
+  gap: 6px;
 }
 
 .home-section-card--full {
@@ -10185,7 +10241,8 @@ header::before {
   }
 
   .home-sections-list {
-    gap: 2px;
+    grid-template-columns: 1fr;
+    gap: 4px;
   }
 
   .home-section-card--compact {
@@ -12575,7 +12632,7 @@ nav.feed-sort-tabs a.feed-sort-tab.is-active,
 }
 
 .home-welcome-hero__identity {
-  flex: 1 1 220px;
+  flex: 1 1 170px;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -12595,6 +12652,7 @@ nav.feed-sort-tabs a.feed-sort-tab.is-active,
   font-size: clamp(1rem, 2vw, 1.2rem);
   font-weight: 700;
   line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
 .home-welcome-hero__role {
@@ -12929,7 +12987,7 @@ nav.feed-sort-tabs a.feed-sort-tab.is-active,
 }
 
 .home-recent-preview__main {
-  flex: 1 1 200px;
+  flex: 1 1 0;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -12940,6 +12998,7 @@ nav.feed-sort-tabs a.feed-sort-tab.is-active,
   font-size: 14px;
   font-weight: 700;
   color: var(--errl-accent-3, #f5ffb7);
+  overflow-wrap: anywhere;
   transition: opacity 0.14s ease;
 }
 
@@ -12965,6 +13024,7 @@ nav.feed-sort-tabs a.feed-sort-tab.is-active,
   margin: 2px 0 0;
   font-size: 12.5px;
   color: rgba(230, 244, 255, 0.8);
+  overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -13019,6 +13079,14 @@ nav.feed-sort-tabs a.feed-sort-tab.is-active,
     right: 0;
     left: auto;
     min-width: 180px;
+  }
+}
+
+@media (max-width: 520px) {
+  .home-welcome-hero__actions {
+    width: 100%;
+    margin-left: 0;
+    justify-content: flex-start;
   }
 }
 
@@ -15539,6 +15607,7 @@ a.guest-pulse-pill:hover {
   font-size: 12.5px;
   line-height: 1.3;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .home-welcome-hero__vibe-item {
@@ -15559,6 +15628,7 @@ a.guest-pulse-pill:hover {
 
 .home-welcome-hero__headline {
   color: rgba(230, 244, 255, 0.88);
+  overflow-wrap: anywhere;
 }
 
 .home-welcome-hero__vibe-sep {
@@ -15894,6 +15964,15 @@ a.guest-pulse-pill:hover {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 4px 10px;
     flex: 1 1 180px;
+  }
+  main .section-notify-bell,
+  main .home-vibe-edit-btn,
+  main .home-quick-link,
+  main .home-actions-menu__trigger,
+  main .home-stats-mode-pill,
+  main .home-mood-popover button {
+    width: auto;
+    justify-self: auto;
   }
 }
 
@@ -19250,28 +19329,6 @@ html[data-ui-color-mode='2'] .errl-default-dot {
 .section-notify-bell:focus-visible {
   outline: 2px solid rgba(52, 225, 255, 0.65);
   outline-offset: 2px;
-}
-
-.home-section-card__top--with-bell {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.home-section-card__top--with-bell .home-section-card__toggle {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.home-section-card__count-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.home-section-card__bell {
-  flex-shrink: 0;
 }
 
 /* Header split icons: Messages link + Notifications bell */

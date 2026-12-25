@@ -5,7 +5,7 @@ Summary of the combined changes shipped on `feat/messaging-notifications-overhau
 ## 1. Header Browse Preview & User Mini Menu
 - **Files:** `src/app/layout.js`, `src/components/SiteHeader.js`, `src/app/globals.css`
 - Added desktop hover Browse preview panel covering Forum Rooms + Errl Portal links, inline search toggle with instant results, and full-panel drawer trigger.
-- Replaced the legacy kebab menu with an Account Overview mini-menu displaying avatar, colored handle, role badge, mood/headline (`profile_headline` passed from `layout.js`), quick action chips (`Profile`, `Messages`, `Edit Avatar`, `Edit Errl`), FX & Style summary, and Admin/Vault links.
+- Replaced the legacy kebab menu with a compacted Account Overview mini-menu displaying avatar, colored handle, role badge, mood/headline (`profile_headline` passed from `layout.js`), a 5-item account list (`View Profile`, `Messages`, `Edit Profile`, `Edit Avatar`, `Edit Account`), a collapsible native `<details>`/`<summary>` **Admin & Vault** disclosure (`Admin Panel`, `Mod Queue`, `Element Vault ↗`; single `Element Vault ↗` row for Drip Nomads), and a slim footer (`Changelog`, `Sign out`) — without `FX & Style` or quick-action pill clusters.
 
 ## 2. Messaging System Overhaul
 - **Files:** `src/app/messages/page.js`, `src/components/MessagesClient.js`, `src/app/api/messages/**`, `src/lib/roles.js`, `src/components/UserPopover.js`, `src/app/profile/[username]/page.js`, `src/app/globals.css`
@@ -27,7 +27,14 @@ Summary of the combined changes shipped on `feat/messaging-notifications-overhau
 - Preserved `unreadCount` and `items` on `GET /api/notifications` for `errl.wtf` cross-site compatibility.
 
 ## 4. Compact Section Notification Bells
-- **Files:** `src/components/SectionNotifyBell.js`, `src/app/api/notifications/section-subscribe/route.js`, `src/lib/notificationSections.js`, `src/lib/siteNotifications.js`, `src/lib/outboundNotifications.js`, all 16 section client components, `src/components/HomeSectionCard.js`, `src/components/HomeSectionsList.js`, `src/app/page.js`, and all post-creation API routes (`timeline`, `events`, `music/posts`, `projects`, `devlog`, `posts`, `threads`, `shitposts`)
+- **Files:** `src/components/SectionNotifyBell.js`, `src/app/api/notifications/section-subscribe/route.js`, `src/lib/notificationSections.js`, `src/lib/siteNotifications.js`, `src/lib/outboundNotifications.js`, all 16 section client components, and all post-creation API routes (`timeline`, `events`, `music/posts`, `projects`, `devlog`, `posts`, `threads`, `shitposts`)
 - Added a compact Like-button-styled bell toggle (`SectionNotifyBell`) backed by a shared single-request client store and `errl:section-subs-updated` event.
-- Placed the bell on every section header (`.section-intro__title-row`) and on Home section cards (as a sibling element, never nested inside `<button>` or `<a>`).
+- Placed the bell on every individual section header (`.section-intro__title-row`). Bells are intentionally omitted from Home section cards to keep the landing view compact and readable on narrow viewports.
 - Wired `notifyUsersOfNewContent` across every content-creation route, strictly gating `nomads` notifications to Drip Nomads and Admins.
+
+## 5. Home Responsive Layout & Section Cards
+- **Files:** `src/app/page.js`, `src/components/HomeSectionsList.js`, `src/components/HomeSectionCard.js`, `src/app/account/AccountSettings.js`, `src/app/globals.css`, `src/lib/notificationSections.js`
+- Removed `SectionNotifyBell` from Home section cards (and cleaned up obsolete `.home-section-card__top--with-bell` / `.home-section-card__bell` CSS rules and Home-specific helper copy in `AccountSettings.js`).
+- Added container-query (`container: section-card / inline-size` at `<= 460px`) and mobile (`<= 640px`) title/description stacking on `.home-section-card`, plus intrinsic `repeat(auto-fit, minmax(min(100%, 340px), 1fr))` grid tracks on `.home-sections-list` so intermediate tablet widths don't squeeze two cramped columns.
+- Added explicit `@media (max-width: 640px)` `width: auto; justify-self: auto;` overrides for compact inline buttons (`main .section-notify-bell`, `main .home-vibe-edit-btn`, `main .home-quick-link`, `main .home-actions-menu__trigger`, `main .home-stats-mode-pill`, `main .home-mood-popover button`) so the global `main button { width: 100%; }` rule cannot stretch them or crush flex siblings.
+- Hardened narrow-viewport wrapping on `HomeWelcomeHero` and `HomeRecentPreview` (`flex: 1 1 170px` on identity, `flex: 1 1 0; min-width: 0` on recent-preview main, `overflow-wrap: anywhere` on titles/mood/status/excerpts, and wrapped hero actions below `520px`).

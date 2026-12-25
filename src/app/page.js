@@ -11,7 +11,6 @@ import HomeSectionsList from '../components/HomeSectionsList';
 import HomeWelcomeHero from '../components/HomeWelcomeHero';
 import Username from '../components/Username';
 import { selectHomeLatestPosts } from '../lib/homeLatestPosts';
-import { getSectionKeysForHref } from '../lib/notificationSections';
 
 export const dynamic = 'force-dynamic';
 
@@ -1365,9 +1364,6 @@ export default async function HomePage({ searchParams }) {
 
   // Sort sections alphabetically by title
   sections.sort((a, b) => a.title.localeCompare(b.title));
-  sections.forEach((section) => {
-    section.sectionKeys = getSectionKeysForHref(section.href);
-  });
 
   // Derive up to 3 recent posts for the collapsible Home preview:
   // shows up to 3 distinct posts created or active (replied/commented) within 24 hours,
@@ -1544,7 +1540,6 @@ export default async function HomePage({ searchParams }) {
             <HomeSectionsList
               sections={sections}
               usernameColorMap={usernameColorMap}
-              showNotifyBell={hasUsername}
             />
           </section>
         </>

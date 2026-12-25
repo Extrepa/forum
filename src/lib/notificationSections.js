@@ -1,6 +1,6 @@
 /**
  * Section/thread-type keys for "new content" notification preferences.
- * Used by SectionNotifyBell, Home cards, Account settings UI, and notification sending.
+ * Used by SectionNotifyBell, Account settings UI, and notification sending.
  * Keys match: lobby thread types (is_shitpost), core content sections, and post types (posts.type).
  */
 export const NEW_CONTENT_SECTION_KEYS = {

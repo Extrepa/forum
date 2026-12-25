@@ -5,7 +5,7 @@ import HomeSectionCard from './HomeSectionCard';
 
 const MOBILE_BREAKPOINT = 640;
 
-export default function HomeSectionsList({ sections, usernameColorMap, showNotifyBell = false }) {
+export default function HomeSectionsList({ sections, usernameColorMap }) {
   const [isMobile, setIsMobile] = useState(false);
   const [expandedHref, setExpandedHref] = useState(null);
 
@@ -36,8 +36,6 @@ export default function HomeSectionsList({ sections, usernameColorMap, showNotif
           recentActivities={section.recentActivities}
           recentActivity={section.recentActivity}
           href={section.href}
-          sectionKeys={section.sectionKeys}
-          showNotifyBell={showNotifyBell}
           usernameColorMap={usernameColorMap}
           compactMode={isMobile}
           isExpanded={expandedHref === section.href}

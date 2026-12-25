@@ -498,7 +498,7 @@ function NotificationsEditor({ user, draft, setDraft, validation, saving, onSave
             )}
           </div>
           <div className="muted" style={{ fontSize: '12px', marginBottom: '6px' }}>
-            Synced with the bell icon on each section page and Home card.
+            Synced with the bell icon on each section page.
           </div>
           <Divider />
 
