@@ -123,7 +123,6 @@ function buildSnapshot({
   uiBorderColor,
   uiInvertColors,
   avatarFrameMode,
-  defaultLandingPage,
 }) {
   let portalFxEnabled = true;
   let borderFxMode = 'off';
@@ -153,7 +152,6 @@ function buildSnapshot({
     headerSnakeEnabled,
     borderFxOpts,
     backdropFx,
-    defaultLandingPage: defaultLandingPage || 'feed',
   };
 }
 
@@ -168,7 +166,6 @@ function getDirtyKeys(draft, saved) {
   if (Boolean(draft.headerSnakeEnabled) !== Boolean(saved.headerSnakeEnabled)) keys.push('headerSnakeEnabled');
   if (!shallowEqualObj(draft.borderFxOpts, saved.borderFxOpts)) keys.push('borderFxOpts');
   if (!shallowEqualObj(draft.backdropFx, saved.backdropFx)) keys.push('backdropFx');
-  if ((draft.defaultLandingPage || 'feed') !== (saved.defaultLandingPage || 'feed')) keys.push('defaultLandingPage');
   return keys;
 }
 
@@ -194,7 +191,6 @@ function isAmbientDefault(snap) {
 export default function ForumStyleControls({
   user = null,
   mode = 'full',
-  onLandingSaved = null,
   controllerRef = null,
   onDirtyChange = null,
   hideSaveBar = false,
@@ -211,15 +207,12 @@ export default function ForumStyleControls({
     setAvatarFrameMode,
   } = useUiPrefs();
 
-  const defaultLandingPage = user?.defaultLandingPage || user?.default_landing_page || 'feed';
-
   const [savedSnapshot, setSavedSnapshot] = useState(() =>
     buildSnapshot({
       uiColorMode,
       uiBorderColor,
       uiInvertColors,
       avatarFrameMode,
-      defaultLandingPage,
     }),
   );
   const [draft, setDraft] = useState(() =>
@@ -228,7 +221,6 @@ export default function ForumStyleControls({
       uiBorderColor,
       uiInvertColors,
       avatarFrameMode,
-      defaultLandingPage,
     }),
   );
   const [customNeonHexInput, setCustomNeonHexInput] = useState(normalizeHexColor(uiBorderColor));
@@ -253,7 +245,6 @@ export default function ForumStyleControls({
         uiBorderColor,
         uiInvertColors,
         avatarFrameMode,
-        defaultLandingPage,
       });
       setSavedSnapshot(next);
       setDraft(next);
@@ -275,7 +266,7 @@ export default function ForumStyleControls({
       window.removeEventListener('storage', syncFromStorage);
       window.removeEventListener('storage', syncPresets);
     };
-  }, [uiColorMode, uiBorderColor, uiInvertColors, avatarFrameMode, defaultLandingPage]);
+  }, [uiColorMode, uiBorderColor, uiInvertColors, avatarFrameMode]);
 
   // Clear in-memory preview overrides on unmount so unsaved edits never leak across routes
   useEffect(() => () => {
@@ -381,10 +372,6 @@ export default function ForumStyleControls({
       headerSnakeEnabled: true,
       borderFxOpts: { ...prev.borderFxOpts, snakeHead: nextHead },
     }));
-  };
-
-  const handleLandingChange = (nextLanding) => {
-    updateDraft({ defaultLandingPage: nextLanding }, { preview: false });
   };
 
   const handleApplyPreset = (presetId) => {
@@ -501,20 +488,6 @@ export default function ForumStyleControls({
         setUiInvertColors(Boolean(draft.invertColors));
       }
 
-      if (isFull && user && draft.defaultLandingPage !== savedSnapshot.defaultLandingPage) {
-        const res = await fetch('/api/auth/landing-pref', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ landingPage: draft.defaultLandingPage }),
-        });
-        if (!res.ok) {
-          throw new Error('Could not save landing page.');
-        }
-        if (typeof onLandingSaved === 'function') {
-          await onLandingSaved();
-        }
-      }
-
       if (draft.avatarFrameMode !== savedSnapshot.avatarFrameMode) {
         setAvatarFrameMode(draft.avatarFrameMode);
       }
@@ -576,15 +549,12 @@ export default function ForumStyleControls({
     }
   }, [
     draft,
-    isFull,
-    onLandingSaved,
     savedSnapshot,
     setAvatarFrameMode,
     setUiBorderColor,
     setUiColorMode,
     setUiInvertColors,
     showNotice,
-    user,
   ]);
 
   const discardChanges = useCallback(() => {
@@ -614,7 +584,6 @@ export default function ForumStyleControls({
     headerSnakeEnabled: draftHeaderSnakeEnabled,
     borderFxOpts: draftBorderFxOpts,
     backdropFx: draftBackdropFx,
-    defaultLandingPage: draftLandingPage,
   } = draft;
 
   const activeBorderPaused =
@@ -678,6 +647,81 @@ export default function ForumStyleControls({
           : 'var(--role-user)';
 
   const idPrefix = isFull ? 'studio' : 'quick-studio';
+
+  const presetsControls = (
+    <>
+      <div className="errl-studio-presets-bar">
+        <select
+          className="errl-studio-select"
+          aria-label="Saved styles"
+          value={selectedPresetId}
+          onChange={(e) => handleApplyPreset(e.target.value)}
+        >
+          <option value="">
+            {savedPresets.length > 0 ? 'Saved styles…' : 'No saved styles yet'}
+          </option>
+          {savedPresets.map((preset) => (
+            <option key={preset.id} value={preset.id}>{preset.name}</option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className="errl-studio-reset-btn"
+          onClick={() => {
+            setSaveFormOpen((v) => !v);
+            setPresetNameInput('');
+          }}
+        >
+          + Preset
+        </button>
+        {selectedPresetId ? (
+          <button
+            type="button"
+            className="errl-studio-reset-btn errl-studio-reset-btn--danger"
+            onClick={handleDeletePreset}
+            title="Delete selected preset"
+          >
+            Delete
+          </button>
+        ) : null}
+        {!isFull ? (
+          <button
+            type="button"
+            className="errl-studio-reset-btn"
+            onClick={handleReset}
+            title="Preview Ambient with no border FX"
+          >
+            Reset
+          </button>
+        ) : null}
+      </div>
+
+      {saveFormOpen ? (
+        <form className="errl-studio-preset-save-form" onSubmit={handleSavePresetSubmit}>
+          <input
+            type="text"
+            className="errl-studio-select errl-studio-preset-input"
+            maxLength={32}
+            value={presetNameInput}
+            onChange={(e) => setPresetNameInput(e.target.value)}
+            placeholder="Name this style preset…"
+            aria-label="Style preset name"
+            autoFocus
+          />
+          <button type="submit" className="errl-fx-play-btn is-playing">
+            Save
+          </button>
+          <button
+            type="button"
+            className="errl-studio-reset-btn"
+            onClick={() => setSaveFormOpen(false)}
+          >
+            Cancel
+          </button>
+        </form>
+      ) : null}
+    </>
+  );
 
   return (
     <div className={`errl-studio-controls${isFull ? '' : ' errl-studio-quick'}`}>
@@ -778,78 +822,6 @@ export default function ForumStyleControls({
       ) : null}
 
       <div className="errl-studio-section">
-        {/* SAVED STYLES BAR (single compact row, available in both full & quick) */}
-        <div className="errl-studio-presets-bar">
-          <select
-            className="errl-studio-select"
-            aria-label="Saved styles"
-            value={selectedPresetId}
-            onChange={(e) => handleApplyPreset(e.target.value)}
-          >
-            <option value="">
-              {savedPresets.length > 0 ? 'Saved styles…' : 'No saved styles yet'}
-            </option>
-            {savedPresets.map((preset) => (
-              <option key={preset.id} value={preset.id}>{preset.name}</option>
-            ))}
-          </select>
-          <button
-            type="button"
-            className="errl-studio-reset-btn"
-            onClick={() => {
-              setSaveFormOpen((v) => !v);
-              setPresetNameInput('');
-            }}
-          >
-            + Preset
-          </button>
-          {selectedPresetId ? (
-            <button
-              type="button"
-              className="errl-studio-reset-btn errl-studio-reset-btn--danger"
-              onClick={handleDeletePreset}
-              title="Delete selected preset"
-            >
-              Delete
-            </button>
-          ) : null}
-          {!isFull ? (
-            <button
-              type="button"
-              className="errl-studio-reset-btn"
-              onClick={handleReset}
-              title="Preview Ambient with no border FX"
-            >
-              Reset
-            </button>
-          ) : null}
-        </div>
-
-        {saveFormOpen ? (
-          <form className="errl-studio-preset-save-form" onSubmit={handleSavePresetSubmit}>
-            <input
-              type="text"
-              className="errl-studio-select errl-studio-preset-input"
-              maxLength={32}
-              value={presetNameInput}
-              onChange={(e) => setPresetNameInput(e.target.value)}
-              placeholder="Name this style preset…"
-              aria-label="Style preset name"
-              autoFocus
-            />
-            <button type="submit" className="errl-fx-play-btn is-playing">
-              Save
-            </button>
-            <button
-              type="button"
-              className="errl-studio-reset-btn"
-              onClick={() => setSaveFormOpen(false)}
-            >
-              Cancel
-            </button>
-          </form>
-        ) : null}
-
         {/* COLOR MODE */}
         <div className="errl-studio-field">
           <span>Color mode</span>
@@ -1158,20 +1130,8 @@ export default function ForumStyleControls({
           />
         </div>
 
-        {/* BASIC DROPDOWN (full mode only) */}
-        {isFull && user ? (
-          <label className="errl-studio-field">
-            <span>Default landing page</span>
-            <select
-              className="errl-studio-select"
-              value={draftLandingPage}
-              onChange={(e) => handleLandingChange(e.target.value)}
-            >
-              <option value="feed">Feed (Default)</option>
-              <option value="home">Home</option>
-            </select>
-          </label>
-        ) : null}
+        {/* SAVED STYLES BAR (quick mode bottom) */}
+        {!isFull ? presetsControls : null}
       </div>
 
       {/* ADVANCED ACCORDIONS (full mode only — closed by default) */}
@@ -1368,6 +1328,12 @@ export default function ForumStyleControls({
                 </div>
               </div>
             </StudioAccordion>
+          </div>
+
+          <div className="errl-studio-divider" />
+          <div className="errl-studio-field">
+            <span>Saved styles</span>
+            {presetsControls}
           </div>
         </>
       ) : null}

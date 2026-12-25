@@ -17971,6 +17971,9 @@ html[data-avatar-frame-mode="minimal"] .header-avatar-btn {
 
 /* Sign-out footer card (cosmic-teal Errl glass) */
 .errl-signout-card {
+  margin-top: 20px;
+  display: flex;
+  justify-content: center;
   border-radius: 16px;
   border: 1px solid rgba(22, 58, 74, 0.72);
   background: rgba(4, 16, 23, 0.76);
@@ -17979,6 +17982,7 @@ html[data-avatar-frame-mode="minimal"] .header-avatar-btn {
 
 .errl-signout-btn {
   width: 100%;
+  max-width: 360px;
   border-radius: 999px;
   padding: 11px;
   font-family: inherit;
