@@ -304,6 +304,5 @@ git pull
 ## Related Documentation
 
 - [Workflow Rules](Workflow-Rules.md) - Enforced rules and guidelines
-- [GitHub Setup](GitHub-Setup.md) - GitHub branch protection setup
 - [Quick Reference](Quick-Reference.md) - Quick command reference
 - [GitHub-Cloudflare Workflow](Errl-Forum_GitHub-Cloudflare-Workflow.md) - Original workflow documentation

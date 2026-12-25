@@ -368,4 +368,3 @@ git push
 
 - [Development Workflow](Development-Workflow.md) - Complete workflow guide
 - [Workflow Rules](Workflow-Rules.md) - Enforced rules and guidelines
-- [GitHub Setup](GitHub-Setup.md) - GitHub branch protection setup

@@ -236,5 +236,4 @@ If you're unsure about a rule:
 ## Related Documentation
 
 - [Development Workflow](Development-Workflow.md) - Complete workflow guide
-- [GitHub Setup](GitHub-Setup.md) - GitHub branch protection setup
 - [Quick Reference](Quick-Reference.md) - Quick command reference

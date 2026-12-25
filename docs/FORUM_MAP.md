@@ -1,0 +1,67 @@
+# Errl Forum — Route & Component Map (`FORUM_MAP.md`)
+
+**Last updated:** 2026-12-25
+Jump directly to the exact page, component, API, and helper files for any Forum surface.
+
+---
+
+## 1. Shell, Header, Browse & Backdrop
+
+| Surface | Pages / Components | Lib / Styles |
+|---------|--------------------|--------------|
+| **Root Layout & Providers** | `src/app/layout.js`, `src/components/UiPrefsProvider.js`, `src/components/BoomboxPrefsProvider.js` | `src/app/globals.css`, `src/lib/stylePreviewBus.js` |
+| **Site Header, Browse & User Mini-Menu** | `src/components/SiteHeader.js`, `src/components/NavLinks.js`, `src/components/ForumBrowsePulse.js`, `src/components/HeaderAccountButton.js` | `src/lib/anchoredPopover.js` |
+| **Backdrop & Rising Bubbles** | `src/components/PortalBackdrop.js` | `src/lib/backdropFxPrefs.js`, `src/lib/moodThemes.js` |
+| **Border FX & Header Bubble Snake** | `src/components/ForumBorderFxHost.js`, `src/components/CompactFxControls.js` | `src/lib/fxIntensityPresets.js` |
+| **Errl Boombox** | `src/components/boombox/*` | `src/components/boombox/storage.js` |
+
+---
+
+## 2. Home, Feed, Search & Community Rooms
+
+| Surface | Routes (`src/app/...`) | Key Components / Lib |
+|---------|------------------------|----------------------|
+| **Home & Welcome Hero** | `src/app/page.js` | `HomeWelcomeHero.js`, `HomeSectionCard.js`, `HomeSectionsList.js`, `HomeRecentFeed.js`, `HomeStats.js`, `src/lib/homeLatestPosts.js` |
+| **Feed & Search** | `src/app/feed/page.js`, `src/app/search/page.js` | `FeedSortMenu.js`, `Pagination.js`, `src/app/api/search/route.js` |
+| **Core Rooms** | `announcements/`, `timeline/`, `forum/`, `lobby/`, `events/`, `music/`, `projects/`, `devlog/` | `GenericPostForm.js`, `PostForm.js`, `ProjectForm.js`, `DevLogForm.js`, `MusicPostForm.js`, `EventRSVP.js`, `ThreadedCommentsSection.js` |
+| **Culture & Niche Rooms** | `art/`, `nostalgia/`, `art-nostalgia/`, `lore/`, `memories/`, `lore-memories/`, `bugs/`, `rant/`, `bugs-rant/`, `shitposts/`, `nomads/` | `NomadContentComposer.js`, `src/lib/contentTypes.js`, `src/lib/visibility.js` |
+| **Composer, Media & Trash** | `src/app/api/media/**`, `src/app/api/markdown/**` | `ComposerBody.js`, `MarkdownUploader.js`, `PostImageLightbox.js`, `src/lib/markdown.js`, `src/lib/inlineImages.js`, `src/lib/postDrafts.js`, `src/lib/uploads.js`, `src/lib/trash.js` |
+
+---
+
+## 3. Messaging, Notifications & Section Bells
+
+| Surface | Routes / Pages | Components / Lib |
+|---------|----------------|------------------|
+| **Direct & Group Messages** | `src/app/messages/page.js`, `src/app/api/messages/**` | `MessagesClient.js`, `UserPopover.js` |
+| **Notifications Menu** | `src/app/api/notifications/**` | `NotificationsBell.js`, `NotificationsMenu.js`, `NotificationsLogoTrigger.js`, `src/lib/siteNotifications.js`, `src/lib/outboundNotifications.js`, `src/lib/notificationCleanup.js` |
+| **Per-Section Alert Bells** | `src/app/api/notifications/section-subscribe/route.js` | `SectionNotifyBell.js`, `src/lib/notificationSections.js` |
+
+---
+
+## 4. Accounts, Profiles, Theme Studio & Avatar Studio
+
+| Surface | Routes / Pages | Components / Lib |
+|---------|----------------|------------------|
+| **Auth, OAuth & Reset** | `src/app/api/auth/**`, `src/app/api/claim/**` | `ClaimUsernameForm.js`, `src/lib/auth.js`, `src/lib/session.js`, `src/lib/passwords.js`, `src/lib/authTokens.js`, `src/lib/cors.js`, `src/lib/roles.js` |
+| **Account Tabs & Settings** | `src/app/account/page.js`, `src/app/account/AccountTabsClient.js`, `src/app/account/AccountSettings.js` | `src/components/ForumStyleControls.js`, `src/lib/studioPresets.js`, `src/lib/stylePreviewBus.js` |
+| **Avatar Studio** | `src/app/account/page.js`, `src/app/api/account/avatar/route.js`, `src/app/api/media/**` | `AvatarCustomizer.js`, `AvatarImage.js`, `ErrlFaceSvg.js`, `ProfileAvatarHero.js`, `src/lib/media.js` |
+| **Public Profile** | `src/app/profile/[username]/page.js` | `ProfileTabsClient.js`, `ProfileMoodSongBlock.js`, `ProfileSongPlayer.js`, `Username.js`, `src/lib/usernameColor.js` |
+
+---
+
+## 5. Admin, Telemetry & Portal Bridge
+
+| Surface | Routes / Pages | Components / Lib |
+|---------|----------------|------------------|
+| **Admin Console** | `src/app/admin/page.js`, `src/app/admin/moderation/page.js`, `src/app/admin/backups/page.js`, `src/app/api/admin/**` | `AdminConsole.js`, `AdminControlsBar.js`, `AdminStatCard.js`, `src/lib/admin.js`, `src/lib/adminNotifications.js`, `src/lib/audit.js` |
+| **Telemetry & Stats** | `src/app/api/telemetry/**`, `src/app/api/public/pulse/route.js` | `ActiveTimeTracker.js`, `ClickTracker.js`, `ViewTracker.js`, `ThreadViewTracker.js`, `src/lib/stats.js` |
+| **Portal Cloud Sync** | `src/app/api/account/portal-state/route.js`, `src/app/api/portal/presets/route.js` | `src/lib/cors.js`, `src/lib/session.js`, `src/lib/db.js` |
+
+---
+
+## Related Docs
+
+- [PROJECT_STATUS.md](./PROJECT_STATUS.md)
+- [04-Migrations/MIGRATION_ORDER.md](./04-Migrations/MIGRATION_ORDER.md)
+- [Guide.md](./Guide.md)

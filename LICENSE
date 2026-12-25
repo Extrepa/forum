@@ -1,0 +1,27 @@
+Copyright (c) Extrepa (Chriss). All rights reserved.
+
+This repository is publicly viewable on GitHub solely for hosting, deployment,
+and reference purposes. Making it publicly viewable does NOT make it open source
+and does NOT grant any license to use, copy, modify, merge, publish, distribute,
+sublicense, sell, mint, republish as your own, or use for AI/ML model training
+any original material contained herein.
+
+Protected Original Material includes, without limitation:
+- The Errl character, face, avatar artwork, designs, graphics, and imagery
+- Original lore, UI copy, forum text packs, and creative concepts
+- Custom tools, interfaces, visual effects, and original source code created
+  specifically for Errl Forum (forum.errl.wtf)
+
+What is NOT covered by this notice:
+- Third-party open-source packages and libraries remain the property of their
+  respective copyright holders and are governed by their own licenses (see
+  package.json and package-lock.json).
+
+Requesting Permission:
+If you would like to reuse, remix, adapt, or feature any part of Errl or this
+project, please ask first:
+- GitHub: https://github.com/Extrepa
+- Portal: https://errl.wtf/
+- Forum:  https://forum.errl.wtf/
+
+Unauthorized copying, redistribution, or commercial use is prohibited.

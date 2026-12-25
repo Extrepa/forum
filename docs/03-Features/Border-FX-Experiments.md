@@ -1,6 +1,6 @@
 # Experimental Border FX & Theme Studio (Forum)
 
-> **Status:** Live on `feat/account-ui-studio-overhaul` (zero DB migrations). **Defaults:** Rainbow (`0`) + Glow avatar frame + Forum backdrop/bubbles ON + Header Bubble Snake ON (`auto` head, `60m Fill`, `0.2×` speed) + **Border FX Off**.
+> **Status:** Live on `main` (zero DB migrations). **Defaults:** Rainbow (`0`) + Glow avatar frame + Forum backdrop/bubbles ON + Header Bubble Snake ON (`auto` head, `60m Fill`, `0.2×` speed) + **Border FX Off**.
 > **Origin:** Border experiments adapted from the 7 standalone prototypes in `Border Examples/`.
 
 ## Architecture & Reusable Component
@@ -56,4 +56,4 @@ All Forum UI & FX controls live in the reusable **`src/components/ForumStyleCont
 - `src/app/globals.css` — canvas snake head/layer styles, sticky save bar, native leave dialog, idle animation cleanup (active/hover/focus chips, compositor-only Static pulse)
 
 ## Companion Portal Implementation (`errl-portal`)
-All 5 effects (Diffraction, Gradient Jumper, Static Noise, Bubble Snake SVG, Audio Wave SVG) are also wired as an opt-in **Border FX (Experiment)** accordion inside the Errl Phone's **HUD** tab (`src/apps/landing/scripts/phone-border-fx.mjs`).
+All 5 effects (Diffraction, Gradient Jumper, Static Noise, Bubble Snake SVG, Audio Wave SVG) are also wired as an opt-in **Border FX (Experiment)** accordion inside the Errl Phone's **HUD** tab on [Extrepa/errl-portal](https://github.com/Extrepa/errl-portal) (`src/apps/landing/scripts/phone-border-fx.mjs`).

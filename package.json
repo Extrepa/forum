@@ -7,6 +7,7 @@
     "build:cf": "opennextjs-cloudflare build",
     "start": "next start",
     "lint": "eslint .",
+    "docs:check-links": "node tools/check-doc-links.mjs",
     "preview": "wrangler dev",
     "deploy:preview": "./deploy.sh --preview",
     "deploy": "wrangler deploy --env=\"\"",

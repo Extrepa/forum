@@ -75,3 +75,17 @@ Use the **Undo** button or right-click to find the piece in the settings panel a
 
 ### Image import looks weird?
 Imported images use a default scale of 0.5. Use the **SCALE** slider in the settings panel to adjust it.
+
+---
+
+## Avatar Studio Layout & Edit Avatar Updates (Dec 2026)
+
+- **Dedicated `.avatar-studio*` grid layout (`src/app/globals.css`):** Detached from `.card` so global `.card` rules (`height: auto !important`, `overflow: visible !important`, `isolation: isolate`) do not break fullscreen, scrolling, or stacking.
+- **Topbar above stage:** `⟲`, `⟳`, `Split`, `⤢ Full` / `✕ Exit`, and `?` sit in `.avatar-studio__topbar` above the SVG stage.
+- **Corner mini preview (no label):** Compact circular badge in the bottom-right corner of `.avatar-studio__stage` without blocking `Mouth` or action buttons.
+- **Tap section to open Split:** Unified `isSplitOpen` + `selectedLayerId` state. Clicking or tapping any avatar section opens/switches Split instead of closing it; dragging eyes/mouth continues to work smoothly while Split is open.
+- **Mobile split window:** On `≤ 680px`, `.avatar-studio.is-split` uses a viewport-fitted stacked split (`height: min(80dvh, 640px)`) with a compact stage, region pills, scrollable inspector, and pinned action bar. Desktop and short landscape viewports keep the 2-column side-by-side split.
+- **Portaled Fullscreen:** Renders via `createPortal` into `document.body` (`.avatar-studio-portal`, `z-index: 14500`, safe-area padding) with body scroll lock and `Escape` order: Help → Split → Fullscreen.
+- **6×2 palette grid & clean inspector:** Swatch grid with spectrum picker in cell 12 and readable region titles (`Face`, `Left Eye`, `Right Eye`, `Mouth`). Preserves `buildExportSvgPayload()` (`1024×1024`, gzip-capable) for `errl-design-sync.mjs` compatibility with `errl.wtf`.
+- **Avatar border color picker (`Glow` / `Ring`):** Inside `AvatarFramePicker` (`src/components/CompactFxControls.js`) with **Match username** (default), the 8 curated forum username swatches, and an optional custom color swatch (`localStorage.errl_avatar_frame_color_v1`). `--avatar-frame-color` applies strictly to avatar rings/glows while usernames stay on the 8-color curated palette (+ Auto).
+- **Edit Avatar draft guard & unified footer save bar:** `<AvatarCustomizer />` sits directly beneath `.account-avatar-summary` in `AccountTabsClient.js` with live draft preview (`stylePreviewBus`), explicit Save/Discard, accurate dirty tracking (`saveRef`), sticky bottom `.errl-account-footer` confirmation bar, and a native `<dialog>` unsaved-changes leave guard across `beforeunload`, links, tabs, subtabs, and closing the editor.

@@ -5,8 +5,8 @@ For cross-site sync with the main portal (`errl.wtf`), also read `../AGENTS.md`.
 
 ## Read First
 
-1. `README.md` and `docs/Guide.md` — stack, local setup, Cloudflare bindings
-2. `docs/Workflow-Rules.md` — enforced branch, build, and deploy rules
+1. `README.md`, `docs/PROJECT_STATUS.md`, and `docs/FORUM_MAP.md` — live routes, feature overview, code map, and cross-site contracts
+2. `docs/Guide.md` and `docs/Workflow-Rules.md` — setup, Cloudflare bindings, and enforced branch/build/deploy rules
 3. `docs/04-Migrations/MIGRATION_ORDER.md` — D1 migration numbering, order, and recovery notes
 
 ## Stack & Bindings
@@ -36,7 +36,9 @@ npm run db:migrate:remote    # Apply D1 migrations to production (confirm first!
 
 - **No direct commits to `main`.** Always work on a feature branch named `feat/<name>`, `fix/<name>`, `refactor/<name>`, or `chore/<name>`. `deploy.sh` enforces this.
 - **Preview before production.** Verify `npm run build` and preview deploy (`./deploy.sh --preview`) on a feature branch before merging to `main` and running `./deploy.sh --production`.
-- **D1 migrations are append-only and lexicographically ordered.** Never edit an already-applied migration. Check the highest number in `migrations/` (currently `0084_portal_presets.sql`) before creating a new one, test with `npm run db:migrate:local`, and verify pending remote migrations before deploying.
+- **D1 migrations are append-only and lexicographically ordered.** Never edit an already-applied migration. Check the highest number in `migrations/` (currently `0085_messaging_and_notification_overhaul.sql`) before creating a new one, test with `npm run db:migrate:local`, and verify pending remote migrations before deploying.
+- **Do not delete local-only historical archives.** `05-Logs/`, `docs/01-Implementation/`, `docs/06-Verification/`, `docs/07-Planning/`, `docs/08-Reference/`, and superseded dated notes are intentionally kept on disk and gitignored. Don't run `git clean -fdx` casually.
+- **Run `npm run docs:check-links`** after editing tracked markdown docs.
 - **Keep cross-site parity.** When changing CORS, session cookies, `/api/account/portal-state`, `moodThemes.js`, `AvatarCustomizer.js`, `PortalBackdrop.js`, or `ForumBorderFxHost.js`, check the sibling `../errl-portal/` repo.
 
 ## High-Blast-Radius Files

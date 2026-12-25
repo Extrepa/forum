@@ -25,10 +25,10 @@ npx wrangler d1 migrations apply errl_forum_db --local
 npx wrangler d1 migrations apply errl_forum_db --remote
 ```
 
-## List applied (remote)
+## List unapplied (remote)
 
 ```bash
-npm run db:migrations:list
+npm run db:migrations:pending
 ```
 
 ## Files (85 files, 0001–0085)
@@ -61,5 +61,5 @@ Minimum expected for a **full** production deploy (see individual feature docs):
 ## Troubleshooting
 
 - **Duplicate column:** Column already exists — mark migration applied or use `INSERT OR IGNORE` into `d1_migrations` per Cloudflare docs; see `MIGRATION_FIX_0019.md` pattern.
-- **Missing migration:** Run `db:migrate:remote` before deploy; verify with `db:migrations:list`.
+- **Missing migration:** Run `db:migrate:remote` before deploy; verify with `db:migrations:pending`.
 - **Rename `0064_add_names` → `0079`:** See **`MIGRATION_0064_NAMES_TO_0079.md`**.
