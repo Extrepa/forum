@@ -221,6 +221,7 @@ export default function ForumStyleControls({
   const [presetNameInput, setPresetNameInput] = useState('');
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState({ type: 'idle', message: null });
+  const noticeTimerRef = useRef(null);
 
   const dirtyKeys = useMemo(() => getDirtyKeys(draft, savedSnapshot), [draft, savedSnapshot]);
   const isDirty = dirtyKeys.length > 0;
@@ -258,8 +259,12 @@ export default function ForumStyleControls({
     };
   }, [uiColorMode, uiBorderColor, uiInvertColors]);
 
-  // Clear in-memory preview overrides on unmount so unsaved edits never leak across routes
+  // Clear in-memory preview overrides and pending notice timers on unmount
   useEffect(() => () => {
+    if (noticeTimerRef.current) {
+      window.clearTimeout(noticeTimerRef.current);
+      noticeTimerRef.current = null;
+    }
     clearStylePreview(STUDIO_PREVIEW_KEYS);
   }, []);
 
@@ -270,8 +275,26 @@ export default function ForumStyleControls({
     }
   }, [isDirty, dirtyKeys.length, saving, onDirtyChange]);
 
-  const showNotice = useCallback((type, message) => {
+  const showNotice = useCallback((type, message, { autoClearMs = 0 } = {}) => {
+    if (noticeTimerRef.current) {
+      window.clearTimeout(noticeTimerRef.current);
+      noticeTimerRef.current = null;
+    }
     setStatus({ type, message });
+    if (autoClearMs > 0 && message) {
+      noticeTimerRef.current = window.setTimeout(() => {
+        noticeTimerRef.current = null;
+        setStatus({ type: 'idle', message: null });
+      }, autoClearMs);
+    }
+  }, []);
+
+  const clearNotice = useCallback(() => {
+    if (noticeTimerRef.current) {
+      window.clearTimeout(noticeTimerRef.current);
+      noticeTimerRef.current = null;
+    }
+    setStatus({ type: 'idle', message: null });
   }, []);
 
   const pushPreview = useCallback((nextDraft) => {
@@ -447,6 +470,7 @@ export default function ForumStyleControls({
   const saveChanges = useCallback(async () => {
     if (!isDirtyRef.current) {
       clearStylePreview(STUDIO_PREVIEW_KEYS);
+      clearNotice();
       return { ok: true };
     }
     setSaving(true);
@@ -521,16 +545,27 @@ export default function ForumStyleControls({
         window.dispatchEvent(new Event(BORDER_FX_EVENT));
       }
 
-      showNotice('success', 'Settings saved.');
+      if (hideSaveBar) {
+        clearNotice();
+      } else {
+        showNotice('success', 'Settings saved.', { autoClearMs: 3500 });
+      }
       return { ok: true };
     } catch (err) {
-      showNotice('error', err.message || 'Could not save settings.');
-      return { ok: false, error: err.message };
+      const msg = err.message || 'Could not save settings.';
+      if (hideSaveBar) {
+        clearNotice();
+      } else {
+        showNotice('error', msg);
+      }
+      return { ok: false, error: msg };
     } finally {
       setSaving(false);
     }
   }, [
+    clearNotice,
     draft,
+    hideSaveBar,
     savedSnapshot,
     setUiBorderColor,
     setUiColorMode,
@@ -544,8 +579,12 @@ export default function ForumStyleControls({
     setDraft({ ...savedSnapshot });
     setCustomNeonHexInput(normalizeHexColor(savedSnapshot.borderColor));
     clearStylePreview(STUDIO_PREVIEW_KEYS);
-    showNotice('info', 'Unsaved changes discarded.');
-  }, [savedSnapshot, showNotice]);
+    if (hideSaveBar) {
+      clearNotice();
+    } else {
+      showNotice('info', 'Unsaved changes discarded.', { autoClearMs: 3500 });
+    }
+  }, [clearNotice, hideSaveBar, savedSnapshot, showNotice]);
 
   useEffect(() => {
     if (!controllerRef) return;

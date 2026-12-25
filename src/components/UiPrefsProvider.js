@@ -2,9 +2,17 @@
 
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { STYLE_PREVIEW_EVENT, getStylePreview } from '../lib/stylePreviewBus';
+import { getUsernameColorHex } from '../lib/usernameColor';
 
 const AVATAR_FRAME_KEY = 'errl_avatar_frame_mode_v1';
+const AVATAR_FRAME_COLOR_KEY = 'errl_avatar_frame_color_v1';
 const VALID_AVATAR_FRAMES = new Set(['ring', 'glow', 'minimal']);
+
+function normalizeAvatarFrameColor(val) {
+  return typeof val === 'string' && /^#[0-9A-Fa-f]{6}$/.test(val.trim())
+    ? val.trim().toLowerCase()
+    : null;
+}
 
 const UiPrefsContext = createContext({
   loreEnabled: false,
@@ -17,6 +25,9 @@ const UiPrefsContext = createContext({
   setUiInvertColors: () => {},
   avatarFrameMode: 'glow',
   setAvatarFrameMode: () => {},
+  avatarFrameColor: null,
+  setAvatarFrameColor: () => {},
+  effectiveAvatarFrameColor: '#34e1ff',
   refresh: async () => {}
 });
 
@@ -25,6 +36,7 @@ export function UiPrefsProvider({
   initialColorMode = 0,
   initialBorderColor = null,
   initialInvertColors = false,
+  initialUsernameColor = null,
   children 
 }) {
   const [loreEnabled, setLoreEnabled] = useState(!!initialLoreEnabled);
@@ -32,6 +44,8 @@ export function UiPrefsProvider({
   const [uiBorderColor, setUiBorderColor] = useState(initialBorderColor);
   const [uiInvertColors, setUiInvertColors] = useState(!!initialInvertColors);
   const [avatarFrameMode, setAvatarFrameModeState] = useState('glow');
+  const [avatarFrameColor, setAvatarFrameColorState] = useState(null);
+  const [usernameColor, setUsernameColor] = useState(() => normalizeAvatarFrameColor(initialUsernameColor));
   const [preview, setPreview] = useState(null);
 
   useEffect(() => {
@@ -39,6 +53,10 @@ export function UiPrefsProvider({
       const saved = window.localStorage.getItem(AVATAR_FRAME_KEY);
       if (saved && VALID_AVATAR_FRAMES.has(saved)) {
         setAvatarFrameModeState(saved);
+      }
+      const savedColor = normalizeAvatarFrameColor(window.localStorage.getItem(AVATAR_FRAME_COLOR_KEY));
+      if (savedColor) {
+        setAvatarFrameColorState(savedColor);
       }
     } catch (_) {}
   }, []);
@@ -61,12 +79,25 @@ export function UiPrefsProvider({
     } catch (_) {}
   };
 
+  const setAvatarFrameColor = (next) => {
+    const normalized = normalizeAvatarFrameColor(next);
+    setAvatarFrameColorState(normalized);
+    try {
+      if (normalized) {
+        window.localStorage.setItem(AVATAR_FRAME_COLOR_KEY, normalized);
+      } else {
+        window.localStorage.removeItem(AVATAR_FRAME_COLOR_KEY);
+      }
+    } catch (_) {}
+  };
+
   useEffect(() => {
     setLoreEnabled(!!initialLoreEnabled);
     setUiColorMode(initialColorMode);
     setUiBorderColor(initialBorderColor);
     setUiInvertColors(!!initialInvertColors);
-  }, [initialLoreEnabled, initialColorMode, initialBorderColor, initialInvertColors]);
+    setUsernameColor(normalizeAvatarFrameColor(initialUsernameColor));
+  }, [initialLoreEnabled, initialColorMode, initialBorderColor, initialInvertColors, initialUsernameColor]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -76,16 +107,24 @@ export function UiPrefsProvider({
     const effAvatarFrame = preview?.avatarFrameMode !== undefined
       ? (VALID_AVATAR_FRAMES.has(preview.avatarFrameMode) ? preview.avatarFrameMode : 'glow')
       : avatarFrameMode;
+    const hasPreviewFrameColor = Boolean(
+      preview && Object.prototype.hasOwnProperty.call(preview, 'avatarFrameColor')
+    );
+    const effAvatarFrameColor =
+      (hasPreviewFrameColor ? normalizeAvatarFrameColor(preview.avatarFrameColor) : avatarFrameColor) ||
+      usernameColor ||
+      '#34e1ff';
 
     root.setAttribute('data-ui-color-mode', effColorMode.toString());
     root.setAttribute('data-ui-invert', effInvertColors.toString());
     root.setAttribute('data-avatar-frame-mode', effAvatarFrame);
+    root.style.setProperty('--avatar-frame-color', effAvatarFrameColor);
     if (effBorderColor) {
       root.style.setProperty('--ui-border-color', effBorderColor);
     } else {
       root.style.removeProperty('--ui-border-color');
     }
-  }, [uiColorMode, uiInvertColors, uiBorderColor, avatarFrameMode, preview]);
+  }, [uiColorMode, uiInvertColors, uiBorderColor, avatarFrameMode, avatarFrameColor, usernameColor, preview]);
 
   const refresh = async () => {
     try {
@@ -96,11 +135,17 @@ export function UiPrefsProvider({
         setUiColorMode(payload.user.uiColorMode ?? 0);
         setUiBorderColor(payload.user.uiBorderColor ?? null);
         setUiInvertColors(!!payload.user.uiInvertColors);
+        if (payload.user.username) {
+          const prefIdx = payload.user.preferredUsernameColorIndex ?? payload.user.preferred_username_color_index ?? null;
+          setUsernameColor(normalizeAvatarFrameColor(getUsernameColorHex(payload.user.username, prefIdx)));
+        }
       }
     } catch (e) {
       // If not authed or request fails, keep current values.
     }
   };
+
+  const effectiveAvatarFrameColor = avatarFrameColor || usernameColor || '#34e1ff';
 
   const value = useMemo(() => ({ 
     loreEnabled, setLoreEnabled, 
@@ -108,8 +153,10 @@ export function UiPrefsProvider({
     uiBorderColor, setUiBorderColor,
     uiInvertColors, setUiInvertColors,
     avatarFrameMode, setAvatarFrameMode,
+    avatarFrameColor, setAvatarFrameColor,
+    effectiveAvatarFrameColor,
     refresh 
-  }), [loreEnabled, uiColorMode, uiBorderColor, uiInvertColors, avatarFrameMode]);
+  }), [loreEnabled, uiColorMode, uiBorderColor, uiInvertColors, avatarFrameMode, avatarFrameColor, effectiveAvatarFrameColor]);
 
   return <UiPrefsContext.Provider value={value}>{children}</UiPrefsContext.Provider>;
 }

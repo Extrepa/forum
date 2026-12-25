@@ -8,7 +8,7 @@ import { getSessionUserWithRole, isAdminUser } from '../lib/admin';
 import { getEasterEgg, getForumStrings } from '../lib/forum-texts';
 import { updateUserLastSeen } from '../lib/auth';
 import Username from '../components/Username';
-import { getUsernameColorIndex } from '../lib/usernameColor';
+import { getUsernameColorHex, getUsernameColorIndex } from '../lib/usernameColor';
 import { getAvatarUrl } from '../lib/media';
 import { getDb } from '../lib/db';
 import ActiveTimeTracker from '../components/ActiveTimeTracker';
@@ -90,6 +90,9 @@ export default async function RootLayout({ children }) {
     : null;
 
   const headerAvatarUrl = user?.avatar_key ? getAvatarUrl(user.avatar_key) : null;
+  const userUsernameColorHex = user?.username
+    ? getUsernameColorHex(user.username, user.preferred_username_color_index ?? null)
+    : null;
   const timeSpentMinutes = Number(user?.time_spent_minutes) || 0;
 
   return (
@@ -100,6 +103,7 @@ export default async function RootLayout({ children }) {
           initialColorMode={user?.ui_color_mode ?? 0}
           initialBorderColor={user?.ui_border_color ?? null}
           initialInvertColors={!!user?.ui_invert_colors}
+          initialUsernameColor={userUsernameColorHex}
         >
           <BoomboxPrefsProvider>
           <PortalBackdrop isSignedIn={isSignedIn} />

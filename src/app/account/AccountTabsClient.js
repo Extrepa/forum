@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import Image from 'next/image';
 import Username from '../../components/Username';
-import { getUsernameColorIndex } from '../../lib/usernameColor';
+import { USERNAME_COLOR_PALETTE, getUsernameColorIndex } from '../../lib/usernameColor';
 import AccountSettings from './AccountSettings';
 import ClaimUsernameForm from '../../components/ClaimUsernameForm';
 import AvatarCustomizer from '../../components/AvatarCustomizer';
@@ -76,7 +76,13 @@ const TAB_COLOR_SEQUENCE = [
 
 export default function AccountTabsClient({ activeTab, user, stats: initialStats, profileSubTab, autoEdit = false }) {
   const router = useRouter();
-  const { avatarFrameMode, setAvatarFrameMode } = useUiPrefs();
+  const {
+    avatarFrameMode,
+    setAvatarFrameMode,
+    avatarFrameColor,
+    setAvatarFrameColor,
+    refresh: refreshUiPrefs,
+  } = useUiPrefs();
   const [stats, setStats] = useState(initialStats);
   const [profileShowRole, setProfileShowRole] = useState(initialStats?.profileShowRole ?? true);
   const [profileSongProviderGlow, setProfileSongProviderGlow] = useState(initialStats?.profileSongProviderGlow ?? true);
@@ -122,13 +128,18 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
   const [extrasStatus, setExtrasStatus] = useState({ type: 'idle', message: null });
   const [avatarHasChanges, setAvatarHasChanges] = useState(false);
   const [avatarFrameDraft, setAvatarFrameDraft] = useState(() => avatarFrameMode || 'glow');
+  const [avatarFrameColorDraft, setAvatarFrameColorDraft] = useState(() => avatarFrameColor || null);
   const [avatarFrameNotice, setAvatarFrameNotice] = useState(null);
   const avatarFrameNoticeTimerRef = useRef(null);
-  const avatarFrameDirty = avatarFrameDraft !== (avatarFrameMode || 'glow');
+  const avatarFrameDirty =
+    avatarFrameDraft !== (avatarFrameMode || 'glow') ||
+    (avatarFrameColorDraft || null) !== (avatarFrameColor || null);
   const avatarFrameDirtyRef = useRef(avatarFrameDirty);
   avatarFrameDirtyRef.current = avatarFrameDirty;
   const avatarFrameDraftRef = useRef(avatarFrameDraft);
   avatarFrameDraftRef.current = avatarFrameDraft;
+  const avatarFrameColorDraftRef = useRef(avatarFrameColorDraft);
+  avatarFrameColorDraftRef.current = avatarFrameColorDraft;
 
   const avatarSaveRef = useRef(null);
   const avatarLeaveDialogRef = useRef(null);
@@ -145,14 +156,15 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
   useEffect(() => {
     if (!avatarFrameDirtyRef.current) {
       setAvatarFrameDraft(avatarFrameMode || 'glow');
+      setAvatarFrameColorDraft(avatarFrameColor || null);
     }
-  }, [avatarFrameMode]);
+  }, [avatarFrameMode, avatarFrameColor]);
 
   useEffect(() => () => {
     if (avatarFrameNoticeTimerRef.current) {
       window.clearTimeout(avatarFrameNoticeTimerRef.current);
     }
-    clearStylePreview(['avatarFrameMode']);
+    clearStylePreview(['avatarFrameMode', 'avatarFrameColor']);
   }, []);
 
   const showAvatarFrameNotice = (message) => {
@@ -173,15 +185,26 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
     setStylePreview({ avatarFrameMode: nextMode });
   };
 
+  const handleSelectAvatarFrameColor = (nextColor) => {
+    const normalized = typeof nextColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(nextColor.trim())
+      ? nextColor.trim().toLowerCase()
+      : null;
+    setAvatarFrameColorDraft(normalized);
+    setAvatarFrameNotice(null);
+    setStylePreview({ avatarFrameColor: normalized });
+  };
+
   const handleSaveAvatarFrame = () => {
     setAvatarFrameMode(avatarFrameDraft);
-    clearStylePreview(['avatarFrameMode']);
+    setAvatarFrameColor(avatarFrameColorDraft);
+    clearStylePreview(['avatarFrameMode', 'avatarFrameColor']);
     showAvatarFrameNotice('Avatar border saved.');
   };
 
   const handleDiscardAvatarFrame = () => {
     setAvatarFrameDraft(avatarFrameMode || 'glow');
-    clearStylePreview(['avatarFrameMode']);
+    setAvatarFrameColorDraft(avatarFrameColor || null);
+    clearStylePreview(['avatarFrameMode', 'avatarFrameColor']);
     setAvatarFrameNotice(null);
   };
 
@@ -340,7 +363,8 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
     try {
       if (target?.kind !== 'closeEditor' && avatarFrameDirtyRef.current) {
         setAvatarFrameMode(avatarFrameDraftRef.current);
-        clearStylePreview(['avatarFrameMode']);
+        setAvatarFrameColor(avatarFrameColorDraftRef.current);
+        clearStylePreview(['avatarFrameMode', 'avatarFrameColor']);
         showAvatarFrameNotice('Avatar border saved.');
       }
       if (avatarEditorDirty && avatarSaveRef.current) {
@@ -559,6 +583,9 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
       }
       setUsernameStatus({ type: 'success', message: 'Profile updated!' });
       setIsEditingUsername(false);
+      if (usernameChanged || colorChanged) {
+        refreshUiPrefs?.();
+      }
       setTimeout(() => {
         setUsernameStatus({ type: 'idle', message: null });
         router.refresh();
@@ -630,7 +657,8 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
       if (res.ok) {
         if (avatarFrameDirtyRef.current) {
           setAvatarFrameMode(avatarFrameDraftRef.current);
-          clearStylePreview(['avatarFrameMode']);
+          setAvatarFrameColor(avatarFrameColorDraftRef.current);
+          clearStylePreview(['avatarFrameMode', 'avatarFrameColor']);
           showAvatarFrameNotice('Avatar border saved.');
         }
         setAvatarHasChanges(false);
@@ -1234,6 +1262,11 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
     ?? colorOptions.find((option) => option.index === (user?.preferred_username_color_index ?? null))
     ?? colorOptions[0];
   const selectedColorLabel = selectedColorOption?.name || 'Auto (Default)';
+  const currentUsernameColorIndex = user?.username
+    ? getUsernameColorIndex(user.username, { preferredColorIndex: user?.preferred_username_color_index ?? null })
+    : 0;
+  const currentUsernameColorHex = USERNAME_COLOR_PALETTE[currentUsernameColorIndex] || '#34E1FF';
+  const effectiveAvatarFrameColor = avatarFrameColorDraft || currentUsernameColorHex;
 
   return (
     <>
@@ -1579,7 +1612,10 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                 </div>
                 <div className="account-avatar-summary">
                   <div className="account-avatar-summary__content">
-                    <div className="account-avatar-summary__previews">
+                    <div
+                      className="account-avatar-summary__previews"
+                      style={{ '--avatar-frame-color': effectiveAvatarFrameColor }}
+                    >
                       {user.avatar_key ? (
                         <>
                           <span className={`account-avatar-summary__frame account-avatar-summary__frame--lg is-${avatarFrameDraft || 'glow'}`}>
@@ -1640,9 +1676,11 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                     onSelect={handleSelectAvatarFrame}
                     avatarSrc={user.avatar_key ? getAvatarUrl(user.avatar_key) : null}
                     username={user.username}
-                    usernameColorIndex={getUsernameColorIndex(user.username, {
-                      preferredColorIndex: user?.preferred_username_color_index ?? null,
-                    })}
+                    usernameColorIndex={currentUsernameColorIndex}
+                    frameColor={effectiveAvatarFrameColor}
+                    selectedColor={avatarFrameColorDraft}
+                    usernameColorHex={currentUsernameColorHex}
+                    onColorSelect={handleSelectAvatarFrameColor}
                   />
                   <span className="muted" style={{ fontSize: '11.5px', marginTop: '2px' }}>
                     Live preview — click Save to keep your avatar border style.

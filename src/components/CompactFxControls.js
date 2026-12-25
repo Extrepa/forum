@@ -3,6 +3,7 @@
 import AvatarImage from './AvatarImage';
 import ErrlFaceSvg from './ErrlFaceSvg';
 import Username from './Username';
+import { USERNAME_COLOR_PALETTE } from '../lib/usernameColor';
 
 // Presentational controls for the Account "Theme & UI Studio" / "Errl Boombox"
 // cards and the Browse (mobile-nav drawer) Style section. These components
@@ -115,6 +116,17 @@ const AVATAR_OPTIONS = [
   { value: 'minimal', label: 'Minimal', sublabel: 'Borderless', preview: 'is-minimal' },
 ];
 
+const AVATAR_COLOR_SWATCHES = [
+  { hex: USERNAME_COLOR_PALETTE[0], label: 'Cyan' },
+  { hex: USERNAME_COLOR_PALETTE[1], label: 'Pink' },
+  { hex: USERNAME_COLOR_PALETTE[2], label: 'Yellow' },
+  { hex: USERNAME_COLOR_PALETTE[3], label: 'Green' },
+  { hex: USERNAME_COLOR_PALETTE[4], label: 'Orange' },
+  { hex: USERNAME_COLOR_PALETTE[5], label: 'Purple' },
+  { hex: USERNAME_COLOR_PALETTE[6], label: 'Light Blue' },
+  { hex: USERNAME_COLOR_PALETTE[7], label: 'Lime' },
+];
+
 export function AvatarFramePicker({
   value,
   onSelect,
@@ -122,10 +134,23 @@ export function AvatarFramePicker({
   avatarSrc = null,
   username = null,
   usernameColorIndex = undefined,
+  frameColor = null,
+  selectedColor = null,
+  usernameColorHex = '#34e1ff',
+  onColorSelect = null,
   ariaLabel = 'Avatar border style',
 }) {
+  const normalizedSelected = typeof selectedColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(selectedColor)
+    ? selectedColor.toLowerCase()
+    : null;
+  const resolvedFrameColor = frameColor || normalizedSelected || usernameColorHex || '#34e1ff';
+  const isCustomColor = Boolean(
+    normalizedSelected && !AVATAR_COLOR_SWATCHES.some((swatch) => swatch.hex.toLowerCase() === normalizedSelected)
+  );
+  const showColorPicker = typeof onColorSelect === 'function' && value !== 'minimal';
+
   return (
-    <div className="errl-settings-compact">
+    <div className="errl-settings-compact" style={{ '--avatar-frame-color': resolvedFrameColor }}>
       <div className="errl-avatar-grid" role="radiogroup" aria-label={ariaLabel}>
         {AVATAR_OPTIONS.map((option) => (
           <button
@@ -169,6 +194,70 @@ export function AvatarFramePicker({
           </button>
         ))}
       </div>
+      {showColorPicker ? (
+        <div className="errl-avatar-color-bar">
+          <div className="errl-avatar-color-bar__head">
+            <span>{value === 'ring' ? 'Ring color' : 'Glow color'}</span>
+            <span className="errl-avatar-color-bar__value">
+              <span
+                className="errl-avatar-color-bar__dot"
+                style={{ background: resolvedFrameColor, boxShadow: `0 0 8px ${resolvedFrameColor}` }}
+                aria-hidden="true"
+              />
+              <span>{normalizedSelected ? normalizedSelected.toUpperCase() : 'Matching username'}</span>
+            </span>
+          </div>
+          <div
+            className="errl-avatar-color-bar__swatches"
+            role="radiogroup"
+            aria-label={value === 'ring' ? 'Avatar ring color' : 'Avatar glow color'}
+          >
+            <button
+              type="button"
+              className={`errl-avatar-color-auto${!normalizedSelected ? ' is-active' : ''}`}
+              role="radio"
+              aria-checked={!normalizedSelected}
+              title="Match your current username color"
+              onClick={() => onColorSelect(null)}
+            >
+              <span
+                className="errl-avatar-color-bar__dot"
+                style={{ background: usernameColorHex || '#34e1ff' }}
+                aria-hidden="true"
+              />
+              <span>Match username</span>
+            </button>
+            {AVATAR_COLOR_SWATCHES.map((swatch) => {
+              const hex = swatch.hex.toLowerCase();
+              const isActive = normalizedSelected === hex;
+              return (
+                <button
+                  key={hex}
+                  type="button"
+                  className={`errl-avatar-color-swatch${isActive ? ' is-active' : ''}`}
+                  role="radio"
+                  aria-checked={isActive}
+                  aria-label={swatch.label}
+                  title={swatch.label}
+                  style={{ '--swatch-color': swatch.hex }}
+                  onClick={() => onColorSelect(hex)}
+                />
+              );
+            })}
+            <label
+              className={`errl-avatar-color-custom${isCustomColor ? ' is-active' : ''}`}
+              title="Pick custom color"
+            >
+              <input
+                type="color"
+                value={resolvedFrameColor}
+                aria-label="Custom avatar border color"
+                onChange={(e) => onColorSelect(e.target.value.toLowerCase())}
+              />
+            </label>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -623,6 +623,37 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
   const [hasLocalPassword, setHasLocalPassword] = useState(
     Boolean(user?.password_hash && user.password_hash !== 'oauth_google_only')
   );
+  const [status, setStatus] = useState({ type: 'idle', message: null, context: 'global' });
+  const statusTimerRef = useRef(null);
+
+  const clearAccountStatus = useCallback(() => {
+    if (statusTimerRef.current) {
+      window.clearTimeout(statusTimerRef.current);
+      statusTimerRef.current = null;
+    }
+    setStatus({ type: 'idle', message: null, context: 'global' });
+  }, []);
+
+  const showAccountStatus = useCallback((type, message, { autoClearMs = 4200 } = {}) => {
+    if (statusTimerRef.current) {
+      window.clearTimeout(statusTimerRef.current);
+      statusTimerRef.current = null;
+    }
+    setStatus({ type, message, context: 'global' });
+    if (type !== 'error' && autoClearMs > 0 && message) {
+      statusTimerRef.current = window.setTimeout(() => {
+        statusTimerRef.current = null;
+        setStatus({ type: 'idle', message: null, context: 'global' });
+      }, autoClearMs);
+    }
+  }, []);
+
+  useEffect(() => () => {
+    if (statusTimerRef.current) {
+      window.clearTimeout(statusTimerRef.current);
+      statusTimerRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     fetch('/api/auth/google/status', { method: 'GET', cache: 'no-store' })
@@ -636,29 +667,28 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
       const params = new URLSearchParams(window.location.search);
       if (params.get('google_linked') === '1') {
         setGoogleLinked(true);
-        setStatus({ type: 'success', message: 'Google account connected! You can now sign in with Google anytime.', context: 'global' });
+        showAccountStatus('success', 'Google account connected! You can now sign in with Google anytime.');
       } else if (params.get('google_link_error') === 'already_linked') {
-        setStatus({ type: 'error', message: 'That Google account is already linked to another Errl Forum user.', context: 'global' });
+        showAccountStatus('error', 'That Google account is already linked to another Errl Forum user.', { autoClearMs: 0 });
       }
     }
-  }, []);
+  }, [showAccountStatus]);
 
   const handleDisconnectGoogle = async () => {
     setSaving(true);
-    setStatus({ type: 'idle', message: null, context: 'global' });
+    clearAccountStatus();
     try {
       const res = await fetch('/api/auth/google/unlink', { method: 'POST' });
       const payload = await res.json();
       if (!res.ok) throw new Error(payload.error || 'Unable to disconnect Google.');
       setGoogleLinked(false);
-      setStatus({ type: 'success', message: 'Google account disconnected.', context: 'global' });
+      showAccountStatus('success', 'Google account disconnected.');
     } catch (err) {
-      setStatus({ type: 'error', message: err.message, context: 'global' });
+      showAccountStatus('error', err.message, { autoClearMs: 0 });
     } finally {
       setSaving(false);
     }
   };
-  const [status, setStatus] = useState({ type: 'idle', message: null, context: 'global' });
 
   // Use useEffect to update user if initialUser changes (e.g. parent refetch)
   useEffect(() => {
@@ -901,7 +931,7 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
       }
       await refreshUser();
       setOpenPanel('none');
-      setStatus({ type: 'success', message: 'Contact info updated.', context: 'global' });
+      showAccountStatus('success', 'Contact info updated.');
     } catch (err) {
       alert(err.message);
     } finally {
@@ -923,7 +953,7 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
       }
       setHasLocalPassword(true);
       setOpenPanel('none');
-      setStatus({ type: 'success', message: 'Password updated.', context: 'global' });
+      showAccountStatus('success', 'Password updated.');
     } catch (err) {
       alert(err.message);
     } finally {
@@ -969,7 +999,7 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
       }
       await refreshUser();
       setOpenPanel('none');
-      setStatus({ type: 'success', message: 'Preferences saved.', context: 'global' });
+      showAccountStatus('success', 'Preferences saved.');
     } catch (err) {
       alert(err.message);
     } finally {
@@ -998,6 +1028,14 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
     (openPanel === 'editContact' && contactDirty) ||
     (openPanel === 'changePassword' && passwordDirty) ||
     (openPanel === 'editNotifications' && notifDirty);
+  const hasStatusFeedback = Boolean(status.message && status.type !== 'idle');
+
+  // Clear non-error status banners as soon as a new edit is made so the dirty footer takes over cleanly
+  useEffect(() => {
+    if (hasPageDirty && (status.type === 'success' || status.type === 'info')) {
+      clearAccountStatus();
+    }
+  }, [hasPageDirty, status.type, clearAccountStatus]);
 
   const handleSaveAll = useCallback(async () => {
     setLeaveError(null);
@@ -1006,7 +1044,9 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
       studioRes = await studioControllerRef.current.save();
     }
     if (!studioRes?.ok) {
-      return studioRes || { ok: false, error: 'Could not save style settings.' };
+      const errMsg = studioRes?.error || 'Could not save style settings.';
+      showAccountStatus('error', errMsg, { autoClearMs: 0 });
+      return studioRes || { ok: false, error: errMsg };
     }
     if (boomboxDirtyRef.current) {
       if (Boolean(boomboxDraft.enabled) !== Boolean(savedBoombox.enabled)) {
@@ -1035,14 +1075,16 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
         body: JSON.stringify({ landingPage: landingDraft }),
       });
       if (!res.ok) {
-        return { ok: false, error: 'Could not save landing page.' };
+        const errMsg = 'Could not save landing page.';
+        showAccountStatus('error', errMsg, { autoClearMs: 0 });
+        return { ok: false, error: errMsg };
       }
       setSavedLanding(landingDraft);
       await refreshUser();
     }
-    setStatus({ type: 'success', message: 'All settings saved.', context: 'global' });
+    showAccountStatus('success', 'All settings saved.');
     return { ok: true };
-  }, [boomboxDraft, landingDraft, savedBoombox, setBoomboxEnabled]);
+  }, [boomboxDraft, landingDraft, savedBoombox, setBoomboxEnabled, showAccountStatus]);
 
   const handleDiscardAll = useCallback(() => {
     setLeaveError(null);
@@ -1056,7 +1098,8 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
     });
     setLandingDraft(savedLanding);
     clearStylePreview(BOOMBOX_PREVIEW_KEYS);
-  }, [savedBoombox, savedLanding]);
+    showAccountStatus('info', 'Unsaved changes discarded.', { autoClearMs: 3200 });
+  }, [savedBoombox, savedLanding, showAccountStatus]);
 
   // Report page dirty state upward when requested
   useEffect(() => {
@@ -1217,13 +1260,6 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
 
   return (
     <div style={{ width: '100%', maxWidth: '100%', margin: '0 auto' }}>
-      {/* Notice/Status */}
-      {status.type === 'success' && status.context !== 'ui' && (
-        <div style={{ marginBottom: '16px', padding: '12px', borderRadius: '8px', background: 'rgba(0, 245, 160, 0.15)', color: '#00f5a0', border: '1px solid rgba(0, 245, 160, 0.3)' }}>
-          {status.message}
-        </div>
-      )}
-
       <div className="account-grid">
         {/* LEFT COLUMN */}
         <div className="stack" style={{ gap: '16px' }}>
@@ -1480,11 +1516,11 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
         </div>
       </div>
 
-      {/* Unified persistent footer: full-width Sign out, or split Save bar when dirty (no layout shift) */}
+      {/* Unified persistent footer: full-width Sign out, dirty Save bar, or single status confirmation (no layout shift) */}
       <div
-        className={`errl-account-footer${hasPageDirty ? ' is-dirty' : ''}`}
+        className={`errl-account-footer${hasPageDirty ? ' is-dirty' : ''}${!hasPageDirty && hasStatusFeedback ? ` is-feedback is-feedback--${status.type}` : ''}`}
         role="region"
-        aria-label={hasPageDirty ? 'Unsaved settings changes' : 'Account actions'}
+        aria-label={hasPageDirty ? 'Unsaved settings changes' : hasStatusFeedback ? 'Settings status' : 'Account actions'}
       >
         {hasPageDirty ? (
           <>
@@ -1494,9 +1530,15 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
                 <strong>
                   {totalDirtyCount} unsaved {totalDirtyCount === 1 ? 'change' : 'changes'}
                 </strong>
-                <span className="errl-studio-savebar__hint">
-                  Save before leaving or changes will be lost.
-                </span>
+                {status.type === 'error' && status.message ? (
+                  <span className="errl-account-footer__inline-error" role="alert">
+                    {status.message}
+                  </span>
+                ) : (
+                  <span className="errl-studio-savebar__hint">
+                    Save before leaving or changes will be lost.
+                  </span>
+                )}
               </div>
             </div>
             <div className="errl-studio-savebar__actions">
@@ -1525,6 +1567,37 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
                 }}
                 className="errl-signout-btn errl-signout-btn--compact"
                 disabled={anySaving}
+              >
+                Sign out
+              </button>
+            </div>
+          </>
+        ) : hasStatusFeedback ? (
+          <>
+            <div
+              className={`errl-account-footer__feedback is-${status.type}`}
+              role={status.type === 'error' ? 'alert' : 'status'}
+              aria-live="polite"
+            >
+              <span className="errl-account-footer__icon" aria-hidden="true">
+                {status.type === 'error' ? '!' : status.type === 'info' ? 'i' : '✓'}
+              </span>
+              <strong>{status.message}</strong>
+            </div>
+            <div className="errl-studio-savebar__actions">
+              <button
+                type="button"
+                className="errl-studio-reset-btn errl-account-footer__dismiss"
+                onClick={clearAccountStatus}
+                aria-label="Dismiss status message"
+              >
+                Dismiss
+              </button>
+              <span className="errl-account-footer__sep" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="errl-signout-btn errl-signout-btn--compact"
               >
                 Sign out
               </button>
