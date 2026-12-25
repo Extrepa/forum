@@ -288,7 +288,10 @@ export default async function HomePage({ searchParams }) {
         time_spent_minutes AS timeSpentMinutes,
         profile_mood_text AS profileMoodText,
         profile_mood_emoji AS profileMoodEmoji,
-        profile_headline AS profileHeadline
+        profile_headline AS profileHeadline,
+        profile_song_url AS profileSongUrl,
+        profile_song_provider AS profileSongProvider,
+        profile_song_autoplay_enabled AS profileSongAutoplayEnabled
        FROM users WHERE id = ?`
     ).bind(
       user.id, user.id, user.id, user.id, user.id, user.id, user.id,
