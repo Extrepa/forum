@@ -14,7 +14,7 @@ const UiPrefsContext = createContext({
   setUiBorderColor: () => {},
   uiInvertColors: false,
   setUiInvertColors: () => {},
-  avatarFrameMode: 'ring',
+  avatarFrameMode: 'glow',
   setAvatarFrameMode: () => {},
   refresh: async () => {}
 });
@@ -30,7 +30,7 @@ export function UiPrefsProvider({
   const [uiColorMode, setUiColorMode] = useState(initialColorMode);
   const [uiBorderColor, setUiBorderColor] = useState(initialBorderColor);
   const [uiInvertColors, setUiInvertColors] = useState(!!initialInvertColors);
-  const [avatarFrameMode, setAvatarFrameModeState] = useState('ring');
+  const [avatarFrameMode, setAvatarFrameModeState] = useState('glow');
 
   useEffect(() => {
     try {
@@ -42,7 +42,7 @@ export function UiPrefsProvider({
   }, []);
 
   const setAvatarFrameMode = (next) => {
-    const valid = VALID_AVATAR_FRAMES.has(next) ? next : 'ring';
+    const valid = VALID_AVATAR_FRAMES.has(next) ? next : 'glow';
     setAvatarFrameModeState(valid);
     try {
       window.localStorage.setItem(AVATAR_FRAME_KEY, valid);

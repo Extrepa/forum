@@ -21,7 +21,7 @@ export const DIFFRACTION_PALETTES = [
   { id: 7, name: 'Rose', stops: ['#db2777', '#f472b6', '#be185d', '#db2777'] },
 ];
 
-const JUMPER_PALETTE_COLORS = {
+export const JUMPER_PALETTE_COLORS = {
   rainbow: ['#ff0000', '#ff8800', '#00ff00', '#00ffff', '#0000ff', '#ff00ff'],
   cool: ['#0ea5e9', '#8b5cf6', '#ec4899', '#34e1ff'],
   warm: ['#ef4444', '#f59e0b', '#facc15', '#fb7185'],
@@ -115,9 +115,9 @@ export function saveBorderFxOpts(opts) {
 function readBorderFx() {
   try {
     const raw = window.localStorage.getItem(FORUM_BORDER_FX_KEY);
-    return raw && VALID_MODES.has(raw) ? raw : 'off';
+    return raw && VALID_MODES.has(raw) ? raw : 'diffraction';
   } catch {
-    return 'off';
+    return 'diffraction';
   }
 }
 
@@ -294,7 +294,7 @@ function createForumAvatarHeadBadge(defsEl, clipId, radiusPx = 10, explicitSrc =
 }
 
 export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null }) {
-  const [mode, setMode] = useState('off');
+  const [mode, setMode] = useState('diffraction');
   const [headerSnake, setHeaderSnake] = useState(true);
   const [opts, setOpts] = useState(DEFAULT_BORDER_FX_OPTS);
   const snakeOptsRef = useRef(DEFAULT_BORDER_FX_OPTS);

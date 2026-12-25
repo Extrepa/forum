@@ -1,6 +1,5 @@
 'use client';
 
-import { useCallback, useRef } from 'react';
 import AvatarImage from './AvatarImage';
 import ErrlFaceSvg from './ErrlFaceSvg';
 import Username from './Username';
@@ -164,7 +163,77 @@ export function AvatarFramePicker({
   );
 }
 
-export function SegmentedPills({ options, value, onSelect, ariaLabel }) {
+function presetSwatchStyle(preset) {
+  if (preset.colorMode === 0) {
+    return { background: 'conic-gradient(from 0deg, #ff3b7c, #fbbf24, #4ade80, #22d3ee, #818cf8, #e879f9, #ff3b7c)' };
+  }
+  if (preset.colorMode === 1) {
+    return { background: 'linear-gradient(135deg, #f8fafc 50%, #0b0d14 50%)' };
+  }
+  return { background: `linear-gradient(135deg, ${preset.borderColor || '#34e1ff'}, #0b111c 88%)` };
+}
+
+export function ThemePresetPicker({ presets, value, onSelect, ariaLabel = 'Theme preset' }) {
+  return (
+    <div className="errl-settings-compact">
+      <div className="errl-theme-preset-grid" role="radiogroup" aria-label={ariaLabel}>
+        {presets.map((preset) => {
+          const isActive = value === preset.id;
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              className={`errl-theme-preset${isActive ? ' is-active' : ''}`}
+              data-theme-preset={preset.id}
+              role="radio"
+              aria-checked={isActive}
+              title={preset.label}
+              onClick={() => onSelect(preset.id)}
+            >
+              <span className="errl-theme-preset__swatch" style={presetSwatchStyle(preset)} aria-hidden="true" />
+              <span className="errl-theme-preset__name">{preset.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function PaletteChips({ options, value, onSelect, ariaLabel = 'Palette', disabled = false }) {
+  return (
+    <div className="errl-settings-compact">
+      <div className="errl-palette-row" role="radiogroup" aria-label={ariaLabel}>
+        {options.map((option) => {
+          const isActive = value === option.value;
+          const stops = Array.isArray(option.stops) && option.stops.length
+            ? option.stops
+            : [option.color || '#34e1ff'];
+          const background = stops.length > 1
+            ? `linear-gradient(90deg, ${stops.join(', ')})`
+            : stops[0];
+          return (
+            <button
+              key={option.value}
+              type="button"
+              className={`errl-palette-chip${isActive ? ' is-active' : ''}`}
+              data-palette={option.value}
+              role="radio"
+              aria-checked={isActive}
+              disabled={disabled}
+              onClick={() => onSelect(option.value)}
+            >
+              <span className="errl-palette-chip__swatch" style={{ background }} aria-hidden="true" />
+              <span>{option.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function SegmentedPills({ options, value, onSelect, ariaLabel, disabled = false }) {
   return (
     <div className="errl-settings-compact">
       <div className="errl-segmented" role="radiogroup" aria-label={ariaLabel}>
@@ -175,6 +244,9 @@ export function SegmentedPills({ options, value, onSelect, ariaLabel }) {
             className={`errl-segmented__pill${value === option.value ? ' is-active' : ''}`}
             role="radio"
             aria-checked={value === option.value}
+            aria-label={option.title || option.label}
+            title={option.title || undefined}
+            disabled={disabled}
             onClick={() => onSelect(option.value)}
           >
             {option.label}
@@ -355,11 +427,9 @@ export function FxAccordionItem({
 
 /* ============================================================
    Unified Theme & UI Studio Primitives
-   - StudioCheckbox: semantic checkbox with custom SVG mask tick
+   - StudioCheckbox: accessible toggle switch over a native checkbox
    - StudioStepSlider: native <input type="range"> with JS fill
      progress and optional clickable detent stops
-   - StudioKnob: accessible 270deg SVG rotary dial with pointer
-     drag, wheel, keyboard arrows/Home/End/PageUp/Down, dblclick reset
    - StudioAccordion: native <details>/<summary> (no heading inside summary)
    ============================================================ */
 
@@ -380,6 +450,7 @@ export function StudioCheckbox({
       <input
         id={id}
         type="checkbox"
+        role="switch"
         className="errl-studio-check__input"
         checked={Boolean(checked)}
         disabled={disabled}
@@ -458,169 +529,6 @@ export function StudioStepSlider({
           })}
         </div>
       ) : null}
-    </div>
-  );
-}
-
-function clampAndStep(raw, min, max, step) {
-  const s = step > 0 ? step : 1;
-  const clamped = Math.max(min, Math.min(max, raw));
-  const stepped = Math.round((clamped - min) / s) * s + min;
-  const decimals = (String(s).split('.')[1] || '').length;
-  return Number(Math.max(min, Math.min(max, stepped)).toFixed(decimals));
-}
-
-function polarPoint(cx, cy, r, degFromTop) {
-  const rad = ((degFromTop - 90) * Math.PI) / 180;
-  return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
-}
-
-function describeArc(cx, cy, r, startDeg, endDeg) {
-  const start = polarPoint(cx, cy, r, startDeg);
-  const end = polarPoint(cx, cy, r, endDeg);
-  const sweep = endDeg - startDeg;
-  const largeArc = Math.abs(sweep) > 180 ? 1 : 0;
-  return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
-}
-
-export function StudioKnob({
-  id,
-  label,
-  value,
-  min,
-  max,
-  step = 1,
-  defaultValue,
-  formatValue,
-  onChange,
-  accentColor = '#34e1ff',
-  disabled = false,
-}) {
-  const dragRef = useRef(null);
-  const numMin = Number(min);
-  const numMax = Number(max);
-  const numStep = Number(step) || 1;
-  const current = clampAndStep(Number.isFinite(Number(value)) ? Number(value) : numMin, numMin, numMax, numStep);
-  const norm = numMax > numMin ? (current - numMin) / (numMax - numMin) : 0;
-  const startDeg = -135;
-  const endDeg = 135;
-  const valueDeg = startDeg + norm * (endDeg - startDeg);
-  const display = formatValue ? formatValue(current) : String(current);
-  const dot = polarPoint(24, 24, 13.5, valueDeg);
-
-  const commit = useCallback(
-    (nextRaw) => {
-      if (disabled) return;
-      const next = clampAndStep(nextRaw, numMin, numMax, numStep);
-      if (next !== current) onChange(next);
-    },
-    [current, disabled, numMax, numMin, numStep, onChange],
-  );
-
-  const handlePointerDown = (e) => {
-    if (disabled) return;
-    e.currentTarget.focus();
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    dragRef.current = {
-      pointerId: e.pointerId,
-      startX: e.clientX,
-      startY: e.clientY,
-      startVal: current,
-    };
-  };
-
-  const handlePointerMove = (e) => {
-    const drag = dragRef.current;
-    if (!drag || drag.pointerId !== e.pointerId || disabled) return;
-    const dy = drag.startY - e.clientY;
-    const dx = e.clientX - drag.startX;
-    const deltaPx = Math.abs(dy) >= Math.abs(dx) ? dy : dx;
-    const range = numMax - numMin;
-    const next = drag.startVal + (deltaPx / 120) * range;
-    commit(next);
-  };
-
-  const handlePointerUp = (e) => {
-    if (dragRef.current && dragRef.current.pointerId === e.pointerId) {
-      e.currentTarget.releasePointerCapture?.(e.pointerId);
-      dragRef.current = null;
-    }
-  };
-
-  const handleWheel = (e) => {
-    if (disabled) return;
-    if (Math.abs(e.deltaY) < 1 && Math.abs(e.deltaX) < 1) return;
-    e.preventDefault();
-    const dir = (e.deltaY !== 0 ? -e.deltaY : e.deltaX) > 0 ? 1 : -1;
-    commit(current + dir * numStep);
-  };
-
-  const handleKeyDown = (e) => {
-    if (disabled) return;
-    const pageStep = Math.max(numStep, (numMax - numMin) / 10);
-    if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
-      e.preventDefault();
-      commit(current + numStep);
-    } else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
-      e.preventDefault();
-      commit(current - numStep);
-    } else if (e.key === 'PageUp') {
-      e.preventDefault();
-      commit(current + pageStep);
-    } else if (e.key === 'PageDown') {
-      e.preventDefault();
-      commit(current - pageStep);
-    } else if (e.key === 'Home') {
-      e.preventDefault();
-      commit(numMin);
-    } else if (e.key === 'End') {
-      e.preventDefault();
-      commit(numMax);
-    }
-  };
-
-  const handleDoubleClick = () => {
-    if (disabled || defaultValue === undefined) return;
-    commit(Number(defaultValue));
-  };
-
-  const trackPath = describeArc(24, 24, 18.5, startDeg, endDeg);
-  const activePath = norm > 0.005 ? describeArc(24, 24, 18.5, startDeg, valueDeg) : null;
-
-  return (
-    <div className={`errl-studio-knob${disabled ? ' is-disabled' : ''}`}>
-      <div
-        id={id}
-        role="slider"
-        tabIndex={disabled ? -1 : 0}
-        aria-label={label}
-        aria-valuemin={numMin}
-        aria-valuemax={numMax}
-        aria-valuenow={current}
-        aria-valuetext={display}
-        aria-disabled={disabled || undefined}
-        title={defaultValue !== undefined ? `${label}: ${display} (drag, scroll, arrows, double-click to reset)` : `${label}: ${display}`}
-        className="errl-studio-knob__dial"
-        style={{ '--knob-accent': accentColor }}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
-        onWheel={handleWheel}
-        onKeyDown={handleKeyDown}
-        onDoubleClick={handleDoubleClick}
-      >
-        <svg viewBox="0 0 48 48" className="errl-studio-knob__svg" aria-hidden="true">
-          <path d={trackPath} className="errl-studio-knob__track" fill="none" strokeWidth="3.5" strokeLinecap="round" />
-          {activePath ? (
-            <path d={activePath} className="errl-studio-knob__arc" fill="none" stroke={accentColor} strokeWidth="3.5" strokeLinecap="round" />
-          ) : null}
-          <circle cx="24" cy="24" r="14" className="errl-studio-knob__cap" />
-          <circle cx={dot.x.toFixed(2)} cy={dot.y.toFixed(2)} r="2.2" fill={accentColor} />
-        </svg>
-      </div>
-      <span className="errl-studio-knob__label">{label}</span>
-      <span className="errl-studio-knob__val">{display}</span>
     </div>
   );
 }

@@ -10,6 +10,7 @@ import {
   DIFFRACTION_PALETTES,
   FORUM_BORDER_FX_KEY,
   FORUM_HEADER_SNAKE_KEY,
+  JUMPER_PALETTE_COLORS,
   readBorderFxOpts,
   readHeaderSnakeEnabled,
   saveBorderFxOpts,
@@ -53,12 +54,79 @@ import {
 import {
   AvatarFramePicker,
   BoomboxEqIcon,
+  BorderFxChips,
+  PaletteChips,
+  SegmentedPills,
   StudioAccordion,
   StudioCheckbox,
-  StudioKnob,
   StudioStepSlider,
+  ThemePresetPicker,
   ThemeSwatches,
 } from '../../components/CompactFxControls';
+
+/* ---------------------------------------------
+   THEME & UI STUDIO OPTION SETS
+--------------------------------------------- */
+
+const BORDER_FX_MODE_OPTIONS = [
+  { value: 'off', label: 'Off' },
+  { value: 'diffraction', label: 'Diffraction' },
+  { value: 'jumper', label: 'Jumper' },
+  { value: 'static', label: 'Static' },
+  { value: 'snake-css', label: 'Neon Snake' },
+];
+
+const DIFFRACTION_PALETTE_OPTIONS = DIFFRACTION_PALETTES.map((palette) => ({
+  value: palette.id,
+  label: palette.name,
+  stops: palette.stops,
+}));
+
+const JUMPER_PALETTE_OPTIONS = [
+  { value: 'rainbow', label: 'Rainbow', stops: JUMPER_PALETTE_COLORS.rainbow },
+  { value: 'cool', label: 'Cool', stops: JUMPER_PALETTE_COLORS.cool },
+  { value: 'warm', label: 'Warm', stops: JUMPER_PALETTE_COLORS.warm },
+  { value: 'cyber', label: 'Cyber', stops: JUMPER_PALETTE_COLORS.cyber },
+];
+
+const BUBBLE_MODE_OPTIONS = [
+  { value: 'ambient', label: 'Ambient', title: 'Ambient Drift' },
+  { value: 'classic', label: 'Fling', title: 'Drag & Fling' },
+  { value: 'pop', label: 'Pop', title: 'Pop Bubbles' },
+];
+
+const STATIC_TARGET_OPTIONS = [
+  { value: 'border', label: 'Border' },
+  { value: 'header', label: 'Header' },
+  { value: 'border-crt', label: 'Border + CRT' },
+];
+
+const ORBIT_HEAD_OPTIONS = [
+  { value: 'auto', label: 'Auto', title: 'Auto (Avatar / Errl)' },
+  { value: 'avatar', label: 'Avatar', title: 'My Avatar' },
+  { value: 'errl', label: 'Errl', title: 'Errl SVG' },
+  { value: 'both', label: 'Both', title: 'Errl + Avatar' },
+  { value: 'bubbles', label: 'Bubbles', title: 'Bubbles only' },
+];
+
+const DEFAULT_LANDING_OPTIONS = [
+  { value: 'feed', label: 'Feed' },
+  { value: 'home', label: 'Home' },
+];
+
+const WAVE_SHAPE_OPTIONS = [
+  { value: 'sine', label: 'Sine' },
+  { value: 'triangle', label: 'Triangle' },
+  { value: 'square', label: 'Square' },
+  { value: 'sawtooth', label: 'Sawtooth' },
+  { value: 'noise', label: 'Noise' },
+];
+
+const WAVE_BAND_OPTIONS = [
+  { value: 'bass', label: 'Bass' },
+  { value: 'mid', label: 'Mid' },
+  { value: 'treble', label: 'Treble' },
+];
 
 /* ---------------------------------------------
    UTILITIES
@@ -598,7 +666,6 @@ function NotificationsEditor({ user, draft, setDraft, validation, saving, onSave
 export default function AccountSettings({ user: initialUser }) {
   const router = useRouter();
   const { 
-    loreEnabled, setLoreEnabled,
     uiColorMode, setUiColorMode,
     uiBorderColor, setUiBorderColor,
     uiInvertColors, setUiInvertColors,
@@ -746,7 +813,6 @@ export default function AccountSettings({ user: initialUser }) {
 
   const siteUi = {
     defaultLandingPage: user?.defaultLandingPage || user?.default_landing_page || 'feed',
-    loreMode: loreEnabled,
     colorTheme: uiColorMode,
     borderColor: uiBorderColor || '#34e1ff',
     invertColors: uiInvertColors,
@@ -758,7 +824,7 @@ export default function AccountSettings({ user: initialUser }) {
   const [notifDraft, setNotifDraft] = useState(notifPrefs);
   const [customNeonHexInput, setCustomNeonHexInput] = useState(uiBorderColor || '#34e1ff');
   const [portalFxEnabled, setPortalFxEnabled] = useState(true);
-  const [borderFxMode, setBorderFxMode] = useState('off');
+  const [borderFxMode, setBorderFxMode] = useState('diffraction');
   const [headerSnakeEnabled, setHeaderSnakeEnabled] = useState(true);
   const [borderFxOpts, setBorderFxOpts] = useState(DEFAULT_BORDER_FX_OPTS);
   const [backdropFx, setBackdropFx] = useState(DEFAULT_BACKDROP_FX);
@@ -769,7 +835,7 @@ export default function AccountSettings({ user: initialUser }) {
     const syncFxPrefs = () => {
       try {
         setPortalFxEnabled(window.localStorage.getItem('errl_forum_portal_fx') !== '0');
-        setBorderFxMode(window.localStorage.getItem(FORUM_BORDER_FX_KEY) || 'off');
+        setBorderFxMode(window.localStorage.getItem(FORUM_BORDER_FX_KEY) || 'diffraction');
         setHeaderSnakeEnabled(readHeaderSnakeEnabled());
         setBorderFxOpts(readBorderFxOpts());
         setBackdropFx(readBackdropFxPrefs());
@@ -978,29 +1044,23 @@ export default function AccountSettings({ user: initialUser }) {
     // If updating UI prefs
     const newBorderColor = patch.borderColor !== undefined ? patch.borderColor : uiBorderColor;
     const newUi = {
-      loreEnabled: patch.loreMode !== undefined ? patch.loreMode : siteUi.loreMode,
       colorMode: patch.colorTheme !== undefined ? patch.colorTheme : siteUi.colorTheme,
       borderColor: newBorderColor,
       invertColors: patch.invertColors !== undefined ? patch.invertColors : siteUi.invertColors
     };
 
     const uiPrefsDirty =
-      patch.loreMode !== undefined ||
       patch.colorTheme !== undefined ||
       patch.invertColors !== undefined ||
       patch.borderColor !== undefined;
 
     if (uiPrefsDirty) {
-      const envLore = process.env.NEXT_PUBLIC_ERRL_USE_LORE === 'true';
-      if (envLore && patch.loreMode !== undefined) return; // Locked
-
       try {
         await fetch('/api/auth/ui-prefs', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(newUi)
         });
-        if (patch.loreMode !== undefined) setLoreEnabled(patch.loreMode);
         if (patch.colorTheme !== undefined) setUiColorMode(patch.colorTheme);
         if (patch.invertColors !== undefined) setUiInvertColors(patch.invertColors);
         if (patch.borderColor !== undefined) setUiBorderColor(patch.borderColor);
@@ -1077,7 +1137,7 @@ export default function AccountSettings({ user: initialUser }) {
         invertColors: rainbow.invertColors,
       });
     }
-    setAvatarFrameMode('ring');
+    setAvatarFrameMode('glow');
     setBackdropFx({ ...DEFAULT_BACKDROP_FX });
     saveBackdropFxPrefs({ ...DEFAULT_BACKDROP_FX });
     setBorderFxOpts({ ...DEFAULT_BORDER_FX_OPTS });
@@ -1138,9 +1198,9 @@ export default function AccountSettings({ user: initialUser }) {
   const activeTier =
     !portalFxEnabled && borderFxMode === 'off' && !headerSnakeEnabled
       ? 'still'
-      : portalFxEnabled && borderFxMode === 'off' && headerSnakeEnabled
+      : portalFxEnabled && borderFxMode === 'diffraction' && headerSnakeEnabled
         ? 'ambient'
-        : portalFxEnabled && borderFxMode === 'diffraction' && headerSnakeEnabled
+        : portalFxEnabled && borderFxMode === 'jumper' && headerSnakeEnabled
           ? 'pulse'
           : portalFxEnabled && borderFxMode === 'snake-css' && headerSnakeEnabled
             ? 'overdrive'
@@ -1223,7 +1283,6 @@ export default function AccountSettings({ user: initialUser }) {
         : user?.role === 'drip_nomad'
           ? '#00f5a0'
           : 'var(--role-user)';
-  const envLoreLocked = process.env.NEXT_PUBLIC_ERRL_USE_LORE === 'true';
   const studioAccent =
     siteUi.colorTheme === 1
       ? '#e5eef7'
@@ -1388,49 +1447,42 @@ export default function AccountSettings({ user: initialUser }) {
                       onChange={(checked) => patchWaveOpts({ pulseCorners: checked })}
                     />
                   </div>
-                  <div className="errl-studio-field-row errl-studio-field-row--3">
-                    <label className="errl-studio-field">
+                  <div className="errl-studio-stack">
+                    <div className="errl-studio-field">
                       <span>Style</span>
-                      <select
-                        className="errl-studio-select"
+                      <PaletteChips
+                        options={[
+                          { value: 'neon', label: 'Neon', stops: ['#00f5d4', '#818cf8', '#ff2e97'] },
+                          { value: 'rainbow', label: 'Rainbow', stops: ['#ff3b7c', '#fbbf24', '#4ade80', '#22d3ee', '#818cf8', '#e879f9'] },
+                          { value: 'heat', label: 'Heat', stops: ['#f97316', '#ef4444', '#fbbf24'] },
+                          { value: 'color', label: 'Custom', color: waveOpts.color || '#ec4899' },
+                        ]}
                         value={waveOpts.style || 'neon'}
                         disabled={!waveEnabled}
-                        onChange={(e) => patchWaveOpts({ style: e.target.value })}
-                      >
-                        <option value="neon">Neon</option>
-                        <option value="rainbow">Rainbow</option>
-                        <option value="heat">Heat</option>
-                        <option value="color">Custom</option>
-                      </select>
-                    </label>
-                    <label className="errl-studio-field">
+                        onSelect={(v) => patchWaveOpts({ style: v })}
+                        ariaLabel="Wave border style"
+                      />
+                    </div>
+                    <div className="errl-studio-field">
                       <span>Shape</span>
-                      <select
-                        className="errl-studio-select"
+                      <SegmentedPills
+                        options={WAVE_SHAPE_OPTIONS}
                         value={waveOpts.shape || 'sine'}
                         disabled={!waveEnabled}
-                        onChange={(e) => patchWaveOpts({ shape: e.target.value })}
-                      >
-                        <option value="sine">Sine</option>
-                        <option value="triangle">Triangle</option>
-                        <option value="square">Square</option>
-                        <option value="sawtooth">Sawtooth</option>
-                        <option value="noise">Noise</option>
-                      </select>
-                    </label>
-                    <label className="errl-studio-field">
+                        onSelect={(v) => patchWaveOpts({ shape: v })}
+                        ariaLabel="Wave border shape"
+                      />
+                    </div>
+                    <div className="errl-studio-field">
                       <span>Band</span>
-                      <select
-                        className="errl-studio-select"
+                      <SegmentedPills
+                        options={WAVE_BAND_OPTIONS}
                         value={waveOpts.band || 'mid'}
                         disabled={!waveEnabled}
-                        onChange={(e) => patchWaveOpts({ band: e.target.value })}
-                      >
-                        <option value="bass">Bass</option>
-                        <option value="mid">Mid</option>
-                        <option value="treble">Treble</option>
-                      </select>
-                    </label>
+                        onSelect={(v) => patchWaveOpts({ band: v })}
+                        ariaLabel="Wave border band"
+                      />
+                    </div>
                   </div>
                   {waveOpts.style === 'color' ? (
                     <label className="errl-studio-inline-color">
@@ -1444,41 +1496,38 @@ export default function AccountSettings({ user: initialUser }) {
                       />
                     </label>
                   ) : null}
-                  <div className="errl-studio-knob-row">
-                    <StudioKnob
+                  <div className="errl-studio-slider-grid errl-studio-slider-grid--3">
+                    <StudioStepSlider
                       id="studio-wave-gain"
                       label="Gain"
                       value={waveOpts.gain}
                       min={0.2}
                       max={2.0}
                       step={0.1}
-                      defaultValue={DEFAULT_WAVE_OPTS.gain}
                       formatValue={(v) => `${v.toFixed(1)}×`}
                       accentColor="#e879f9"
                       disabled={!waveEnabled}
                       onChange={(v) => patchWaveOpts({ gain: v })}
                     />
-                    <StudioKnob
+                    <StudioStepSlider
                       id="studio-wave-freq"
                       label="Freq"
                       value={waveOpts.freq}
                       min={0.2}
                       max={2.0}
                       step={0.1}
-                      defaultValue={DEFAULT_WAVE_OPTS.freq}
                       formatValue={(v) => `${v.toFixed(1)}×`}
                       accentColor="#34e1ff"
                       disabled={!waveEnabled}
                       onChange={(v) => patchWaveOpts({ freq: v })}
                     />
-                    <StudioKnob
+                    <StudioStepSlider
                       id="studio-wave-width"
                       label="Width"
                       value={waveOpts.thickness}
                       min={1}
                       max={5}
                       step={0.5}
-                      defaultValue={DEFAULT_WAVE_OPTS.thickness}
                       formatValue={(v) => `${v.toFixed(1)}px`}
                       accentColor="#00f5a0"
                       disabled={!waveEnabled}
@@ -1546,7 +1595,7 @@ export default function AccountSettings({ user: initialUser }) {
               </div>
 
               <div className="errl-studio-preview__content">
-                <div className={`errl-studio-preview__avatar is-${avatarFrameMode || 'ring'}`}>
+                <div className={`errl-studio-preview__avatar is-${avatarFrameMode || 'glow'}`}>
                   {avatarSrc ? (
                     <AvatarImage
                       src={avatarSrc}
@@ -1592,10 +1641,15 @@ export default function AccountSettings({ user: initialUser }) {
             {/* 2. BASIC CONTROLS (compact, always visible) */}
             <div className="errl-studio-section">
               <div className="errl-studio-section__label-row">
-                <h4 className="errl-settings-label" style={{ margin: 0 }}>Basic Theme &amp; Intensity</h4>
-                {activeTier === 'custom' ? (
-                  <span className="errl-studio-custom-pill">Custom mix</span>
-                ) : null}
+                <h4 className="errl-settings-label" style={{ margin: 0 }}>Theme &amp; Intensity</h4>
+                <div className="errl-studio-section__pills">
+                  {activePresetId === 'custom' ? (
+                    <span className="errl-studio-custom-pill">Custom preset</span>
+                  ) : null}
+                  {activeTier === 'custom' ? (
+                    <span className="errl-studio-custom-pill">Custom mix</span>
+                  ) : null}
+                </div>
               </div>
 
               <StudioStepSlider
@@ -1621,27 +1675,18 @@ export default function AccountSettings({ user: initialUser }) {
                   : 'Custom mix tuned below. Slide to a stop to reset backdrop, border FX, and header orbit together.'}
               </p>
 
-              <div className="errl-studio-field-row">
-                <label className="errl-studio-field">
-                  <span>Theme preset</span>
-                  <select
-                    className="errl-studio-select"
-                    value={activePresetId}
-                    onChange={(e) => {
-                      if (e.target.value !== 'custom') handleThemePreset(e.target.value);
-                    }}
-                  >
-                    {THEME_STUDIO_PRESETS.map((preset) => (
-                      <option key={preset.id} value={preset.id}>{preset.label}</option>
-                    ))}
-                    <option value="custom">Custom</option>
-                  </select>
-                </label>
+              <div className="errl-studio-field">
+                <span>Theme preset</span>
+                <ThemePresetPicker
+                  presets={THEME_STUDIO_PRESETS}
+                  value={activePresetId}
+                  onSelect={handleThemePreset}
+                />
+              </div>
 
-                <div className="errl-studio-field">
-                  <span>Color mode</span>
-                  <ThemeSwatches value={siteUi.colorTheme} onSelect={handleColorTheme} />
-                </div>
+              <div className="errl-studio-field">
+                <span>Color mode</span>
+                <ThemeSwatches value={siteUi.colorTheme} onSelect={handleColorTheme} />
               </div>
 
               {siteUi.colorTheme === 2 ? (
@@ -1669,7 +1714,7 @@ export default function AccountSettings({ user: initialUser }) {
               <div className="errl-studio-field">
                 <span>Avatar border &amp; username preview</span>
                 <AvatarFramePicker
-                  value={avatarFrameMode || 'ring'}
+                  value={avatarFrameMode || 'glow'}
                   onSelect={setAvatarFrameMode}
                   avatarSrc={avatarSrc}
                   username={user.username}
@@ -1677,20 +1722,12 @@ export default function AccountSettings({ user: initialUser }) {
                 />
               </div>
 
-              <div className="errl-studio-check-grid">
+              <div className="errl-studio-check-grid errl-studio-check-grid--3">
                 <StudioCheckbox
                   id="studio-invert-colors"
                   label="Invert colors (Light)"
                   checked={siteUi.invertColors}
                   onChange={(checked) => handleSaveSiteUi({ invertColors: checked })}
-                />
-                <StudioCheckbox
-                  id="studio-lore-mode"
-                  label="Lore mode"
-                  description={envLoreLocked ? 'Locked by server' : undefined}
-                  checked={siteUi.loreMode}
-                  disabled={envLoreLocked}
-                  onChange={(checked) => handleSaveSiteUi({ loreMode: checked })}
                 />
                 <StudioCheckbox
                   id="studio-portal-fx"
@@ -1706,33 +1743,24 @@ export default function AccountSettings({ user: initialUser }) {
                 />
               </div>
 
-              <div className="errl-studio-field-row">
-                <label className="errl-studio-field">
-                  <span>Default landing</span>
-                  <select
-                    className="errl-studio-select"
-                    value={siteUi.defaultLandingPage}
-                    onChange={(e) => handleSaveSiteUi({ defaultLandingPage: e.target.value })}
-                  >
-                    <option value="feed">Feed</option>
-                    <option value="home">Home</option>
-                  </select>
-                </label>
+              <div className="errl-studio-field">
+                <span>Default landing</span>
+                <SegmentedPills
+                  options={DEFAULT_LANDING_OPTIONS}
+                  value={siteUi.defaultLandingPage}
+                  onSelect={(v) => handleSaveSiteUi({ defaultLandingPage: v })}
+                  ariaLabel="Default landing page"
+                />
+              </div>
 
-                <label className="errl-studio-field">
-                  <span>Header orbit</span>
-                  <select
-                    className="errl-studio-select"
-                    value={borderFxOpts.snakeHead || 'auto'}
-                    onChange={(e) => handleHeaderHeadSelect(e.target.value)}
-                  >
-                    <option value="auto">Auto (Avatar / Errl)</option>
-                    <option value="avatar">My Avatar</option>
-                    <option value="errl">Errl SVG</option>
-                    <option value="both">Errl + Avatar</option>
-                    <option value="bubbles">Bubbles only</option>
-                  </select>
-                </label>
+              <div className="errl-studio-field">
+                <span>Header orbit head</span>
+                <SegmentedPills
+                  options={ORBIT_HEAD_OPTIONS}
+                  value={borderFxOpts.snakeHead || 'auto'}
+                  onSelect={handleHeaderHeadSelect}
+                  ariaLabel="Header orbit head"
+                />
               </div>
             </div>
 
@@ -1772,41 +1800,36 @@ export default function AccountSettings({ user: initialUser }) {
                     />
                   </div>
 
-                  <label className="errl-studio-field">
+                  <div className="errl-studio-field">
                     <span>Bubble interaction</span>
-                    <select
-                      className="errl-studio-select"
+                    <SegmentedPills
+                      options={BUBBLE_MODE_OPTIONS}
                       value={backdropFx.rbMode}
                       disabled={!backdropFx.rbEnabled}
-                      onChange={(e) => patchBackdropFx({ rbMode: e.target.value })}
-                    >
-                      <option value="ambient">Ambient Drift</option>
-                      <option value="classic">Drag &amp; Fling</option>
-                      <option value="pop">Pop Bubbles</option>
-                    </select>
-                  </label>
+                      onSelect={(v) => patchBackdropFx({ rbMode: v })}
+                      ariaLabel="Bubble interaction"
+                    />
+                  </div>
 
-                  <div className="errl-studio-knob-row errl-studio-knob-row--2">
-                    <StudioKnob
+                  <div className="errl-studio-slider-grid">
+                    <StudioStepSlider
                       id="studio-bg-hue"
                       label="Hue"
                       value={backdropFx.hueDeg}
                       min={0}
                       max={360}
                       step={5}
-                      defaultValue={DEFAULT_BACKDROP_FX.hueDeg}
                       formatValue={(v) => `${Math.round(v)}°`}
                       accentColor={studioAccent}
                       onChange={(v) => patchBackdropFx({ hueDeg: v, hueEnabled: true })}
                     />
-                    <StudioKnob
+                    <StudioStepSlider
                       id="studio-bg-sat"
                       label="Saturation"
                       value={backdropFx.satPct}
                       min={0}
                       max={200}
                       step={5}
-                      defaultValue={DEFAULT_BACKDROP_FX.satPct}
                       formatValue={(v) => `${Math.round(v)}%`}
                       accentColor="#e879f9"
                       onChange={(v) => patchBackdropFx({ satPct: v, hueEnabled: true })}
@@ -1846,20 +1869,15 @@ export default function AccountSettings({ user: initialUser }) {
               <StudioAccordion summary="Experimental Border FX" badge={activeBorderLabel}>
                 <div className="errl-studio-stack">
                   <div className="errl-studio-bar">
-                    <label className="errl-studio-field" style={{ flex: 1 }}>
+                    <div className="errl-studio-field" style={{ flex: 1 }}>
                       <span>Border effect</span>
-                      <select
-                        className="errl-studio-select"
+                      <BorderFxChips
                         value={borderFxMode}
-                        onChange={(e) => handleBorderFxMode(e.target.value)}
-                      >
-                        <option value="off">Off (Default)</option>
-                        <option value="diffraction">Diffraction</option>
-                        <option value="jumper">Gradient Jumper</option>
-                        <option value="static">Static Noise</option>
-                        <option value="snake-css">Neon Snake (CSS)</option>
-                      </select>
-                    </label>
+                        options={BORDER_FX_MODE_OPTIONS}
+                        onSelect={handleBorderFxMode}
+                        ariaLabel="Border FX options"
+                      />
+                    </div>
                     {borderFxMode !== 'off' ? (
                       <button
                         type="button"
@@ -1875,39 +1893,34 @@ export default function AccountSettings({ user: initialUser }) {
 
                   {borderFxMode === 'diffraction' ? (
                     <div className="errl-studio-stack">
-                      <label className="errl-studio-field">
+                      <div className="errl-studio-field">
                         <span>Palette</span>
-                        <select
-                          className="errl-studio-select"
+                        <PaletteChips
+                          options={DIFFRACTION_PALETTE_OPTIONS}
                           value={borderFxOpts.diffPalette}
-                          onChange={(e) => patchBorderFxOpts({ diffPalette: Number(e.target.value) })}
-                        >
-                          {DIFFRACTION_PALETTES.map((p) => (
-                            <option key={p.id} value={p.id}>{p.name}</option>
-                          ))}
-                        </select>
-                      </label>
-                      <div className="errl-studio-knob-row errl-studio-knob-row--2">
-                        <StudioKnob
+                          onSelect={(v) => patchBorderFxOpts({ diffPalette: Number(v) })}
+                          ariaLabel="Diffraction palette"
+                        />
+                      </div>
+                      <div className="errl-studio-slider-grid">
+                        <StudioStepSlider
                           id="studio-diff-width"
                           label="Width"
                           value={borderFxOpts.diffWidth}
                           min={1}
                           max={8}
                           step={0.5}
-                          defaultValue={DEFAULT_BORDER_FX_OPTS.diffWidth}
                           formatValue={(v) => `${v}px`}
                           accentColor={studioAccent}
                           onChange={(v) => patchBorderFxOpts({ diffWidth: v })}
                         />
-                        <StudioKnob
+                        <StudioStepSlider
                           id="studio-diff-speed"
                           label="Speed"
                           value={borderFxOpts.diffSpeed}
                           min={0.5}
                           max={10}
                           step={0.5}
-                          defaultValue={DEFAULT_BORDER_FX_OPTS.diffSpeed}
                           formatValue={(v) => `${v}×`}
                           accentColor="#e879f9"
                           onChange={(v) => patchBorderFxOpts({ diffSpeed: v })}
@@ -1923,40 +1936,34 @@ export default function AccountSettings({ user: initialUser }) {
 
                   {borderFxMode === 'jumper' ? (
                     <div className="errl-studio-stack">
-                      <label className="errl-studio-field">
+                      <div className="errl-studio-field">
                         <span>Palette</span>
-                        <select
-                          className="errl-studio-select"
+                        <PaletteChips
+                          options={JUMPER_PALETTE_OPTIONS}
                           value={borderFxOpts.jumpPalette}
-                          onChange={(e) => patchBorderFxOpts({ jumpPalette: e.target.value })}
-                        >
-                          <option value="rainbow">Rainbow</option>
-                          <option value="cool">Cool</option>
-                          <option value="warm">Warm</option>
-                          <option value="cyber">Cyber</option>
-                        </select>
-                      </label>
-                      <div className="errl-studio-knob-row errl-studio-knob-row--2">
-                        <StudioKnob
+                          onSelect={(v) => patchBorderFxOpts({ jumpPalette: v })}
+                          ariaLabel="Gradient jumper palette"
+                        />
+                      </div>
+                      <div className="errl-studio-slider-grid">
+                        <StudioStepSlider
                           id="studio-jump-width"
                           label="Width"
                           value={borderFxOpts.jumpWidth}
                           min={1}
                           max={8}
                           step={0.5}
-                          defaultValue={DEFAULT_BORDER_FX_OPTS.jumpWidth}
                           formatValue={(v) => `${v}px`}
                           accentColor={studioAccent}
                           onChange={(v) => patchBorderFxOpts({ jumpWidth: v })}
                         />
-                        <StudioKnob
+                        <StudioStepSlider
                           id="studio-jump-speed"
                           label="Speed"
                           value={borderFxOpts.jumpSpeed}
                           min={0.5}
                           max={10}
                           step={0.5}
-                          defaultValue={DEFAULT_BORDER_FX_OPTS.jumpSpeed}
                           formatValue={(v) => `${v}×`}
                           accentColor="#e879f9"
                           onChange={(v) => patchBorderFxOpts({ jumpSpeed: v })}
@@ -1986,51 +1993,45 @@ export default function AccountSettings({ user: initialUser }) {
 
                   {borderFxMode === 'static' ? (
                     <div className="errl-studio-stack">
-                      <label className="errl-studio-field">
+                      <div className="errl-studio-field">
                         <span>Target</span>
-                        <select
-                          className="errl-studio-select"
+                        <SegmentedPills
+                          options={STATIC_TARGET_OPTIONS}
                           value={borderFxOpts.staticTarget || 'border'}
-                          onChange={(e) => patchBorderFxOpts({ staticTarget: e.target.value })}
-                        >
-                          <option value="border">Border only</option>
-                          <option value="header">Header only</option>
-                          <option value="border-crt">Border + Subtle CRT</option>
-                        </select>
-                      </label>
-                      <div className="errl-studio-knob-row">
-                        <StudioKnob
+                          onSelect={(v) => patchBorderFxOpts({ staticTarget: v })}
+                          ariaLabel="Static noise target"
+                        />
+                      </div>
+                      <div className="errl-studio-slider-grid errl-studio-slider-grid--3">
+                        <StudioStepSlider
                           id="studio-static-density"
                           label="Density"
                           value={borderFxOpts.staticFreq}
                           min={0.15}
                           max={0.95}
                           step={0.05}
-                          defaultValue={DEFAULT_BORDER_FX_OPTS.staticFreq}
                           formatValue={(v) => v.toFixed(2)}
                           accentColor={studioAccent}
                           onChange={(v) => patchBorderFxOpts({ staticFreq: v })}
                         />
-                        <StudioKnob
+                        <StudioStepSlider
                           id="studio-static-width"
                           label="Width"
                           value={borderFxOpts.staticWidth}
                           min={1}
                           max={6}
                           step={1}
-                          defaultValue={DEFAULT_BORDER_FX_OPTS.staticWidth}
                           formatValue={(v) => `${v}px`}
                           accentColor="#e879f9"
                           onChange={(v) => patchBorderFxOpts({ staticWidth: v })}
                         />
-                        <StudioKnob
+                        <StudioStepSlider
                           id="studio-static-bright"
                           label="Bright"
                           value={borderFxOpts.staticBrightness}
                           min={0.5}
                           max={2.2}
                           step={0.1}
-                          defaultValue={DEFAULT_BORDER_FX_OPTS.staticBrightness}
                           formatValue={(v) => v.toFixed(1)}
                           accentColor="#00f5a0"
                           onChange={(v) => patchBorderFxOpts({ staticBrightness: v })}
@@ -2068,27 +2069,25 @@ export default function AccountSettings({ user: initialUser }) {
 
                   {borderFxMode === 'snake-css' ? (
                     <div className="errl-studio-stack">
-                      <div className="errl-studio-knob-row errl-studio-knob-row--2">
-                        <StudioKnob
+                      <div className="errl-studio-slider-grid">
+                        <StudioStepSlider
                           id="studio-css-snake-width"
                           label="Width"
                           value={borderFxOpts.cssSnakeWidth}
                           min={1}
                           max={8}
                           step={0.5}
-                          defaultValue={DEFAULT_BORDER_FX_OPTS.cssSnakeWidth}
                           formatValue={(v) => `${v}px`}
                           accentColor={studioAccent}
                           onChange={(v) => patchBorderFxOpts({ cssSnakeWidth: v })}
                         />
-                        <StudioKnob
+                        <StudioStepSlider
                           id="studio-css-snake-speed"
                           label="Speed"
                           value={borderFxOpts.cssSnakeSpeed}
                           min={0.5}
                           max={8}
                           step={0.5}
-                          defaultValue={DEFAULT_BORDER_FX_OPTS.cssSnakeSpeed}
                           formatValue={(v) => `${v}×`}
                           accentColor="#e879f9"
                           onChange={(v) => patchBorderFxOpts({ cssSnakeSpeed: v })}
@@ -2103,21 +2102,10 @@ export default function AccountSettings({ user: initialUser }) {
               {/* ACCORDION C: Header Orbit & Bubble Snake */}
               <StudioAccordion summary="Header Orbit & Bubble Snake" badge={orbitStatusBadge}>
                 <div className="errl-studio-stack">
-                  <div className="errl-studio-bar">
-                    <label className="errl-studio-field" style={{ flex: 1 }}>
-                      <span>Orbit head</span>
-                      <select
-                        className="errl-studio-select"
-                        value={borderFxOpts.snakeHead || 'auto'}
-                        onChange={(e) => handleHeaderHeadSelect(e.target.value)}
-                      >
-                        <option value="auto">Auto (Avatar / Errl)</option>
-                        <option value="avatar">My Avatar</option>
-                        <option value="errl">Errl SVG</option>
-                        <option value="both">Errl + Avatar</option>
-                        <option value="bubbles">Bubbles only</option>
-                      </select>
-                    </label>
+                  <div className="errl-studio-bar errl-studio-bar--spread">
+                    <span className="errl-studio-bar__hint">
+                      Orbit head: {orbitHeadLabelMap[borderFxOpts.snakeHead || 'auto'] || 'Auto'}
+                    </span>
                     {headerSnakeEnabled ? (
                       <button
                         type="button"
@@ -2140,41 +2128,38 @@ export default function AccountSettings({ user: initialUser }) {
                     )}
                   </div>
 
-                  <div className="errl-studio-knob-row">
-                    <StudioKnob
+                  <div className="errl-studio-slider-grid errl-studio-slider-grid--3">
+                    <StudioStepSlider
                       id="studio-snake-trail"
                       label="Trail"
                       value={borderFxOpts.snakeCount}
                       min={0}
                       max={100}
                       step={1}
-                      defaultValue={DEFAULT_BORDER_FX_OPTS.snakeCount}
                       formatValue={(v) => (v === 0 ? 'Solo' : String(v))}
                       accentColor={studioAccent}
                       disabled={!headerSnakeEnabled}
                       onChange={(v) => patchBorderFxOpts({ snakeCount: v })}
                     />
-                    <StudioKnob
+                    <StudioStepSlider
                       id="studio-snake-speed"
                       label="Speed"
                       value={borderFxOpts.snakeSpeed}
                       min={0.2}
                       max={5.0}
                       step={0.1}
-                      defaultValue={DEFAULT_BORDER_FX_OPTS.snakeSpeed}
                       formatValue={(v) => `${v.toFixed(1)}×`}
                       accentColor="#e879f9"
                       disabled={!headerSnakeEnabled}
                       onChange={(v) => patchBorderFxOpts({ snakeSpeed: v })}
                     />
-                    <StudioKnob
+                    <StudioStepSlider
                       id="studio-snake-rail"
                       label="Rail"
                       value={borderFxOpts.snakeRailWidth}
                       min={0}
                       max={8}
                       step={1}
-                      defaultValue={DEFAULT_BORDER_FX_OPTS.snakeRailWidth}
                       formatValue={(v) => (v === 0 ? 'Off' : `${v}px`)}
                       accentColor="#00f5a0"
                       disabled={!headerSnakeEnabled}

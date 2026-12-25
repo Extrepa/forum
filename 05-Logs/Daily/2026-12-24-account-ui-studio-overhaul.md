@@ -1,5 +1,7 @@
 # Forum Notes — 2026-12-24 (Account Settings Theme & UI Studio Overhaul)
 
+> **2026-12-25 follow-up:** Studio dropdowns and rotary knobs were replaced with compact swatch tiles, palette chips, segmented pills, and native sliders; **Lore mode** was removed from Account Settings (provider/API support remains); and defaults are now **Rainbow + Ambient + Diffraction Border On + Glow avatar frame**. See `2026-12-25-account-studio-simplify-and-defaults.md`.
+
 Overhauled `/account` into a compact, unified **Theme & UI Studio** that brings theme presets, color modes, backdrop/bubble FX, border FX, and header orbit controls together without leaving the page or scrolling through tall stacks of separate cards. Separated **Errl Boombox** into its own matching card, made the header **Errl / Avatar orbit** ON by default (`'auto'` head), replaced fake placeholder avatar tiles with real avatar + colored username previews, and aligned every new control with the canonical **Errl Portal** design system.
 
 ---
