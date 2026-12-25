@@ -162,7 +162,7 @@ function renderBubbleSprite(hueDeg) {
  */
 export default function PortalBackdrop({ isSignedIn = false }) {
   const [fx, setFx] = useState(DEFAULT_FX);
-  const [enabled, setEnabled] = useState(true);
+  const [enabled, setEnabled] = useState(false);
   const canvasRef = useRef(null);
   const fxRef = useRef(DEFAULT_FX);
 
@@ -298,12 +298,12 @@ export default function PortalBackdrop({ isSignedIn = false }) {
 
     let w = window.innerWidth;
     let h = window.innerHeight;
-    let dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    let dpr = 1;
 
     const resize = () => {
       w = window.innerWidth;
       h = window.innerHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      dpr = 1;
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
       canvas.style.width = `${w}px`;
@@ -412,117 +412,142 @@ export default function PortalBackdrop({ isSignedIn = false }) {
     };
 
     let rafId = 0;
+    let frameTimerId = 0;
+    let scrollResumeTimerId = 0;
+    let isScrolling = false;
     let lastTime = performance.now();
-    let lastDrawAt = 0;
-    const FRAME_MIN_MS = 25; // ~40fps cap for calm rising bubbles
+    const FRAME_MIN_MS = 42; // ~24fps timer-paced loop for calm rising bubbles
 
     const stopLoop = () => {
+      if (frameTimerId) {
+        window.clearTimeout(frameTimerId);
+        frameTimerId = 0;
+      }
       if (rafId) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;
       }
     };
 
-    const tick = (now) => {
-      rafId = 0;
-      if (document.hidden) return;
-
-      if (now - lastDrawAt >= FRAME_MIN_MS) {
-        const curFx = fxRef.current;
-        const dt = Math.min(48, Math.max(8, now - lastTime)) / 16.67;
-        lastTime = now;
-        lastDrawAt = now;
-        const tSec = now * 0.001;
-
-        // Smoothly adapt bubble count if density changed
-        const desiredCount = targetBubbleCount(curFx.rbDensity);
-        if (bubbles.length < desiredCount) {
-          bubbles.push(makeBubble(true));
-        } else if (bubbles.length > desiredCount) {
-          bubbles.pop();
-        }
-
-        // Update single custom hue sprite only if rbHue changed
-        let fixedSprite = null;
-        if (curFx.rbHue !== null) {
-          const hueKey = Math.round(curFx.rbHue);
-          if (hueKey !== customHueKey || !customHueSprite) {
-            customHueKey = hueKey;
-            customHueSprite = renderBubbleSprite(hueKey);
-          }
-          fixedSprite = customHueSprite;
-        }
-
-        ctx.clearRect(0, 0, w, h);
-        ctx.globalAlpha = Math.max(0.15, Math.min(1, Number(curFx.rbAlpha) || 0.95));
-
-        for (let i = 0; i < bubbles.length; i++) {
-          const b = bubbles[i];
-          if (b !== grabbed) {
-            b.phase += 0.024 * dt;
-            if (curFx.rbMode === 'ambient' && curFx.rbAttract && pointer.x > 0) {
-              const dx = pointer.x - b.x;
-              const dy = pointer.y - b.y;
-              const d2 = dx * dx + dy * dy;
-              if (d2 > 100 && d2 < 26000) {
-                const dist = Math.sqrt(d2);
-                b.vx += (dx / dist) * 0.018 * dt;
-                b.vy += (dy / dist) * 0.014 * dt;
-              }
-            }
-            b.vx *= 0.985;
-            const targetVy = -(0.32 + (b.r / 34) * 0.42) * curFx.rbSpeed;
-            b.vy += (targetVy - b.vy) * 0.015 * dt;
-
-            const wobble = (b.wobbleBase || 0.35) * (Number(curFx.rbWobble) || 1);
-            b.x += (b.vx + Math.sin(b.phase) * wobble * 0.35) * dt;
-            b.y += b.vy * dt;
-
-            if (b.y < -b.r - 20) {
-              bubbles[i] = makeBubble(false);
-              continue;
-            }
-            if (b.x < -b.r) b.x = w + b.r;
-            if (b.x > w + b.r) b.x = -b.r;
-          }
-
-          let sprite = fixedSprite;
-          if (!sprite) {
-            const hue = ((b.hueSeed + tSec * 18) % 360 + 360) % 360;
-            const bucket = Math.floor((hue / 360) * SPRITE_BUCKETS) % SPRITE_BUCKETS;
-            sprite = sprites[bucket];
-          }
-          const d = b.r * 2;
-          ctx.drawImage(sprite, b.x - b.r, b.y - b.r, d, d);
-        }
-
-        ctx.globalAlpha = 1;
-
-        for (let i = ripples.length - 1; i >= 0; i--) {
-          const rp = ripples[i];
-          rp.r += 2.2 * dt;
-          rp.alpha -= 0.022 * dt;
-          if (rp.alpha <= 0 || rp.r >= rp.maxR) {
-            ripples.splice(i, 1);
-            continue;
-          }
-          ctx.beginPath();
-          ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
-          ctx.lineWidth = 1.4;
-          ctx.strokeStyle = `hsla(${rp.hue}, 85%, 74%, ${rp.alpha})`;
-          ctx.stroke();
-        }
-      }
-
+    const queueFrame = () => {
+      frameTimerId = 0;
+      if (rafId || document.hidden || isScrolling) return;
       rafId = window.requestAnimationFrame(tick);
     };
 
+    const tick = (now) => {
+      rafId = 0;
+      if (document.hidden || isScrolling) return;
+
+      const curFx = fxRef.current;
+      const dt = Math.min(48, Math.max(8, now - lastTime)) / 16.67;
+      lastTime = now;
+      const tSec = now * 0.001;
+
+      // Smoothly adapt bubble count if density changed
+      const desiredCount = targetBubbleCount(curFx.rbDensity);
+      if (bubbles.length < desiredCount) {
+        bubbles.push(makeBubble(true));
+      } else if (bubbles.length > desiredCount) {
+        bubbles.pop();
+      }
+
+      // Update single custom hue sprite only if rbHue changed
+      let fixedSprite = null;
+      if (curFx.rbHue !== null) {
+        const hueKey = Math.round(curFx.rbHue);
+        if (hueKey !== customHueKey || !customHueSprite) {
+          customHueKey = hueKey;
+          customHueSprite = renderBubbleSprite(hueKey);
+        }
+        fixedSprite = customHueSprite;
+      }
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.globalAlpha = Math.max(0.15, Math.min(1, Number(curFx.rbAlpha) || 0.95));
+
+      for (let i = 0; i < bubbles.length; i++) {
+        const b = bubbles[i];
+        if (b !== grabbed) {
+          b.phase += 0.024 * dt;
+          if (curFx.rbMode === 'ambient' && curFx.rbAttract && pointer.x > 0) {
+            const dx = pointer.x - b.x;
+            const dy = pointer.y - b.y;
+            const d2 = dx * dx + dy * dy;
+            if (d2 > 100 && d2 < 26000) {
+              const dist = Math.sqrt(d2);
+              b.vx += (dx / dist) * 0.018 * dt;
+              b.vy += (dy / dist) * 0.014 * dt;
+            }
+          }
+          b.vx *= 0.985;
+          const targetVy = -(0.32 + (b.r / 34) * 0.42) * curFx.rbSpeed;
+          b.vy += (targetVy - b.vy) * 0.015 * dt;
+
+          const wobble = (b.wobbleBase || 0.35) * (Number(curFx.rbWobble) || 1);
+          b.x += (b.vx + Math.sin(b.phase) * wobble * 0.35) * dt;
+          b.y += b.vy * dt;
+
+          if (b.y < -b.r - 20) {
+            bubbles[i] = makeBubble(false);
+            continue;
+          }
+          if (b.x < -b.r) b.x = w + b.r;
+          if (b.x > w + b.r) b.x = -b.r;
+        }
+
+        let sprite = fixedSprite;
+        if (!sprite) {
+          const hue = ((b.hueSeed + tSec * 18) % 360 + 360) % 360;
+          const bucket = Math.floor((hue / 360) * SPRITE_BUCKETS) % SPRITE_BUCKETS;
+          sprite = sprites[bucket];
+        }
+        const d = b.r * 2;
+        ctx.drawImage(sprite, b.x - b.r, b.y - b.r, d, d);
+      }
+
+      ctx.globalAlpha = 1;
+
+      for (let i = ripples.length - 1; i >= 0; i--) {
+        const rp = ripples[i];
+        rp.r += 2.2 * dt;
+        rp.alpha -= 0.022 * dt;
+        if (rp.alpha <= 0 || rp.r >= rp.maxR) {
+          ripples.splice(i, 1);
+          continue;
+        }
+        ctx.beginPath();
+        ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = `hsla(${rp.hue}, 85%, 74%, ${rp.alpha})`;
+        ctx.stroke();
+      }
+
+      if (!document.hidden && !isScrolling) {
+        frameTimerId = window.setTimeout(queueFrame, FRAME_MIN_MS);
+      }
+    };
+
     const startLoop = () => {
-      if (!rafId && !document.hidden) {
+      if (!rafId && !frameTimerId && !document.hidden && !isScrolling) {
         lastTime = performance.now();
-        lastDrawAt = 0;
         rafId = window.requestAnimationFrame(tick);
       }
+    };
+
+    const onScroll = () => {
+      if (!isScrolling) {
+        isScrolling = true;
+        stopLoop();
+      }
+      if (scrollResumeTimerId) {
+        window.clearTimeout(scrollResumeTimerId);
+      }
+      scrollResumeTimerId = window.setTimeout(() => {
+        scrollResumeTimerId = 0;
+        isScrolling = false;
+        startLoop();
+      }, 140);
     };
 
     const onVisibility = () => {
@@ -531,6 +556,7 @@ export default function PortalBackdrop({ isSignedIn = false }) {
     };
 
     window.addEventListener('resize', resize, { passive: true });
+    window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener('pointerdown', onPointerDown, { passive: true });
     window.addEventListener('pointerup', onPointerUp, { passive: true });
@@ -540,7 +566,12 @@ export default function PortalBackdrop({ isSignedIn = false }) {
 
     return () => {
       stopLoop();
+      if (scrollResumeTimerId) {
+        window.clearTimeout(scrollResumeTimerId);
+        scrollResumeTimerId = 0;
+      }
       window.removeEventListener('resize', resize);
+      window.removeEventListener('scroll', onScroll);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointerup', onPointerUp);

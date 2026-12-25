@@ -123,7 +123,7 @@ function buildSnapshot({
 }) {
   let portalFxEnabled = true;
   let borderFxMode = 'off';
-  let headerSnakeEnabled = true;
+  let headerSnakeEnabled = false;
   let borderFxOpts = { ...DEFAULT_BORDER_FX_OPTS };
   let backdropFx = { ...DEFAULT_BACKDROP_FX };
 
@@ -171,7 +171,7 @@ function isAmbientDefault(snap) {
     !snap.invertColors &&
     Boolean(snap.portalFxEnabled) &&
     snap.borderFxMode === 'off' &&
-    Boolean(snap.headerSnakeEnabled) &&
+    !snap.headerSnakeEnabled &&
     shallowEqualObj(snap.borderFxOpts, DEFAULT_BORDER_FX_OPTS) &&
     shallowEqualObj(snap.backdropFx, DEFAULT_BACKDROP_FX)
   );
@@ -402,7 +402,7 @@ export default function ForumStyleControls({
         invertColors: Boolean(snap.invertColors),
         borderFxMode: snap.borderFxMode || 'off',
         borderFxOpts: { ...DEFAULT_BORDER_FX_OPTS, ...(snap.borderFxOpts || {}) },
-        headerSnakeEnabled: snap.headerSnakeEnabled !== false,
+        headerSnakeEnabled: Boolean(snap.headerSnakeEnabled),
         portalFxEnabled: snap.portalFxEnabled !== false,
         backdropFx: { ...DEFAULT_BACKDROP_FX, ...(snap.backdropFx || {}) },
       };
@@ -459,7 +459,7 @@ export default function ForumStyleControls({
       portalFxEnabled: true,
       backdropFx: { ...DEFAULT_BACKDROP_FX },
       borderFxMode: 'off',
-      headerSnakeEnabled: true,
+      headerSnakeEnabled: false,
       borderFxOpts: { ...DEFAULT_BORDER_FX_OPTS },
     };
     setDraft(next);
@@ -1128,7 +1128,6 @@ export default function ForumStyleControls({
           <StudioToggleRow
             id={`${idPrefix}-header-orbit`}
             label="Header Bubble Snake"
-            isDefault={true}
             checked={draftHeaderSnakeEnabled}
             onChange={handleHeaderSnake}
           />
