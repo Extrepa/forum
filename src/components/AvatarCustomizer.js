@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { gzipSync } from 'fflate';
 import AvatarImage from './AvatarImage';
@@ -298,8 +298,29 @@ function normalizeInitialLayers(rawLayers) {
   });
 }
 
-export default function AvatarCustomizer({ onSave, initialState, onChanges, previewAvatarKey }) {
-  const normalizedInitialLayers = normalizeInitialLayers(initialState?.layers);
+const LAYER_DISPLAY_NAMES = {
+  face: 'Face',
+  eyeL: 'Left Eye',
+  eyeR: 'Right Eye',
+  mouth: 'Mouth',
+};
+
+function getLayerDisplayName(layer) {
+  if (!layer) return '';
+  if (LAYER_DISPLAY_NAMES[layer.id]) return LAYER_DISPLAY_NAMES[layer.id];
+  if (layer.type === 'import') return 'Image';
+  return layer.type ? `${layer.type.charAt(0).toUpperCase()}${layer.type.slice(1)}` : 'Layer';
+}
+
+export default function AvatarCustomizer({ onSave, initialState, onChanges, previewAvatarKey, saveRef = null }) {
+  const normalizedInitialLayers = useMemo(
+    () => normalizeInitialLayers(initialState?.layers),
+    [initialState?.layers],
+  );
+  const initialLayersJson = useMemo(
+    () => JSON.stringify(normalizedInitialLayers),
+    [normalizedInitialLayers],
+  );
   const [layers, setLayers] = useState(normalizedInitialLayers);
   const [accessory, setAccessory] = useState(initialState?.accessory || 'none');
   const [accessoriesOpen, setAccessoriesOpen] = useState(false);
@@ -309,23 +330,31 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
   const [isMounted, setIsMounted] = useState(false);
   const [clipboard, setClipboard] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [contextMenu, setContextMenu] = useState(null);
-  const [panelPos, setPanelPos] = useState({ top: 8, left: 8 });
-  const [isDraggingPanel, setIsDraggingPanel] = useState(false);
-  const panelDragStart = useRef({ x: 0, y: 0, initialTop: 8, initialLeft: 8 });
   const [palette, setPalette] = useState(() => [...INITIAL_PALETTE]);
   const [activeControlTab, setActiveControlTab] = useState('fill'); // 'fill' or 'outline'
-  const colorInputRef = useRef(null);
-  const [pickingForIndex, setPickingForIndex] = useState(null);
-  const pickingForIndexRef = useRef(null);
-  const [hasChanges, setHasChanges] = useState(false);
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
+  const [showHint, setShowHint] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isSplitOpen, setIsSplitOpen] = useState(false);
+
+  const lastTapRef = useRef({ time: 0, layerId: null });
+  const dragStart = useRef({ x: 0, y: 0 });
+  const dragMetaRef = useRef({ layerId: null, startClientX: 0, startClientY: 0, moved: false });
+  const ignoreMouseUntilRef = useRef(0);
+  const svgRef = useRef(null);
+  const imageFillInputRef = useRef(null);
+
+  // Refs for keyboard/async handlers to avoid stale closures
+  const layersRef = useRef(layers);
+  useEffect(() => { layersRef.current = layers; }, [layers]);
+  const selectedLayerIdRef = useRef(selectedLayerId);
+  useEffect(() => { selectedLayerIdRef.current = selectedLayerId; }, [selectedLayerId]);
 
   useEffect(() => {
     setIsMounted(true);
   }, []);
 
   useEffect(() => {
-    const initialLayersJson = JSON.stringify(initialState?.layers || INITIAL_LAYERS);
     const currentLayersJson = JSON.stringify(layers);
     const initialAccessory = initialState?.accessory || 'none';
     const changesExist = initialLayersJson !== currentLayersJson || initialAccessory !== accessory;
@@ -333,54 +362,33 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
     if (onChanges) {
       onChanges(changesExist);
     }
-    setHasChanges(changesExist);
-  }, [layers, accessory, initialState?.layers, initialState?.accessory, onChanges]);
-  const [hoverUndo, setHoverUndo] = useState(false);
-  const [hoverRedo, setHoverRedo] = useState(false);
-  const [isHelpOpen, setIsHelpOpen] = useState(false);
-  const [showHint, setShowHint] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const [isSideBySide, setIsSideBySide] = useState(false);
-  const [isNarrowViewport, setIsNarrowViewport] = useState(false);
+  }, [layers, accessory, initialLayersJson, initialState?.accessory, onChanges]);
 
   useEffect(() => {
-    const syncViewport = () => {
-      if (typeof window === 'undefined') return;
-      setIsNarrowViewport(window.innerWidth <= 768);
+    if (!isFullscreen || typeof document === 'undefined') return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
     };
-    syncViewport();
-    window.addEventListener('resize', syncViewport);
-    return () => window.removeEventListener('resize', syncViewport);
+  }, [isFullscreen]);
+
+  const openSectionInspector = useCallback((layerId) => {
+    setSelectedLayerId(layerId);
+    setIsSplitOpen(true);
   }, []);
 
-  const openRegionInspector = (layerId) => {
-    setSelectedLayerId(layerId);
-    setContextMenu({ x: 0, y: 0, layerId });
-  };
-  const isDockedInspector = Boolean(isNarrowViewport || isSideBySide || isFullscreen);
-  const lastTapRef = useRef(0);
-  const longPressRef = useRef(null);
-  const dragStart = useRef({ x: 0, y: 0 });
-  const svgRef = useRef(null);
-  const containerRef = useRef(null);
-  const canvasRef = useRef(null);
-  const panelRef = useRef(null);
-  const imageFillInputRef = useRef(null);
-  const lastContextMenuRef = useRef(0);
-
-  const PANEL_WIDTH = 195;
-
-  // Refs for keyboard handler to avoid stale closures
-  const layersRef = useRef(layers);
-  useEffect(() => { layersRef.current = layers; }, [layers]);
-  const selectedLayerIdRef = useRef(selectedLayerId);
-  useEffect(() => { selectedLayerIdRef.current = selectedLayerId; }, [selectedLayerId]);
+  const toggleSplit = useCallback(() => {
+    setIsSplitOpen((prev) => {
+      if (prev) return false;
+      setSelectedLayerId((current) => current || 'face');
+      return true;
+    });
+  }, []);
 
   const pushHistory = useCallback((newLayers) => {
     const nextHistory = history.slice(0, historyIndex + 1);
     nextHistory.push(newLayers);
-    // Keep last 50 steps
-    if (nextHistory.length > 99999) nextHistory.shift();
     setHistory(nextHistory);
     setHistoryIndex(nextHistory.length - 1);
   }, [history, historyIndex]);
@@ -404,7 +412,7 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
   const rand = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
   const randomizeLayer = useCallback((id) => {
-    const nextLayers = layers.map(l => {
+    const nextLayers = layers.map((l) => {
       if (l.id !== id || l.type === 'import') return l;
       const allowGlow = l.type !== 'mouth';
       const finish = allowGlow && Math.random() < 0.4 ? rand(FINISHES) : 'solid';
@@ -416,14 +424,29 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
       const gradientPick = finish === 'gradient' ? rand(GRADIENTS) : null;
       const gradientUrl = gradientPick ? gradientPick.url : undefined;
       const gradientId = gradientPick ? gradientPick.id : undefined;
-      return { ...l, color, finish, stroke, strokeWidth, staticRoughness, chromeReflectiveness, gradientUrl, gradientId, gradientDirection: gradientPick ? 'lr' : undefined, strokeFinish: 'solid', strokeGradientUrl: undefined, strokeGradientId: undefined, strokeGradientDirection: undefined };
+      return {
+        ...l,
+        color,
+        finish,
+        stroke,
+        strokeWidth,
+        staticRoughness,
+        chromeReflectiveness,
+        gradientUrl,
+        gradientId,
+        gradientDirection: gradientPick ? 'lr' : undefined,
+        strokeFinish: 'solid',
+        strokeGradientUrl: undefined,
+        strokeGradientId: undefined,
+        strokeGradientDirection: undefined,
+      };
     });
     setLayers(nextLayers);
     pushHistory(nextLayers);
   }, [layers, palette, pushHistory]);
 
   const handleRandomizeAll = () => {
-    const nextLayers = layers.map(l => {
+    const nextLayers = layers.map((l) => {
       if (l.type === 'import') return l;
       const allowGlow = l.type !== 'mouth';
       const finish = allowGlow && Math.random() < 0.4 ? rand(FINISHES) : 'solid';
@@ -435,7 +458,22 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
       const gradientPick = finish === 'gradient' ? rand(GRADIENTS) : null;
       const gradientUrl = gradientPick ? gradientPick.url : undefined;
       const gradientId = gradientPick ? gradientPick.id : undefined;
-      return { ...l, color, finish, stroke, strokeWidth, staticRoughness, chromeReflectiveness, gradientUrl, gradientId, gradientDirection: gradientPick ? 'lr' : undefined, strokeFinish: 'solid', strokeGradientUrl: undefined, strokeGradientId: undefined, strokeGradientDirection: undefined };
+      return {
+        ...l,
+        color,
+        finish,
+        stroke,
+        strokeWidth,
+        staticRoughness,
+        chromeReflectiveness,
+        gradientUrl,
+        gradientId,
+        gradientDirection: gradientPick ? 'lr' : undefined,
+        strokeFinish: 'solid',
+        strokeGradientUrl: undefined,
+        strokeGradientId: undefined,
+        strokeGradientDirection: undefined,
+      };
     });
     setLayers(nextLayers);
     setAccessory('none');
@@ -443,99 +481,173 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
   };
 
   const handleReset = () => {
-    if (!window.confirm("Restore factory defaults? All custom modifications will be purged from the buffer.")) return;
+    if (!window.confirm('Restore factory defaults? All custom modifications will be purged from the buffer.')) return;
     setPalette([...INITIAL_PALETTE]);
-    const nextLayers = INITIAL_LAYERS.map((l) => {
-      const fillColor = l.color || '#000000';
-      const outlineColor = l.stroke || '#ffffff';
-    return { 
-      ...l, 
-      color: fillColor, 
-      finish: l.finish || 'solid', 
-      stroke: outlineColor, 
-      strokeWidth: l.strokeWidth || 4, 
+    const nextLayers = INITIAL_LAYERS.map((l) => ({
+      ...l,
+      color: l.color || '#000000',
+      finish: l.finish || 'solid',
+      stroke: l.stroke || '#ffffff',
+      strokeWidth: l.strokeWidth || 4,
       staticRoughness: l.staticRoughness ?? 45,
       chromeReflectiveness: l.chromeReflectiveness ?? 50,
       gradientUrl: l.gradientUrl,
       gradientId: l.gradientId,
-      strokeFinish: l.strokeFinish || 'solid', 
-      strokeGradientUrl: l.strokeGradientUrl 
-    };
-    });
+      strokeFinish: l.strokeFinish || 'solid',
+      strokeGradientUrl: l.strokeGradientUrl,
+    }));
     setLayers(nextLayers);
     setAccessory('none');
     pushHistory(nextLayers);
   };
 
-  const openColorPicker = (index) => {
-    setPickingForIndex(index);
-    pickingForIndexRef.current = index;
-    if (colorInputRef.current) {
-      // Set the current color to the input so the picker starts at the right spot
-      if (typeof index === 'number' && palette[index]) {
-        colorInputRef.current.value = palette[index];
-      }
-      colorInputRef.current.click();
-    }
-  };
-
-  const handleColorChange = (e) => {
-    const newColor = e.target.value;
-    const targetIndex = pickingForIndexRef.current ?? pickingForIndex;
-    
-    if (targetIndex === 'wheel') {
-      if (selectedLayer) {
-        handleLayerChange(selectedLayer.id, activeControlTab === 'fill'
-          ? { color: newColor, finish: 'solid', gradientId: undefined, gradientDirection: undefined, gradientUrl: undefined, imageUrl: undefined }
-          : { stroke: newColor, strokeFinish: 'solid', strokeGradientUrl: undefined, strokeGradientId: undefined, strokeGradientDirection: undefined });
-      }
-    } else if (targetIndex !== null && targetIndex !== undefined) {
-      setPalette(prev => {
-        const next = [...prev];
-        next[targetIndex] = newColor;
-        return next;
-      });
-    }
-    setPickingForIndex(null);
-    pickingForIndexRef.current = null;
-  };
-
-  const handleSave = useCallback(() => {
-    const serializer = new XMLSerializer();
-    const svgString = serializer.serializeToString(svgRef.current);
-    const svgPayload = buildSvgPayload(svgString);
-    onSave(svgPayload, { layers, accessory });
-  }, [layers, accessory, onSave]);
-
   const cx = 561.5;
   const cy = 682.5;
 
+  const buildExportSvgPayload = useCallback(() => {
+    if (!svgRef.current) return null;
+    const serializer = new XMLSerializer();
+    const svgClone = svgRef.current.cloneNode(true);
+    svgClone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    svgClone.setAttribute('width', '1024');
+    svgClone.setAttribute('height', '1024');
+    svgClone.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    svgClone.removeAttribute('style');
+    svgClone.removeAttribute('class');
+
+    const computeFaceViewBox = () => {
+      const faceLayer = layers.find((layer) => layer.id === 'face');
+      if (!faceLayer) return null;
+      const bounds = getPathBounds(faceLayer.d);
+      if (!Number.isFinite(bounds.x) || !Number.isFinite(bounds.y)) return null;
+      const strokePad = (faceLayer.strokeWidth || 4) * 2;
+      const size = Math.max(bounds.width, bounds.height) + strokePad;
+      const cxB = bounds.x + bounds.width / 2;
+      const cyB = bounds.y + bounds.height / 2;
+      return `${(cxB - size / 2).toFixed(2)} ${(cyB - size / 2).toFixed(2)} ${size.toFixed(2)} ${size.toFixed(2)}`;
+    };
+
+    const computeSceneViewBox = () => {
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      const applyTransform = (x, y, layer) => {
+        const sx = (layer.scale || 1) * (layer.flipX || 1);
+        const sy = (layer.scale || 1) * (layer.flipY || 1);
+        const rad = ((layer.rotation || 0) * Math.PI) / 180;
+        let tx = x - cx;
+        let ty = y - cy;
+        tx *= sx;
+        ty *= sy;
+        const rx = tx * Math.cos(rad) - ty * Math.sin(rad);
+        const ry = tx * Math.sin(rad) + ty * Math.cos(rad);
+        return {
+          x: rx + cx + (layer.x || 0),
+          y: ry + cy + (layer.y || 0),
+        };
+      };
+      layers.forEach((layer) => {
+        const bounds = layer.type === 'import'
+          ? { x: 250, y: 250, width: 500, height: 500 }
+          : getPathBounds(layer.d);
+        const corners = [
+          { x: bounds.x, y: bounds.y },
+          { x: bounds.x + bounds.width, y: bounds.y },
+          { x: bounds.x, y: bounds.y + bounds.height },
+          { x: bounds.x + bounds.width, y: bounds.y + bounds.height },
+        ];
+        corners.forEach((pt) => {
+          const t = applyTransform(pt.x, pt.y, layer);
+          minX = Math.min(minX, t.x);
+          minY = Math.min(minY, t.y);
+          maxX = Math.max(maxX, t.x);
+          maxY = Math.max(maxY, t.y);
+        });
+      });
+      if (!Number.isFinite(minX) || !Number.isFinite(minY)) {
+        return '70 191 983 983';
+      }
+      const cxB = (minX + maxX) / 2;
+      const cyB = (minY + maxY) / 2;
+      const size = Math.max(maxX - minX, maxY - minY) + 40;
+      return `${(cxB - size / 2).toFixed(2)} ${(cyB - size / 2).toFixed(2)} ${size.toFixed(2)} ${size.toFixed(2)}`;
+    };
+
+    const computeDomBBox = () => {
+      try {
+        const temp = document.createElement('div');
+        temp.style.position = 'absolute';
+        temp.style.left = '-9999px';
+        temp.style.top = '-9999px';
+        temp.style.width = '0';
+        temp.style.height = '0';
+        temp.style.overflow = 'hidden';
+        document.body.appendChild(temp);
+        temp.appendChild(svgClone);
+        const bbox = svgClone.getBBox();
+        document.body.removeChild(temp);
+        if (!bbox || bbox.width === 0 || bbox.height === 0) {
+          return null;
+        }
+        const size = Math.max(bbox.width, bbox.height);
+        const cxB = bbox.x + bbox.width / 2;
+        const cyB = bbox.y + bbox.height / 2;
+        return `${(cxB - size / 2).toFixed(2)} ${(cyB - size / 2).toFixed(2)} ${size.toFixed(2)} ${size.toFixed(2)}`;
+      } catch (e) {
+        return null;
+      }
+    };
+
+    const preferredViewBox = accessory && accessory !== 'none'
+      ? (computeDomBBox() || computeSceneViewBox())
+      : (computeFaceViewBox() || computeDomBBox() || computeSceneViewBox());
+    svgClone.setAttribute('viewBox', preferredViewBox);
+    const svgString = serializer.serializeToString(svgClone);
+    return buildSvgPayload(svgString);
+  }, [layers, accessory]);
+
+  const handleSave = useCallback(() => {
+    const svgPayload = buildExportSvgPayload();
+    if (!svgPayload) return { ok: false, error: 'Avatar editor is not ready.' };
+    return onSave(svgPayload, { layers, accessory });
+  }, [buildExportSvgPayload, layers, accessory, onSave]);
+
+  useEffect(() => {
+    if (!saveRef) return undefined;
+    saveRef.current = handleSave;
+    return () => {
+      if (saveRef.current === handleSave) {
+        saveRef.current = null;
+      }
+    };
+  }, [saveRef, handleSave]);
+
   const handleLayerChange = useCallback((id, updates, skipHistory = false) => {
-    setLayers(prev => {
-      const next = prev.map(l => l.id === id ? { ...l, ...updates } : l);
+    setLayers((prev) => {
+      const next = prev.map((l) => (l.id === id ? { ...l, ...updates } : l));
       if (!skipHistory) pushHistory(next);
       return next;
     });
   }, [pushHistory]);
 
   const handleDuplicate = useCallback((id) => {
-    const layer = layers.find(l => l.id === id);
+    const layer = layers.find((l) => l.id === id);
     if (!layer || layer.type === 'face') return;
     const newLayer = {
       ...layer,
       id: `${layer.type}-${Date.now()}`,
       x: layer.x + 20,
-      y: layer.y + 20
+      y: layer.y + 20,
     };
     const nextLayers = [...layers, newLayer];
     setLayers(nextLayers);
     setSelectedLayerId(newLayer.id);
-    setContextMenu(null);
     pushHistory(nextLayers);
   }, [layers, pushHistory]);
 
   const handleCopy = useCallback(() => {
-    const layer = layers.find(l => l.id === selectedLayerId);
+    const layer = layers.find((l) => l.id === selectedLayerId);
     if (!layer || layer.type === 'face') return;
     setClipboard({ ...layer });
   }, [layers, selectedLayerId]);
@@ -546,7 +658,7 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
       ...clipboard,
       id: `${clipboard.type}-${Date.now()}`,
       x: clipboard.x + 20,
-      y: clipboard.y + 20
+      y: clipboard.y + 20,
     };
     const nextLayers = [...layers, newLayer];
     setLayers(nextLayers);
@@ -556,85 +668,14 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
 
   const handleDelete = useCallback((id) => {
     if (id === 'face') return;
-    const nextLayers = layers.filter(l => l.id !== id);
+    const nextLayers = layers.filter((l) => l.id !== id);
     setLayers(nextLayers);
-    if (selectedLayerId === id) setSelectedLayerId(null);
-    setContextMenu(null);
+    if (selectedLayerId === id) {
+      setSelectedLayerId(null);
+      setIsSplitOpen(false);
+    }
     pushHistory(nextLayers);
   }, [layers, selectedLayerId, pushHistory]);
-
-  const handleMouseDown = (e, id) => {
-    if (e.button !== 0) return; // Only allow left click for dragging
-    setSelectedLayerId(id);
-    setContextMenu(null);
-    if (id === 'face') return;
-    setIsDragging(true);
-    const point = getSVGPoint(e);
-    const layer = layers.find(l => l.id === id);
-    if (layer) {
-      dragStart.current = { x: point.x - layer.x, y: point.y - layer.y };
-    }
-  };
-
-  const handleMouseMove = (e) => {
-    if (!isDragging || !selectedLayerId) return;
-    const point = getSVGPoint(e);
-    handleLayerChange(selectedLayerId, {
-      x: point.x - dragStart.current.x,
-      y: point.y - dragStart.current.y
-    }, true); // Don't push history on every pixel moved
-  };
-
-  const handleMouseUp = () => {
-    if (isDragging) {
-      setIsDragging(false);
-      pushHistory(layers); // Push history only on mouse up
-    }
-  };
-
-  const positionPanelAtPoint = (clientX, clientY) => {
-    const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 1000;
-    const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 1000;
-    const panelHeight = panelRef.current?.offsetHeight || 400; 
-
-    setPanelPos({
-      left: Math.min(Math.max(clientX - PANEL_WIDTH / 2, 8), viewportWidth - PANEL_WIDTH - 8),
-      top: Math.min(Math.max(clientY - 24, 8), viewportHeight - panelHeight - 8)
-    });
-  };
-
-  const handleContextMenu = (e, id) => {
-    e.preventDefault();
-    e.stopPropagation();
-    
-    setSelectedLayerId(id);
-    setContextMenu({ x: e.clientX, y: e.clientY, id });
-    
-    // Use requestAnimationFrame to ensure panelRef is available if just opened
-    requestAnimationFrame(() => positionPanelAtPoint(e.clientX, e.clientY));
-  };
-
-  const clampPanelToViewport = useCallback(() => {
-    const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 1000;
-    const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 1000;
-    
-    setPanelPos((prev) => {
-      const panelHeight = panelRef.current?.offsetHeight || 0;
-      const nextLeft = Math.min(Math.max(prev.left, 8), viewportWidth - PANEL_WIDTH - 8);
-      const nextTop = Math.min(Math.max(prev.top, 8), viewportHeight - panelHeight - 8);
-      
-      if (prev.left === nextLeft && prev.top === nextTop) return prev;
-      return { left: nextLeft, top: nextTop };
-    });
-  }, []);
-
-  useEffect(() => {
-    if (!contextMenu) return;
-    clampPanelToViewport();
-    const handleResize = () => clampPanelToViewport();
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, [clampPanelToViewport, contextMenu]);
 
   const getGradientId = (layer) => {
     if (layer.gradientId) return layer.gradientId;
@@ -657,20 +698,12 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
   const getFinishFilter = (layer, target) => {
     const finish = target === 'fill' ? layer.finish : layer.strokeFinish;
     if (!finish) return '';
-    if (finish === 'glow') {
-      return `url(#glow-fx-${layer.id})`;
-    }
-    if (finish === 'glitter') {
-      return 'url(#glitter-fx)';
-    }
-    if (finish === 'static') {
-      return `url(#static-fx-${layer.id})`;
-    }
+    if (finish === 'glow') return `url(#glow-fx-${layer.id})`;
+    if (finish === 'glitter') return 'url(#glitter-fx)';
+    if (finish === 'static') return `url(#static-fx-${layer.id})`;
     if (finish === 'gradient') {
       const gradientId = target === 'fill' ? getGradientId(layer) : getStrokeGradientId(layer);
-      if (gradientId === 'chrome') {
-        return `url(#chrome-reflect-${layer.id})`;
-      }
+      if (gradientId === 'chrome') return `url(#chrome-reflect-${layer.id})`;
     }
     return '';
   };
@@ -681,7 +714,8 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
     const pt = svg.createSVGPoint();
     pt.x = e.clientX;
     pt.y = e.clientY;
-    return pt.matrixTransform(svg.getScreenCTM().inverse());
+    const ctm = svg.getScreenCTM();
+    return ctm ? pt.matrixTransform(ctm.inverse()) : { x: 0, y: 0 };
   };
 
   const getSVGPointFromTouch = (touch) => {
@@ -690,11 +724,149 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
     const pt = svg.createSVGPoint();
     pt.x = touch.clientX;
     pt.y = touch.clientY;
-    return pt.matrixTransform(svg.getScreenCTM().inverse());
+    const ctm = svg.getScreenCTM();
+    return ctm ? pt.matrixTransform(ctm.inverse()) : { x: 0, y: 0 };
+  };
+
+  const resetDragMeta = () => {
+    dragMetaRef.current = { layerId: null, startClientX: 0, startClientY: 0, moved: false };
+    setIsDragging(false);
+  };
+
+  const handleMouseDown = (e, id) => {
+    if (Date.now() < ignoreMouseUntilRef.current) return;
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    setSelectedLayerId(id);
+    dragMetaRef.current = {
+      layerId: id,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      moved: false,
+    };
+    if (id === 'face') return;
+    const point = getSVGPoint(e);
+    const layer = layers.find((l) => l.id === id);
+    if (layer) {
+      dragStart.current = { x: point.x - layer.x, y: point.y - layer.y };
+      setIsDragging(true);
+    }
+  };
+
+  const handleMouseMove = (e) => {
+    if (!isDragging || !selectedLayerId) return;
+    const meta = dragMetaRef.current;
+    if (!meta.moved) {
+      const dist = Math.hypot(e.clientX - meta.startClientX, e.clientY - meta.startClientY);
+      if (dist <= 4) return;
+      meta.moved = true;
+    }
+    const point = getSVGPoint(e);
+    handleLayerChange(selectedLayerId, {
+      x: point.x - dragStart.current.x,
+      y: point.y - dragStart.current.y,
+    }, true);
+  };
+
+  const handleMouseUp = () => {
+    if (Date.now() < ignoreMouseUntilRef.current) {
+      resetDragMeta();
+      return;
+    }
+    const meta = { ...dragMetaRef.current };
+    resetDragMeta();
+    if (!meta.layerId) return;
+    if (meta.moved) {
+      pushHistory(layersRef.current);
+    } else {
+      openSectionInspector(meta.layerId);
+    }
+  };
+
+  const handleMouseLeave = () => {
+    if (dragMetaRef.current.moved) {
+      pushHistory(layersRef.current);
+    }
+    resetDragMeta();
+    if (showHint) setShowHint(false);
+  };
+
+  const handleContextMenu = (e, id) => {
+    e.preventDefault();
+    e.stopPropagation();
+    openSectionInspector(id);
+  };
+
+  const handleTouchStartLayer = (e, id) => {
+    const touch = e.touches?.[0];
+    if (!touch) return;
+    ignoreMouseUntilRef.current = Date.now() + 500;
+    e.stopPropagation();
+    setSelectedLayerId(id);
+    dragMetaRef.current = {
+      layerId: id,
+      startClientX: touch.clientX,
+      startClientY: touch.clientY,
+      moved: false,
+    };
+    if (id === 'face') return;
+    const point = getSVGPointFromTouch(touch);
+    const layer = layers.find((l) => l.id === id);
+    if (layer) {
+      dragStart.current = { x: point.x - layer.x, y: point.y - layer.y };
+      setIsDragging(true);
+    }
+  };
+
+  const handleTouchMove = (e) => {
+    const touch = e.touches?.[0];
+    if (!touch || !isDragging || !selectedLayerId || selectedLayerId === 'face') return;
+    const meta = dragMetaRef.current;
+    if (!meta.moved) {
+      const dist = Math.hypot(touch.clientX - meta.startClientX, touch.clientY - meta.startClientY);
+      if (dist <= 6) return;
+      meta.moved = true;
+    }
+    if (e.cancelable) e.preventDefault();
+    const point = getSVGPointFromTouch(touch);
+    handleLayerChange(selectedLayerId, {
+      x: point.x - dragStart.current.x,
+      y: point.y - dragStart.current.y,
+    }, true);
+  };
+
+  const handleTouchEndLayer = (e, id) => {
+    ignoreMouseUntilRef.current = Date.now() + 500;
+    e.stopPropagation();
+    const meta = { ...dragMetaRef.current };
+    resetDragMeta();
+    if (meta.moved) {
+      pushHistory(layersRef.current);
+      return;
+    }
+    const now = Date.now();
+    if (now - lastTapRef.current.time < 280 && lastTapRef.current.layerId === id) {
+      randomizeLayer(id);
+      lastTapRef.current = { time: 0, layerId: null };
+      return;
+    }
+    lastTapRef.current = { time: now, layerId: id };
+    openSectionInspector(id);
+  };
+
+  const handleSvgTouchEnd = () => {
+    ignoreMouseUntilRef.current = Date.now() + 500;
+    if (dragMetaRef.current.moved) {
+      pushHistory(layersRef.current);
+    }
+    resetDragMeta();
   };
 
   useEffect(() => {
     const handleKeyDown = (e) => {
+      const tag = typeof document !== 'undefined' ? document.activeElement?.tagName : '';
+      const isTextInputFocused = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+
       // Global shortcuts
       if ((e.metaKey || e.ctrlKey) && e.key === 'z') {
         e.preventDefault();
@@ -713,18 +885,27 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
         return;
       }
       if (e.key === 'Escape') {
-        e.preventDefault();
-        setContextMenu(null);
+        if (isHelpOpen) {
+          e.preventDefault();
+          setIsHelpOpen(false);
+        } else if (isSplitOpen) {
+          e.preventDefault();
+          setIsSplitOpen(false);
+        } else if (isFullscreen) {
+          e.preventDefault();
+          setIsFullscreen(false);
+        }
         return;
       }
+
+      if (isTextInputFocused) return;
 
       // Selected layer shortcuts
       const selId = selectedLayerIdRef.current;
       if (!selId || selId === 'face') return;
-      if (contextMenu) return; // Only allow movement/transform when settings panel is closed or specifically focused
 
       const currentLayers = layersRef.current;
-      const layer = currentLayers.find(l => l.id === selId);
+      const layer = currentLayers.find((l) => l.id === selId);
       if (!layer) return;
 
       const step = e.shiftKey ? 10 : 2;
@@ -797,105 +978,27 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
             handleDuplicate(selId);
           }
           break;
+        default:
+          break;
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [undo, redo, handleSave, handleLayerChange, handleCopy, handlePaste, handleDuplicate, handleDelete, randomizeLayer, contextMenu]);
-
-  const handlePanelMouseDown = (e) => {
-    if (e.button !== 0) return; // Only left-click should drag the panel
-    if (e.target.closest('button')) return; // Don't drag if clicking close button
-    setIsDraggingPanel(true);
-    panelDragStart.current = { 
-      x: e.clientX, 
-      y: e.clientY, 
-      initialTop: panelPos.top, 
-      initialLeft: panelPos.left 
-    };
-  };
-
-  const handlePanelTouchStart = (e) => {
-    const touch = e.touches?.[0];
-    if (!touch) return;
-    if (e.target.closest('button')) return;
-    e.preventDefault();
-    setIsDraggingPanel(true);
-    panelDragStart.current = { 
-      x: touch.clientX, 
-      y: touch.clientY, 
-      initialTop: panelPos.top, 
-      initialLeft: panelPos.left 
-    };
-  };
-
-  useEffect(() => {
-    const handleMove = (clientX, clientY) => {
-      if (!isDraggingPanel) return;
-      const dx = clientX - panelDragStart.current.x;
-      const dy = clientY - panelDragStart.current.y;
-      
-      const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 1000;
-      const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 1000;
-      const panelHeight = panelRef.current?.offsetHeight || 0;
-      
-      const nextTop = panelDragStart.current.initialTop + dy;
-      const nextLeft = panelDragStart.current.initialLeft + dx;
-      
-      setPanelPos({
-        top: Math.min(Math.max(nextTop, 8), viewportHeight - panelHeight - 8),
-        left: Math.min(Math.max(nextLeft, 8), viewportWidth - PANEL_WIDTH - 8)
-      });
-    };
-
-    const onMouseMove = (e) => handleMove(e.clientX, e.clientY);
-    const onTouchMove = (e) => {
-      if (e.touches?.[0]) {
-        if (e.cancelable) e.preventDefault();
-        handleMove(e.touches[0].clientX, e.touches[0].clientY);
-      }
-    };
-    const onEnd = () => setIsDraggingPanel(false);
-
-    if (isDraggingPanel) {
-      window.addEventListener('mousemove', onMouseMove);
-      window.addEventListener('mouseup', onEnd);
-      window.addEventListener('touchmove', onTouchMove, { passive: false });
-      window.addEventListener('touchend', onEnd);
-    }
-    return () => {
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('mouseup', onEnd);
-      window.removeEventListener('touchmove', onTouchMove);
-      window.removeEventListener('touchend', onEnd);
-    };
-  }, [isDraggingPanel]);
-
-  const handleImportImage = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const newLayer = {
-        id: `import-${Date.now()}`,
-        type: 'import',
-        url: event.target.result,
-        x: 500,
-        y: 500,
-        scale: 0.5,
-        rotation: 0,
-        color: '#ffffff',
-        finish: 'solid',
-        strokeWidth: 4
-      };
-      const nextLayers = [...layers, newLayer];
-      setLayers(nextLayers);
-      setSelectedLayerId(newLayer.id);
-      pushHistory(nextLayers);
-    };
-    reader.readAsDataURL(file);
-  };
+  }, [
+    undo,
+    redo,
+    handleSave,
+    handleLayerChange,
+    handleCopy,
+    handlePaste,
+    handleDuplicate,
+    handleDelete,
+    randomizeLayer,
+    isHelpOpen,
+    isSplitOpen,
+    isFullscreen,
+  ]);
 
   const handleImageFillImport = (e) => {
     const file = e.target.files?.[0];
@@ -907,10 +1010,8 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
       e.target.value = '';
       return;
     }
-    const maxSize = MAX_IMAGE_IMPORT_SIZE;
-    if (file.size > maxSize) {
-      const limitLabel = '5MB';
-      alert(`Image too large. Please use an image under ${limitLabel}.`);
+    if (file.size > MAX_IMAGE_IMPORT_SIZE) {
+      alert('Image too large. Please use an image under 5MB.');
       e.target.value = '';
       return;
     }
@@ -922,86 +1023,12 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
     reader.readAsDataURL(file);
   };
 
-  const selectedLayer = layers.find(l => l.id === selectedLayerId);
+  const selectedLayer = layers.find((l) => l.id === selectedLayerId) || null;
+  const inspectorOpen = Boolean(isSplitOpen && selectedLayer);
+
   const handleSvgMouseMove = (e) => {
     handleMouseMove(e);
-    setShowHint(e.target === e.currentTarget);
-  };
-  const handleTouchStartLayer = (e, id) => {
-    const touch = e.touches?.[0];
-    if (!touch) return;
-    if (contextMenu) return;
-    
-    // Reset long press
-    if (longPressRef.current) {
-      clearTimeout(longPressRef.current);
-      longPressRef.current = null;
-    }
-    
-    // Store touch start for movement threshold
-    dragStart.current = { x: touch.clientX, y: touch.clientY, isLongPress: true };
-    
-    if (selectedLayerId === id && id !== 'face') {
-      setIsDragging(true);
-      const point = getSVGPointFromTouch(touch);
-      const layer = layers.find(l => l.id === id);
-      if (layer) {
-        dragStart.current = { ...dragStart.current, x: point.x - layer.x, y: point.y - layer.y, isLongPress: false };
-      }
-      return;
-    }
-    
-    setSelectedLayerId(id);
-    longPressRef.current = setTimeout(() => {
-      if (dragStart.current.isLongPress) {
-        setSelectedLayerId(id);
-        setContextMenu({ x: touch.clientX, y: touch.clientY, id });
-        requestAnimationFrame(() => positionPanelAtPoint(touch.clientX, touch.clientY));
-      }
-    }, 500);
-  };
-
-  const handleTouchEndLayer = (e, id) => {
-    if (longPressRef.current) {
-      clearTimeout(longPressRef.current);
-      longPressRef.current = null;
-    }
-    if (isDragging) {
-      setIsDragging(false);
-      pushHistory(layers);
-      return;
-    }
-    const now = Date.now();
-    if (now - lastTapRef.current < 300) {
-      randomizeLayer(id);
-      lastTapRef.current = 0;
-      return;
-    }
-    lastTapRef.current = now;
-  };
-
-  const handleTouchMove = (e) => {
-    const touch = e.touches?.[0];
-    if (!touch) return;
-
-    // If moving significantly, cancel long press
-    if (longPressRef.current && dragStart.current.isLongPress) {
-      const dx = Math.abs(touch.clientX - dragStart.current.x);
-      const dy = Math.abs(touch.clientY - dragStart.current.y);
-      if (dx > 10 || dy > 10) {
-        clearTimeout(longPressRef.current);
-        longPressRef.current = null;
-        dragStart.current.isLongPress = false;
-      }
-    }
-
-    if (!isDragging || !selectedLayerId) return;
-    e.preventDefault();
-    const point = getSVGPointFromTouch(touch);
-    handleLayerChange(selectedLayerId, {
-      x: point.x - dragStart.current.x,
-      y: point.y - dragStart.current.y
-    }, true);
+    setShowHint(e.target === e.currentTarget && !isDragging);
   };
 
   const wheelColor = selectedLayer
@@ -1011,349 +1038,229 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
   const applyWheelColor = (newColor) => {
     if (!selectedLayer) return;
     if (activeControlTab === 'fill') {
-      handleLayerChange(selectedLayer.id, { color: newColor, finish: 'solid', gradientId: undefined, gradientDirection: undefined, gradientUrl: undefined, imageUrl: undefined });
+      handleLayerChange(selectedLayer.id, {
+        color: newColor,
+        finish: 'solid',
+        gradientId: undefined,
+        gradientDirection: undefined,
+        gradientUrl: undefined,
+        imageUrl: undefined,
+      });
       return;
     }
-    handleLayerChange(selectedLayer.id, { stroke: newColor, strokeFinish: 'solid', strokeGradientUrl: undefined, strokeGradientId: undefined, strokeGradientDirection: undefined });
+    handleLayerChange(selectedLayer.id, {
+      stroke: newColor,
+      strokeFinish: 'solid',
+      strokeGradientUrl: undefined,
+      strokeGradientId: undefined,
+      strokeGradientDirection: undefined,
+    });
   };
 
-  const containerStyle = isFullscreen
-    ? {
-        position: 'fixed',
-        inset: 0,
-        zIndex: 11000,
-        width: '100vw',
-        maxWidth: '100vw',
-        height: '100dvh',
-        margin: 0,
-        display: 'flex',
-        flexDirection: isSideBySide && !isNarrowViewport ? 'row' : 'column',
-        alignItems: isSideBySide && !isNarrowViewport ? 'stretch' : 'center',
-        justifyContent: 'flex-start',
-        gap: '10px',
-        padding: '12px',
-        borderRadius: 0,
-        boxSizing: 'border-box',
-        background: 'rgba(4, 12, 20, 0.98)',
-        overflowY: 'auto',
-      }
-    : {
-        position: 'relative',
-        width: '100%',
-        maxWidth: isSideBySide && !isNarrowViewport ? '720px' : '420px',
-        margin: '0 auto',
-        height: 'auto',
-        display: 'flex',
-        flexDirection: isSideBySide && !isNarrowViewport ? 'row' : 'column',
-        alignItems: isSideBySide && !isNarrowViewport ? 'flex-start' : 'stretch',
-        gap: isSideBySide && !isNarrowViewport ? '10px' : '0px',
-        padding: '8px',
-        alignSelf: 'center',
-        borderRadius: '12px',
-        boxSizing: 'border-box',
-      };
+  const stepperBtnStyle = {
+    width: '24px',
+    height: '24px',
+    minWidth: '24px',
+    maxWidth: '24px',
+    minHeight: '24px',
+    maxHeight: '24px',
+    borderRadius: '6px',
+    border: '1px solid rgba(52, 225, 255, 0.3)',
+    background: 'rgba(2, 7, 10, 0.6)',
+    color: 'var(--accent)',
+    cursor: 'pointer',
+    padding: 0,
+    lineHeight: '22px',
+    fontSize: '15px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxSizing: 'border-box',
+    flex: '0 0 auto',
+    overflow: 'hidden',
+  };
 
-  return (
-    <div 
-      ref={containerRef}
-      className={`avatar-customizer-container card${isFullscreen ? ' is-fullscreen' : ''}${isSideBySide ? ' is-side-by-side' : ''}`}
-      style={containerStyle}
-    >
-      <div style={{ flex: '1 1 0', minWidth: 0, width: '100%', maxWidth: isFullscreen && !isSideBySide ? '480px' : '100%', display: 'flex', flexDirection: 'column' }}>
-      <div 
-        className="canvas-card" 
-        style={{ 
-          background: 'rgba(2, 7, 10, 0.4)', 
-          borderRadius: '12px', 
-          border: 'none',
-          overflow: 'hidden',
-          position: 'relative',
-          aspectRatio: '1 / 1',
-          width: '100%',
-          maxHeight: isFullscreen ? 'min(52dvh, 460px)' : '404px',
-          display: 'flex',
-          flexDirection: 'column',
-          minHeight: 0,
-          boxShadow: 'inset 0 0 16px rgba(0,0,0,0.45)'
-        }}
-        ref={canvasRef}
-        onMouseMove={() => { if (showHint) setShowHint(false); }}
-        onMouseLeave={() => { if (showHint) setShowHint(false); }}
-      >
-        {/* Undo/Redo Floating UI */}
-        <div style={{ position: 'absolute', top: '10px', left: '10px', display: 'flex', gap: '6px', zIndex: 10 }}>
-          <button 
-            onClick={(e) => { e.stopPropagation(); undo(); }} 
-            onMouseEnter={() => setHoverUndo(true)}
-            onMouseLeave={() => setHoverUndo(false)}
+  const studioClasses = [
+    'avatar-studio',
+    isFullscreen ? 'is-fullscreen' : '',
+    inspectorOpen ? 'is-split' : '',
+  ].filter(Boolean).join(' ');
+
+  const studioNode = (
+    <div className={studioClasses}>
+      {/* Top Toolbar (sits above stage so controls never cover the avatar) */}
+      <div className="avatar-studio__topbar">
+        <div className="avatar-studio__topbar-left">
+          <button
+            type="button"
+            className="avatar-studio__tool-btn avatar-studio__tool-btn--icon"
+            onClick={undo}
             disabled={historyIndex === 0}
-            style={{ 
-              width: '28px', height: '28px', borderRadius: '50%', 
-              border: '1px solid rgba(52, 225, 255, 0.2)', 
-              background: 'rgba(2, 7, 10, 0.6)', cursor: historyIndex === 0 ? 'default' : 'pointer',
-              opacity: historyIndex === 0 ? 0.3 : 1, fontSize: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              boxShadow: hoverUndo && historyIndex > 0 ? '0 0 12px rgba(52, 225, 255, 0.65)' : '0 0 8px rgba(0,0,0,0.3)',
-              borderColor: hoverUndo && historyIndex > 0 ? 'var(--accent)' : 'rgba(52, 225, 255, 0.2)',
-              color: hoverUndo && historyIndex > 0 ? 'var(--accent)' : 'var(--ink)',
-              transition: 'all 0.2s ease',
-              padding: 0, minHeight: 0
-            }}
             title="Rewind (Ctrl+Z)"
+            aria-label="Undo"
           >
             ⟲
           </button>
-          <button 
-            onClick={(e) => { e.stopPropagation(); redo(); }} 
-            onMouseEnter={() => setHoverRedo(true)}
-            onMouseLeave={() => setHoverRedo(false)}
+          <button
+            type="button"
+            className="avatar-studio__tool-btn avatar-studio__tool-btn--icon"
+            onClick={redo}
             disabled={historyIndex === history.length - 1}
-            style={{ 
-              width: '28px', height: '28px', borderRadius: '50%', 
-              border: '1px solid rgba(52, 225, 255, 0.2)', 
-              background: 'rgba(2, 7, 10, 0.6)', cursor: historyIndex === history.length - 1 ? 'default' : 'pointer',
-              opacity: historyIndex === history.length - 1 ? 0.3 : 1, fontSize: '14px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-              boxShadow: hoverRedo && historyIndex < history.length - 1 ? '0 0 12px rgba(52, 225, 255, 0.65)' : '0 0 8px rgba(0,0,0,0.3)',
-              borderColor: hoverRedo && historyIndex < history.length - 1 ? 'var(--accent)' : 'rgba(52, 225, 255, 0.2)',
-              color: hoverRedo && historyIndex < history.length - 1 ? 'var(--accent)' : 'var(--ink)',
-              transition: 'all 0.2s ease',
-              padding: 0, minHeight: 0
-            }}
             title="Fast-Forward (Ctrl+Y)"
+            aria-label="Redo"
           >
             ⟳
           </button>
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setIsSideBySide((prev) => {
-                const next = !prev;
-                if (next && !contextMenu) openRegionInspector(selectedLayerId || 'face');
-                return next;
-              });
-            }}
-            title="Toggle side-by-side controls"
-            style={{
-              height: '28px', padding: '0 8px', borderRadius: '999px',
-              border: `1px solid ${isSideBySide ? 'var(--accent)' : 'rgba(52, 225, 255, 0.28)'}`,
-              background: isSideBySide ? 'rgba(52, 225, 255, 0.22)' : 'rgba(2, 7, 10, 0.68)',
-              color: isSideBySide ? '#ffffff' : 'var(--ink)',
-              cursor: 'pointer', fontSize: '10px', fontWeight: 600, minHeight: 0,
-            }}
+            className={`avatar-studio__tool-btn${inspectorOpen ? ' is-active' : ''}`}
+            onClick={toggleSplit}
+            title="Toggle split editor panel"
+            aria-pressed={inspectorOpen}
           >
             Split
           </button>
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setIsFullscreen((prev) => !prev);
-            }}
+            className={`avatar-studio__tool-btn${isFullscreen ? ' is-active' : ''}`}
+            onClick={() => setIsFullscreen((prev) => !prev)}
             title={isFullscreen ? 'Exit fullscreen' : 'Expand fullscreen'}
-            style={{
-              height: '28px', padding: '0 8px', borderRadius: '999px',
-              border: `1px solid ${isFullscreen ? 'var(--accent)' : 'rgba(52, 225, 255, 0.28)'}`,
-              background: isFullscreen ? 'rgba(52, 225, 255, 0.22)' : 'rgba(2, 7, 10, 0.68)',
-              color: isFullscreen ? '#ffffff' : 'var(--ink)',
-              cursor: 'pointer', fontSize: '10px', fontWeight: 600, minHeight: 0,
-            }}
+            aria-pressed={isFullscreen}
           >
             {isFullscreen ? '✕ Exit' : '⤢ Full'}
           </button>
         </div>
+
         <button
           type="button"
+          className={`avatar-studio__help-btn${isHelpOpen ? ' is-active' : ''}`}
           onClick={() => setIsHelpOpen((prev) => !prev)}
-          title="System Manual"
-          style={{
-            position: 'absolute',
-            top: '10px',
-            right: '10px',
-            width: '16px',
-            height: '16px',
-            borderRadius: '50%',
-            border: '1px solid rgba(255,255,255,0.15)',
-            background: 'rgba(2, 7, 10, 0.2)',
-            color: 'rgba(255,255,255,0.35)',
-            cursor: 'pointer',
-            fontSize: '11px',
-            lineHeight: '16px',
-            padding: 0,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            transition: 'all 0.2s ease',
-            zIndex: 10,
-            minWidth: '16px',
-            maxWidth: '16px',
-            minHeight: '16px',
-            maxHeight: '16px',
-            boxSizing: 'border-box',
-            flex: '0 0 auto',
-            boxShadow: 'none'
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.color = 'var(--accent)';
-            e.currentTarget.style.borderColor = 'var(--accent)';
-            e.currentTarget.style.boxShadow = '0 0 10px rgba(52, 225, 255, 0.6)';
-            e.currentTarget.style.background = 'rgba(2, 7, 10, 0.5)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.color = 'rgba(255,255,255,0.35)';
-            e.currentTarget.style.borderColor = 'rgba(255,255,255,0.15)';
-            e.currentTarget.style.boxShadow = 'none';
-            e.currentTarget.style.background = 'rgba(2, 7, 10, 0.2)';
-          }}
+          title="Help & Shortcuts"
+          aria-expanded={isHelpOpen}
+          aria-label="Toggle help"
         >
           ?
         </button>
-        {isHelpOpen && (
-          <div
-            style={{
-              position: 'absolute',
-              top: '36px',
-              right: '10px',
-              width: '240px',
-              background: 'rgba(2, 7, 10, 0.95)',
-              border: '1px solid rgba(52, 225, 255, 0.3)',
-              borderRadius: '10px',
-              padding: '10px',
-              color: 'var(--ink)',
-              zIndex: 11,
-              boxShadow: '0 8px 20px rgba(0, 0, 0, 0.45)',
-              fontSize: '11px',
-              lineHeight: '1.4'
+      </div>
+
+      {isHelpOpen && (
+        <div className="avatar-studio__help-popover">
+          <div className="avatar-studio__help-head">
+            <strong style={{ fontSize: '11px', color: 'var(--accent)' }}>Avatar Studio</strong>
+            <button
+              type="button"
+              className="avatar-studio__help-close"
+              onClick={() => setIsHelpOpen(false)}
+              title="Close help"
+              aria-label="Close help"
+            >
+              ✕
+            </button>
+          </div>
+          <div className="avatar-studio__help-section">Desktop</div>
+          <div className="avatar-studio__help-list">
+            <span>• <strong>Edit:</strong> Click a part or pill to open Split</span>
+            <span>• <strong>Move:</strong> Drag eyes/mouth or Arrow keys</span>
+            <span>• <strong>Scale/Rotate:</strong> + / - and {'{ / }'} keys</span>
+            <span>• <strong>Randomize:</strong> Double-click or press R</span>
+            <span>• <strong>Undo/Redo:</strong> Ctrl+Z / Ctrl+Y</span>
+          </div>
+          <div className="avatar-studio__help-section" style={{ marginTop: '8px' }}>Mobile / Touch</div>
+          <div className="avatar-studio__help-list">
+            <span>• <strong>Edit:</strong> Tap a part or pill to open Split</span>
+            <span>• <strong>Move:</strong> Drag eyes or mouth on the stage</span>
+            <span>• <strong>Randomize:</strong> Double-tap a part</span>
+            <span>• <strong>Expand:</strong> Tap Full for full-screen editing</span>
+          </div>
+        </div>
+      )}
+
+      {/* 4-Area Grid Workspace: stage, regions, actions, inspector */}
+      <div className="avatar-studio__workspace">
+        <div className="avatar-studio__stage">
+          <svg
+            ref={svgRef}
+            className="avatar-studio__svg"
+            viewBox="70 191 983 983"
+            onMouseMove={handleSvgMouseMove}
+            onMouseUp={handleMouseUp}
+            onMouseLeave={handleMouseLeave}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleSvgTouchEnd}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                setShowHint((prev) => !prev);
+              }
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-              <strong style={{ fontSize: '11px', color: 'var(--accent)' }}>Avatar Customizer</strong>
-              <button
-                type="button"
-                onClick={() => setIsHelpOpen(false)}
-                title="Close Manual"
-                style={{
-                  border: 'none',
-                  background: 'transparent',
-                  color: 'var(--muted)',
-                  cursor: 'pointer',
-                  fontSize: '12px',
-                  padding: 0,
-                  lineHeight: 1
-                }}
-              >
-                ✕
-              </button>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <div style={{ borderBottom: '1px solid rgba(52, 225, 255, 0.1)', paddingBottom: '4px' }}>
-                <strong style={{ color: 'var(--accent)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Desktop</strong>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span>• <strong>Move:</strong> Drag or Arrows (Shift for 5x)</span>
-                <span>• <strong>Scale/Rotate:</strong> + / - and {'{ / }'} keys</span>
-                <span>• <strong>Customize:</strong> Right‑click a piece</span>
-                <span>• <strong>Randomize:</strong> &apos;R&apos; key or Double‑click</span>
-                <span>• <strong>Undo/Redo:</strong> Ctrl+Z / Ctrl+Y</span>
-              </div>
-              
-              <div style={{ borderBottom: '1px solid rgba(52, 225, 255, 0.1)', paddingBottom: '4px', marginTop: '4px' }}>
-                <strong style={{ color: 'var(--accent)', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Mobile / Touch</strong>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span>• <strong>Move:</strong> Touch and Drag</span>
-                <span>• <strong>Customize:</strong> Long‑press a piece</span>
-                <span>• <strong>Randomize:</strong> Double‑tap piece</span>
-                <span>• <strong>History:</strong> Floating icons (top‑left)</span>
-                <span>• <strong>Settings:</strong> Drag panel header to move</span>
-              </div>
-            </div>
-          </div>
-        )}
+            <defs>
+              {layers.filter((layer) => layer.finish === 'glow' || layer.strokeFinish === 'glow').map((layer) => (
+                <filter key={`glow-${layer.id}`} id={`glow-fx-${layer.id}`} x="-25%" y="-25%" width="150%" height="150%">
+                  <feGaussianBlur stdDeviation={Math.min(16, Number(layer.glowIntensity ?? 14))} result="blur" />
+                  <feComposite in="blur" in2="SourceAlpha" operator="out" result="glow" />
+                  <feMerge>
+                    <feMergeNode in="glow" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              ))}
+              {layers.some((layer) => layer.finish === 'glitter' || layer.strokeFinish === 'glitter') ? (
+                <filter id="glitter-fx" x="-10%" y="-10%" width="120%" height="120%">
+                  <feTurbulence type="fractalNoise" baseFrequency="0.72" numOctaves="1" seed="2" result="noise" />
+                  <feColorMatrix in="noise" type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.65 0" result="sparkle" />
+                  <feComposite in="sparkle" in2="SourceAlpha" operator="in" />
+                  <feBlend in="SourceGraphic" mode="screen" />
+                </filter>
+              ) : null}
+              {layers.filter((layer) => layer.finish === 'static' || layer.strokeFinish === 'static').map((layer) => {
+                const roughness = Math.min(80, Math.max(10, layer.staticRoughness ?? 45));
+                const baseFrequency = 0.03 + (roughness / 100) * 0.25;
+                const seed = 4 + Math.floor(roughness / 5);
+                return (
+                  <filter key={`static-${layer.id}`} id={`static-fx-${layer.id}`} x="-15%" y="-15%" width="130%" height="130%">
+                    <feTurbulence type="fractalNoise" baseFrequency={baseFrequency} numOctaves="2" seed={seed} result="noise" />
+                    <feColorMatrix in="noise" type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.6 0" result="staticTint" />
+                    <feComposite in="staticTint" in2="SourceAlpha" operator="in" result="staticMask" />
+                    <feBlend in="SourceGraphic" in2="staticMask" mode="screen" />
+                  </filter>
+                );
+              })}
+              {layers.filter((layer) => (layer.finish === 'gradient' && getGradientId(layer) === 'chrome') || (layer.strokeFinish === 'gradient' && getStrokeGradientId(layer) === 'chrome')).map((layer) => {
+                const reflectiveness = Math.min(100, Math.max(10, layer.chromeReflectiveness ?? 50));
+                const floodOpacity = 0.1 + (reflectiveness / 100) * 0.45;
+                const blur = 2 + (reflectiveness / 100) * 3;
+                const offset = Math.max(4, 16 - (reflectiveness / 100) * 8);
+                return (
+                  <filter key={`chrome-${layer.id}`} id={`chrome-reflect-${layer.id}`} x="-40%" y="-40%" width="180%" height="180%">
+                    <feGaussianBlur in="SourceAlpha" stdDeviation={blur} result="blur" />
+                    <feOffset in="blur" dx={offset} dy={-offset / 2} result="highlight" />
+                    <feFlood floodColor="#ffffff" floodOpacity={floodOpacity} result="shine" />
+                    <feComposite in="shine" in2="highlight" operator="in" result="shineMask" />
+                    <feBlend in="SourceGraphic" in2="shineMask" mode="screen" />
+                  </filter>
+                );
+              })}
+              {GRADIENTS.map((gradient) => (
+                GRADIENT_DIRECTIONS.map((dir) => (
+                  <linearGradient key={`${gradient.id}-${dir.id}`} id={`${gradient.id}-${dir.id}`} x1={dir.x1} y1={dir.y1} x2={dir.x2} y2={dir.y2}>
+                    {renderGradientStops(gradient.id)}
+                  </linearGradient>
+                ))
+              ))}
+              {layers.filter((layer) => layer.finish === 'image' && layer.imageUrl).map((layer) => (
+                <pattern
+                  key={`img-fill-${layer.id}`}
+                  id={`img-fill-${layer.id}`}
+                  patternUnits="objectBoundingBox"
+                  patternContentUnits="objectBoundingBox"
+                  width="1"
+                  height="1"
+                >
+                  <image href={layer.imageUrl} x="0" y="0" width="1" height="1" preserveAspectRatio="xMidYMid slice" />
+                </pattern>
+              ))}
+            </defs>
 
-        <svg
-          ref={svgRef}
-          viewBox="70 191 983 983"
-          onMouseMove={handleSvgMouseMove}
-          onMouseUp={handleMouseUp}
-          onMouseLeave={handleMouseUp}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleMouseUp}
-          style={{ width: '100%', height: '100%', flex: 1, minHeight: 0, touchAction: 'none', cursor: 'pointer', overflow: 'visible', paddingTop: '8px', paddingBottom: '8px', boxSizing: 'border-box' }}
-          onClick={(e) => {
-            setContextMenu(null);
-            if (e.target === e.currentTarget) {
-              setShowHint((prev) => !prev);
-            }
-          }}
-        >
-          <defs>
-            {layers.filter((layer) => layer.finish === 'glow' || layer.strokeFinish === 'glow').map((layer) => (
-              <filter key={`glow-${layer.id}`} id={`glow-fx-${layer.id}`} x="-25%" y="-25%" width="150%" height="150%">
-                <feGaussianBlur stdDeviation={Math.min(16, Number(layer.glowIntensity ?? 14))} result="blur" />
-                <feComposite in="blur" in2="SourceAlpha" operator="out" result="glow" />
-                <feMerge>
-                  <feMergeNode in="glow" />
-                  <feMergeNode in="SourceGraphic" />
-                </feMerge>
-              </filter>
-            ))}
-            {layers.some((layer) => layer.finish === 'glitter' || layer.strokeFinish === 'glitter') ? (
-              <filter id="glitter-fx" x="-10%" y="-10%" width="120%" height="120%">
-                <feTurbulence type="fractalNoise" baseFrequency="0.72" numOctaves="1" seed="2" result="noise" />
-                <feColorMatrix in="noise" type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.65 0" result="sparkle" />
-                <feComposite in="sparkle" in2="SourceAlpha" operator="in" />
-                <feBlend in="SourceGraphic" mode="screen" />
-              </filter>
-            ) : null}
-            {layers.filter((layer) => layer.finish === 'static' || layer.strokeFinish === 'static').map((layer) => {
-              const roughness = Math.min(80, Math.max(10, layer.staticRoughness ?? 45));
-              const baseFrequency = 0.03 + (roughness / 100) * 0.25;
-              const seed = 4 + Math.floor(roughness / 5);
-              return (
-                <filter key={`static-${layer.id}`} id={`static-fx-${layer.id}`} x="-15%" y="-15%" width="130%" height="130%">
-                  <feTurbulence type="fractalNoise" baseFrequency={baseFrequency} numOctaves="2" seed={seed} result="noise" />
-                  <feColorMatrix in="noise" type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.6 0" result="staticTint" />
-                  <feComposite in="staticTint" in2="SourceAlpha" operator="in" result="staticMask" />
-                  <feBlend in="SourceGraphic" in2="staticMask" mode="screen" />
-                </filter>
-              );
-            })}
-            {layers.filter((layer) => (layer.finish === 'gradient' && getGradientId(layer) === 'chrome') || (layer.strokeFinish === 'gradient' && getStrokeGradientId(layer) === 'chrome')).map((layer) => {
-              const reflectiveness = Math.min(100, Math.max(10, layer.chromeReflectiveness ?? 50));
-              const floodOpacity = 0.1 + (reflectiveness / 100) * 0.45;
-              const blur = 2 + (reflectiveness / 100) * 3;
-              const offset = Math.max(4, 16 - (reflectiveness / 100) * 8);
-              return (
-                <filter key={`chrome-${layer.id}`} id={`chrome-reflect-${layer.id}`} x="-40%" y="-40%" width="180%" height="180%">
-                  <feGaussianBlur in="SourceAlpha" stdDeviation={blur} result="blur" />
-                  <feOffset in="blur" dx={offset} dy={-offset / 2} result="highlight" />
-                  <feFlood floodColor="#ffffff" floodOpacity={floodOpacity} result="shine" />
-                  <feComposite in="shine" in2="highlight" operator="in" result="shineMask" />
-                  <feBlend in="SourceGraphic" in2="shineMask" mode="screen" />
-                </filter>
-              );
-            })}
-            {GRADIENTS.map((gradient) => (
-              GRADIENT_DIRECTIONS.map((dir) => (
-                <linearGradient key={`${gradient.id}-${dir.id}`} id={`${gradient.id}-${dir.id}`} x1={dir.x1} y1={dir.y1} x2={dir.x2} y2={dir.y2}>
-                  {renderGradientStops(gradient.id)}
-                </linearGradient>
-              ))
-            ))}
-            {layers.filter((layer) => layer.finish === 'image' && layer.imageUrl).map((layer) => (
-              <pattern
-                key={`img-fill-${layer.id}`}
-                id={`img-fill-${layer.id}`}
-                patternUnits="objectBoundingBox"
-                patternContentUnits="objectBoundingBox"
-                width="1"
-                height="1"
-              >
-                <image href={layer.imageUrl} x="0" y="0" width="1" height="1" preserveAspectRatio="xMidYMid slice" />
-              </pattern>
-            ))}
-          </defs>
-          
             {layers.map((layer) => {
               const bounds = layer.type === 'import' ? { x: 250, y: 250, width: 500, height: 500 } : getPathBounds(layer.d);
               const gradientId = getGradientId(layer);
@@ -1376,10 +1283,13 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
                   transform={`translate(${layer.x}, ${layer.y}) translate(${cx}, ${cy}) scale(${layer.scale * (layer.flipX || 1)}, ${layer.scale * (layer.flipY || 1)}) rotate(${layer.rotation}) translate(${-cx}, ${-cy})`}
                   onMouseDown={(e) => handleMouseDown(e, layer.id)}
                   onContextMenu={(e) => handleContextMenu(e, layer.id)}
-                  onDoubleClick={() => randomizeLayer(layer.id)}
+                  onDoubleClick={() => {
+                    if (Date.now() < ignoreMouseUntilRef.current) return;
+                    randomizeLayer(layer.id);
+                  }}
                   onTouchStart={(e) => handleTouchStartLayer(e, layer.id)}
                   onTouchEnd={(e) => handleTouchEndLayer(e, layer.id)}
-                  style={{ cursor: layer.id === 'face' ? 'default' : 'move' }}
+                  style={{ cursor: layer.id === 'face' ? 'pointer' : 'move' }}
                 >
                   {layer.type === 'import' ? (
                     <image href={layer.url} x="250" y="250" width="500" height="500" />
@@ -1403,35 +1313,45 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
                     </>
                   )}
                   {selectedLayerId === layer.id && layer.id !== 'face' && (
-                    <rect 
-                      x={bounds.x - 5} 
-                      y={bounds.y - 5} 
-                      width={bounds.width + 10} 
-                      height={bounds.height + 10} 
-                      fill="none" 
-                      stroke="var(--accent)" 
-                      strokeWidth="4" 
-                      strokeDasharray="20,20" 
+                    <rect
+                      x={bounds.x - 5}
+                      y={bounds.y - 5}
+                      width={bounds.width + 10}
+                      height={bounds.height + 10}
+                      fill="none"
+                      stroke="var(--accent)"
+                      strokeWidth="4"
+                      strokeDasharray="20,20"
                     />
                   )}
                 </g>
               );
             })}
             {renderAccessorySvg(accessory)}
-        </svg>
+          </svg>
 
-        {/* Touch-friendly Region Picker Bar (no long-press required on mobile) */}
+          {/* Compact mini preview tucked inside stage corner (no text label) */}
+          {previewAvatarKey && (
+            <div className="avatar-studio__mini-preview" title="Current saved avatar">
+              <AvatarImage
+                avatarKey={previewAvatarKey}
+                alt="Current avatar"
+                size={34}
+                style={{ borderRadius: '50%', objectFit: 'contain' }}
+              />
+            </div>
+          )}
+
+          <div className="avatar-studio__hint" style={{ opacity: showHint ? 1 : 0 }}>
+            Tap or click any part to edit • Drag eyes/mouth to move
+          </div>
+        </div>
+
+        {/* Region Picker Pills */}
         <div
+          className="avatar-studio__regions"
           role="group"
           aria-label="Select avatar region to edit"
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: '5px',
-            padding: '6px 6px 4px',
-            background: 'rgba(4, 14, 22, 0.72)',
-            borderTop: '1px solid rgba(52, 225, 255, 0.16)',
-          }}
         >
           {[
             { id: 'face', label: 'Face' },
@@ -1439,25 +1359,14 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
             { id: 'eyeR', label: 'R Eye' },
             { id: 'mouth', label: 'Mouth' },
           ].map((part) => {
-            const active = Boolean(contextMenu && selectedLayerId === part.id);
+            const active = Boolean(isSplitOpen && selectedLayerId === part.id);
             return (
               <button
                 key={part.id}
                 type="button"
-                onClick={() => openRegionInspector(part.id)}
-                style={{
-                  flex: '1 1 0',
-                  minWidth: '54px',
-                  minHeight: '26px',
-                  padding: '2px 6px',
-                  borderRadius: '999px',
-                  border: `1px solid ${active ? 'var(--accent)' : 'rgba(52, 225, 255, 0.28)'}`,
-                  background: active ? 'rgba(52, 225, 255, 0.22)' : 'rgba(255,255,255,0.04)',
-                  color: active ? '#ffffff' : '#cfe9f8',
-                  fontSize: '10.5px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
+                className={`avatar-studio__region-btn${active ? ' is-active' : ''}`}
+                aria-pressed={active}
+                onClick={() => openSectionInspector(part.id)}
               >
                 {part.label}
               </button>
@@ -1467,79 +1376,47 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
 
         {/* Action Bar */}
         <div
-          style={{ display: 'flex', flexDirection: 'column', gap: '6px', padding: '6px', borderTop: '1px solid rgba(52, 225, 255, 0.2)', background: 'rgba(0,0,0,0.4)', borderBottomLeftRadius: '12px', borderBottomRightRadius: '12px' }}
+          className="avatar-studio__actions"
           onMouseEnter={() => setShowHint(false)}
           onTouchStart={() => setShowHint(false)}
         >
-          <div style={{ display: 'flex', gap: '6px', flexWrap: 'nowrap', minWidth: 0 }}>
-            <button 
+          <div className="avatar-studio__action-row">
+            <button
+              type="button"
+              className="avatar-studio__action-btn avatar-studio__action-btn--random"
               onClick={handleRandomizeAll}
-              title="Chaos Protocol: Randomize everything"
-              style={{ 
-                flex: '1 1 0', minWidth: 0, minHeight: '24px', borderRadius: '999px', border: '1px solid var(--accent)', 
-                background: 'rgba(52, 225, 255, 0.1)', color: 'var(--accent)', cursor: 'pointer', 
-                fontSize: '9px', fontWeight: '600', letterSpacing: '0.3px',
-                transition: 'all 0.2s ease', fontFamily: '"Space Grotesk", sans-serif',
-                boxShadow: '0 0 10px rgba(52, 225, 255, 0.15)'
-              }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(52, 225, 255, 0.2)'; e.currentTarget.style.boxShadow = '0 0 20px rgba(52, 225, 255, 0.3)'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(52, 225, 255, 0.1)'; e.currentTarget.style.boxShadow = '0 0 10px rgba(52, 225, 255, 0.15)'; }}
+              title="Randomize everything"
             >
               🎲 RANDOM
             </button>
-            <button 
+            <button
+              type="button"
+              className="avatar-studio__action-btn avatar-studio__action-btn--reset"
               onClick={handleReset}
-              title="Factory Restore: Default shapes, fresh colors"
-              style={{ 
-                flex: '1 1 0', minWidth: 0, minHeight: '24px', borderRadius: '999px', border: '1px solid rgba(255,107,107,0.35)', 
-                background: 'rgba(255, 80, 80, 0.08)', color: '#ff9a9a', cursor: 'pointer', 
-                fontSize: '9px', fontWeight: '600', transition: 'all 0.2s ease', fontFamily: '"Space Grotesk", sans-serif'
-              }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(255, 80, 80, 0.18)'; e.currentTarget.style.borderColor = 'rgba(255,107,107,0.6)'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(255, 80, 80, 0.08)'; e.currentTarget.style.borderColor = 'rgba(255,107,107,0.35)'; }}
+              title="Restore factory defaults"
             >
               ⟲ RESET
             </button>
             <button
               type="button"
+              className={`avatar-studio__action-btn avatar-studio__action-btn--acc${accessoriesOpen || accessory !== 'none' ? ' is-active' : ''}`}
               title="Toggle Errl Avatar Accessories"
               onClick={() => setAccessoriesOpen((prev) => !prev)}
-              style={{
-                flex: '1 1 0', minWidth: 0, minHeight: '24px', padding: '0 8px',
-                background: accessoriesOpen || accessory !== 'none' ? 'rgba(255, 52, 245, 0.16)' : 'rgba(255,255,255,0.05)',
-                border: `1px solid ${accessoriesOpen || accessory !== 'none' ? 'rgba(255, 52, 245, 0.55)' : 'rgba(255,255,255,0.2)'}`,
-                borderRadius: '999px', display: 'flex',
-                alignItems: 'center', justifyContent: 'center', gap: '3px', cursor: 'pointer',
-                fontSize: '9px', color: accessoriesOpen || accessory !== 'none' ? '#ffb8fa' : 'rgba(255,255,255,0.85)',
-                fontWeight: '600', transition: 'all 0.2s ease',
-                fontFamily: '"Space Grotesk", sans-serif', lineHeight: 1.1
-              }}
             >
               ✨ {accessory === 'none' ? 'ACCESSORIES' : `ACC: ${accessory.toUpperCase()}`}
             </button>
           </div>
+
           {accessoriesOpen && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', padding: '6px', borderRadius: '10px', border: '1px solid rgba(52, 225, 255, 0.2)', background: 'rgba(6, 12, 26, 0.85)' }}>
+            <div className="avatar-studio__accessories">
               {AVATAR_ACCESSORIES.map((item) => {
                 const active = accessory === item.id;
                 return (
                   <button
                     key={item.id}
                     type="button"
+                    className={`avatar-studio__acc-chip${active ? ' is-active' : ''}`}
                     onClick={() => setAccessory(item.id)}
-                    style={{
-                      flex: '1 1 auto',
-                      minHeight: '22px',
-                      padding: '2px 8px',
-                      borderRadius: '999px',
-                      border: `1px solid ${active ? 'var(--accent)' : 'rgba(255,255,255,0.16)'}`,
-                      background: active ? 'rgba(52, 225, 255, 0.22)' : 'rgba(255,255,255,0.04)',
-                      color: active ? '#ffffff' : 'rgba(220,235,255,0.8)',
-                      fontSize: '10px',
-                      fontWeight: '600',
-                      cursor: 'pointer',
-                      fontFamily: '"Space Grotesk", sans-serif',
-                    }}
                   >
                     {item.label}
                   </button>
@@ -1547,807 +1424,572 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
               })}
             </div>
           )}
-          <div style={{ display: 'flex', gap: '6px' }}>
-            <button 
-              onClick={() => {
-                const serializer = new XMLSerializer();
-                const svgClone = svgRef.current.cloneNode(true);
-                svgClone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-                svgClone.setAttribute('width', '1024');
-                svgClone.setAttribute('height', '1024');
-                svgClone.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-                svgClone.removeAttribute('style');
-                const computeFaceViewBox = () => {
-                  const faceLayer = layers.find((layer) => layer.id === 'face');
-                  if (!faceLayer) return null;
-                  const bounds = getPathBounds(faceLayer.d);
-                  if (!Number.isFinite(bounds.x) || !Number.isFinite(bounds.y)) return null;
-                  const strokePad = (faceLayer.strokeWidth || 4) * 2;
-                  const size = Math.max(bounds.width, bounds.height) + strokePad;
-                  const cxB = bounds.x + bounds.width / 2;
-                  const cyB = bounds.y + bounds.height / 2;
-                  const pad = 0;
-                  return `${(cxB - size / 2 - pad).toFixed(2)} ${(cyB - size / 2 - pad).toFixed(2)} ${(size + pad * 2).toFixed(2)} ${(size + pad * 2).toFixed(2)}`;
-                };
 
-                const computeSceneViewBox = () => {
-                  let minX = Infinity;
-                  let minY = Infinity;
-                  let maxX = -Infinity;
-                  let maxY = -Infinity;
-                  const applyTransform = (x, y, layer) => {
-                    const sx = (layer.scale || 1) * (layer.flipX || 1);
-                    const sy = (layer.scale || 1) * (layer.flipY || 1);
-                    const rad = ((layer.rotation || 0) * Math.PI) / 180;
-                    let tx = x - cx;
-                    let ty = y - cy;
-                    tx *= sx;
-                    ty *= sy;
-                    const rx = tx * Math.cos(rad) - ty * Math.sin(rad);
-                    const ry = tx * Math.sin(rad) + ty * Math.cos(rad);
-                    return {
-                      x: rx + cx + (layer.x || 0),
-                      y: ry + cy + (layer.y || 0)
-                    };
-                  };
-                  layers.forEach((layer) => {
-                    const bounds = layer.type === 'import'
-                      ? { x: 250, y: 250, width: 500, height: 500 }
-                      : getPathBounds(layer.d);
-                    const corners = [
-                      { x: bounds.x, y: bounds.y },
-                      { x: bounds.x + bounds.width, y: bounds.y },
-                      { x: bounds.x, y: bounds.y + bounds.height },
-                      { x: bounds.x + bounds.width, y: bounds.y + bounds.height }
-                    ];
-                    corners.forEach((pt) => {
-                      const t = applyTransform(pt.x, pt.y, layer);
-                      minX = Math.min(minX, t.x);
-                      minY = Math.min(minY, t.y);
-                      maxX = Math.max(maxX, t.x);
-                      maxY = Math.max(maxY, t.y);
-                    });
-                  });
-                  if (!Number.isFinite(minX) || !Number.isFinite(minY)) {
-                    return '70 191 983 983';
-                  }
-                  const cxB = (minX + maxX) / 2;
-                  const cyB = (minY + maxY) / 2;
-                  const size = Math.max(maxX - minX, maxY - minY) + 40;
-                  return `${(cxB - size / 2).toFixed(2)} ${(cyB - size / 2).toFixed(2)} ${size.toFixed(2)} ${size.toFixed(2)}`;
-                };
-                const computeDomBBox = () => {
-                  try {
-                    const temp = document.createElement('div');
-                    temp.style.position = 'absolute';
-                    temp.style.left = '-9999px';
-                    temp.style.top = '-9999px';
-                    temp.style.width = '0';
-                    temp.style.height = '0';
-                    temp.style.overflow = 'hidden';
-                    document.body.appendChild(temp);
-                    temp.appendChild(svgClone);
-                    const bbox = svgClone.getBBox();
-                    document.body.removeChild(temp);
-                    if (!bbox || bbox.width === 0 || bbox.height === 0) {
-                      return null;
-                    }
-                    const size = Math.max(bbox.width, bbox.height);
-                    const cxB = bbox.x + bbox.width / 2;
-                    const cyB = bbox.y + bbox.height / 2;
-                    const pad = 0;
-                    return `${(cxB - size / 2 - pad).toFixed(2)} ${(cyB - size / 2 - pad).toFixed(2)} ${(size + pad * 2).toFixed(2)} ${(size + pad * 2).toFixed(2)}`;
-                  } catch (e) {
-                    return null;
-                  }
-                };
-                const preferredViewBox = accessory && accessory !== 'none'
-                  ? (computeDomBBox() || computeSceneViewBox())
-                  : (computeFaceViewBox() || computeDomBBox() || computeSceneViewBox());
-                svgClone.setAttribute('viewBox', preferredViewBox);
-                const svgString = serializer.serializeToString(svgClone);
-                const svgPayload = buildSvgPayload(svgString);
-                onSave(svgPayload, { layers, accessory });
-              }}
-              title="Upload Profile: Sync changes to the network"
-              style={{ 
-                flex: 2,
-                minHeight: '28px',
-                borderRadius: '999px',
-                border: 'none',
-                background: 'linear-gradient(135deg, rgba(52, 225, 255, 0.9), rgba(255, 52, 245, 0.9))',
-                color: '#001018',
-                cursor: 'pointer',
-                fontSize: '12px',
-                fontWeight: '600',
-                transition: 'all 0.2s ease',
-                fontFamily: '"Space Grotesk", sans-serif',
-                padding: '6px 12px',
-                whiteSpace: 'nowrap',
-                boxShadow: '0 0 12px rgba(52, 225, 255, 0.3)'
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.transform = 'translateY(-1px) scale(1.02)';
-                e.currentTarget.style.boxShadow = '0 0 18px rgba(255, 52, 245, 0.45)';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.transform = 'none';
-                e.currentTarget.style.boxShadow = '0 0 12px rgba(52, 225, 255, 0.3)';
-              }}
-            >
-              SAVE CHANGES
-            </button>
-          </div>
+          <button
+            type="button"
+            className="avatar-studio__save-btn"
+            onClick={handleSave}
+            title="Save avatar changes"
+          >
+            SAVE CHANGES
+          </button>
         </div>
-        {/* Mini preview badge */}
-        {previewAvatarKey && (
-          <div
-            style={{
-              position: 'absolute',
-              bottom: '76px',
-              right: '14px',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '4px',
-              padding: '6px 8px',
-              borderRadius: '10px',
-              background: 'rgba(0, 0, 0, 0.65)',
-              border: '1px solid rgba(52, 225, 255, 0.3)',
-              boxShadow: '0 0 16px rgba(52, 225, 255, 0.25)',
-              pointerEvents: 'none',
-              zIndex: 5
-            }}
-          >
-            <span style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.2em', color: 'var(--errl-accent-3)' }}>Mini preview</span>
-            <AvatarImage avatarKey={previewAvatarKey} alt="Mini preview" size={42} />
-          </div>
-        )}
-      </div>
 
-      {/* Hint */}
-      <div
-        style={{
-          position: 'absolute',
-          left: '50%',
-          top: '52%',
-          transform: 'translate(-50%, -50%)',
-          textAlign: 'center',
-          fontSize: '8px',
-          color: 'var(--muted)',
-          textTransform: 'uppercase',
-          fontFamily: '"Space Grotesk", sans-serif',
-          letterSpacing: '0.1em',
-          lineHeight: '1.2',
-          opacity: showHint ? 1 : 0,
-          transition: 'opacity 0.2s ease',
-          pointerEvents: 'none',
-          padding: '4px 8px',
-          background: 'rgba(2, 7, 10, 0.45)',
-          borderRadius: '8px',
-          border: '1px solid rgba(52, 225, 255, 0.15)',
-          backdropFilter: 'blur(4px)',
-          width: '260px',
-          maxWidth: '80%',
-          zIndex: 10
-        }}
-      >
-        Desktop: Drag or Arrows • +/- Scale • {'{ }'} Rotate • R-click Customize<br/>
-        Mobile: Tap a region pill below to edit • Drag to move
-      </div>
-      </div>
-
-      {/* Advanced Side Panel (Docked cleanly on mobile/split/fullscreen; floating portal on desktop) */}
-      {isMounted && contextMenu && selectedLayer && (() => {
-        const panelNode = (
-        <div 
-          className="card avatar-customizer-panel"
-          ref={panelRef}
-          style={isDockedInspector ? {
-            position: 'relative',
-            zIndex: 20,
-            width: isSideBySide && !isNarrowViewport ? '250px' : '100%',
-            flex: isSideBySide && !isNarrowViewport ? '0 0 250px' : '0 0 auto',
-            marginTop: isSideBySide && !isNarrowViewport ? 0 : '8px',
-            boxSizing: 'border-box',
-            background: 'rgba(6, 18, 28, 0.96)',
-            borderRadius: '12px',
-            border: '1px solid var(--accent)',
-            padding: '10px',
-            boxShadow: 'var(--shadow)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '6px',
-            cursor: 'default',
-            overflow: 'visible'
-          } : {
-            position: 'fixed',
-            top: `${panelPos.top}px`,
-            left: `${panelPos.left}px`,
-            zIndex: 10000, // Very high z-index to stay on top
-            width: `${PANEL_WIDTH}px`,
-            minWidth: `${PANEL_WIDTH}px`,
-            maxWidth: `${PANEL_WIDTH}px`,
-            boxSizing: 'border-box',
-            background: 'var(--errl-panel)',
-            backdropFilter: 'blur(16px)',
-            borderRadius: '12px',
-            border: '1px solid var(--accent)',
-            padding: '8px',
-            boxShadow: 'var(--shadow)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '4px',
-            cursor: 'default',
-            overflow: 'visible'
-          }}
-        >
-          <div 
-            onMouseDown={handlePanelMouseDown}
-            onTouchStart={handlePanelTouchStart}
-            style={{ 
-              display: 'flex', 
-              alignItems: 'center', 
-              marginBottom: '2px',
-              paddingBottom: '4px',
-              borderBottom: '1px solid rgba(52, 225, 255, 0.1)',
-              position: 'relative',
-              cursor: isDraggingPanel ? 'grabbing' : 'grab',
-              gap: '6px',
-              touchAction: 'none'
-            }}
-          >
-            <span style={{ fontSize: '12px', color: 'rgba(52, 225, 255, 0.6)', letterSpacing: '1px', lineHeight: 1, marginTop: '-1px' }}>
-              ⋯
-            </span>
-            <span style={{ fontSize: '10px', fontWeight: 'bold', color: 'var(--accent)', textTransform: 'uppercase', fontFamily: '"Unbounded", sans-serif', letterSpacing: '0.5px' }}>
-              {selectedLayer.type} Settings
-            </span>
-            <button 
-              onClick={() => setContextMenu(null)} 
-              title="Dismiss Interface"
-              style={{ 
-                marginLeft: 'auto',
-                width: '22px',
-                height: '12px',
-                borderRadius: '3px',
-                background: 'rgba(2, 7, 10, 0.4)',
-                border: '1px solid rgba(52, 225, 255, 0.2)',
-                color: 'var(--muted)',
-                cursor: 'pointer',
-                fontSize: '8px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: 0,
-                lineHeight: 1,
-                boxShadow: 'none',
-                transition: 'all 0.2s ease',
-                minHeight: 0
-              }}
-              onMouseEnter={(e) => {
-                e.target.style.background = 'rgba(255, 50, 50, 0.2)';
-                e.target.style.borderColor = 'rgba(255, 50, 50, 0.4)';
-                e.target.style.color = '#ff8888';
-              }}
-              onMouseLeave={(e) => {
-                e.target.style.background = 'rgba(2, 7, 10, 0.4)';
-                e.target.style.borderColor = 'rgba(52, 225, 255, 0.2)';
-                e.target.style.color = 'var(--muted)';
-              }}
-            >
-              ✕
-            </button>
-          </div>
-
-          {selectedLayer.type !== 'import' && (
-            <div style={{ display: 'flex', background: 'rgba(255,255,255,0.05)', borderRadius: '999px', padding: '2px', border: '1px solid rgba(52, 225, 255, 0.1)' }}>
-              <button 
-                onClick={() => setActiveControlTab('fill')}
-                title="Surface Texture & Hue"
-                style={{ 
-                  flex: 1, fontSize: '10px', padding: '6px', border: 'none', borderRadius: '999px', 
-                  background: activeControlTab === 'fill' ? 'var(--accent)' : 'transparent', 
-                  color: activeControlTab === 'fill' ? '#001018' : 'var(--ink)', 
-                  cursor: 'pointer', minHeight: 0, fontWeight: '600', transition: 'all 0.2s ease',
-                  boxShadow: activeControlTab === 'fill' ? '0 0 10px rgba(52, 225, 255, 0.3)' : 'none'
-                }}
-              >FILL</button>
-              <button 
-                onClick={() => setActiveControlTab('outline')}
-                title="Frame & Border"
-                style={{ 
-                  flex: 1, fontSize: '10px', padding: '6px', border: 'none', borderRadius: '999px', 
-                  background: activeControlTab === 'outline' ? 'var(--accent)' : 'transparent', 
-                  color: activeControlTab === 'outline' ? '#001018' : 'var(--ink)', 
-                  cursor: 'pointer', minHeight: 0, fontWeight: '600', transition: 'all 0.2s ease',
-                  boxShadow: activeControlTab === 'outline' ? '0 0 10px rgba(52, 225, 255, 0.3)' : 'none'
-                }}
-              >OUTLINE</button>
+        {/* Docked Split Inspector Panel */}
+        {inspectorOpen && (
+          <div className="avatar-studio__inspector" aria-label={`${getLayerDisplayName(selectedLayer)} settings`}>
+            <div className="avatar-studio__inspector-head">
+              <span className="avatar-studio__inspector-title">
+                {getLayerDisplayName(selectedLayer)}
+              </span>
+              <button
+                type="button"
+                className="avatar-studio__inspector-close"
+                onClick={() => setIsSplitOpen(false)}
+                title="Close split panel"
+                aria-label="Close split panel"
+              >
+                ✕
+              </button>
             </div>
-          )}
 
-          {activeControlTab === 'fill' ? (
-            <>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gridAutoRows: '24px', gap: '3px', position: 'relative' }}>
-                {palette.slice(0, 12).map((c, idx) => (
-                  <div 
-                    key={`${idx}-${c}`} 
-                    onClick={() => handleLayerChange(selectedLayer.id, { color: c, finish: 'solid', imageUrl: undefined, gradientId: undefined, gradientUrl: undefined, gradientDirection: undefined })}
-                    title={`Apply Color ${c}`}
-                    style={{ 
-                      width: '100%',
-                      height: '100%',
-                      background: c, 
-                      borderRadius: '3px', 
-                      cursor: 'pointer', 
-                      border: selectedLayer.color === c ? '2px solid var(--accent)' : '1px solid rgba(255,255,255,0.1)'
-                    }} 
-                  />
-                ))}
-                <div 
-                  title="Spectrum Core"
-                  style={{ 
-                    position: 'absolute', bottom: '3px', right: '3px', width: '18px', height: '18px', 
-                    background: 'conic-gradient(red, yellow, lime, aqua, blue, magenta, red)', 
-                    borderRadius: '50%', cursor: 'pointer', border: '1px solid #fff', zIndex: 2
+            {selectedLayer.type !== 'import' && (
+              <div style={{ display: 'flex', background: 'rgba(255,255,255,0.05)', borderRadius: '999px', padding: '2px', border: '1px solid rgba(52, 225, 255, 0.14)', flex: '0 0 auto' }}>
+                <button
+                  type="button"
+                  onClick={() => setActiveControlTab('fill')}
+                  title="Surface Texture & Hue"
+                  style={{
+                    flex: 1,
+                    fontSize: '10px',
+                    padding: '6px',
+                    border: 'none',
+                    borderRadius: '999px',
+                    background: activeControlTab === 'fill' ? 'var(--accent)' : 'transparent',
+                    color: activeControlTab === 'fill' ? '#001018' : 'var(--ink)',
+                    cursor: 'pointer',
+                    minHeight: 0,
+                    fontWeight: '600',
+                    transition: 'all 0.2s ease',
+                    boxShadow: activeControlTab === 'fill' ? '0 0 10px rgba(52, 225, 255, 0.3)' : 'none',
                   }}
                 >
-                  <input
-                    type="color"
-                    value={wheelColor}
-                    onInput={(e) => applyWheelColor(e.target.value)}
-                    title="Extract Custom Hue"
-                    style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer' }}
-                  />
-                </div>
+                  FILL
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveControlTab('outline')}
+                  title="Frame & Border"
+                  style={{
+                    flex: 1,
+                    fontSize: '10px',
+                    padding: '6px',
+                    border: 'none',
+                    borderRadius: '999px',
+                    background: activeControlTab === 'outline' ? 'var(--accent)' : 'transparent',
+                    color: activeControlTab === 'outline' ? '#001018' : 'var(--ink)',
+                    cursor: 'pointer',
+                    minHeight: 0,
+                    fontWeight: '600',
+                    transition: 'all 0.2s ease',
+                    boxShadow: activeControlTab === 'outline' ? '0 0 10px rgba(52, 225, 255, 0.3)' : 'none',
+                  }}
+                >
+                  OUTLINE
+                </button>
               </div>
+            )}
 
-              {selectedLayer.type !== 'import' && (
-                <>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '4px' }}>
-                    {['solid', 'glow', 'glitter', 'static'].map(f => {
-                      const isStatic = f === 'static';
-                      const isActive = selectedLayer.finish === f;
-                      return (
-                        <button
-                          key={f}
-                          onClick={() => handleLayerChange(selectedLayer.id, {
-                            finish: f,
-                            imageUrl: undefined,
-                            ...(isStatic ? {
-                              gradientId: undefined,
-                              gradientUrl: undefined,
-                              gradientDirection: undefined,
-                              staticRoughness: selectedLayer.staticRoughness ?? 45
-                            } : {})
-                          })}
-                          title={`Apply ${f.toUpperCase()} Surface`}
-                          style={{ 
-                            fontSize: '9px', padding: '8px 2px', 
-                            background: isActive ? 'var(--accent)' : 'rgba(255,255,255,0.05)', 
-                            color: isActive ? '#001018' : 'var(--ink)', 
-                            border: '1px solid ' + (isActive ? 'var(--accent)' : 'rgba(52, 225, 255, 0.2)'), 
-                            borderRadius: '8px', cursor: 'pointer', minHeight: 0,
-                            fontFamily: '"Space Grotesk", sans-serif', fontWeight: '600', transition: 'all 0.2s ease'
-                          }}
-                        >
-                          {isStatic ? 'STATIC' : f.toUpperCase()}
-                        </button>
-                      );
-                    })}
+            {activeControlTab === 'fill' ? (
+              <>
+                <div className="avatar-studio__palette-grid">
+                  {palette.slice(0, 11).map((c, idx) => (
                     <button
+                      key={`${idx}-${c}`}
                       type="button"
-                      onClick={() => imageFillInputRef.current?.click()}
-                      title="Inject Custom Texture"
-                      style={{
-                        fontSize: '14px',
-                        padding: '6px 0',
-                        background: selectedLayer.finish === 'image' ? 'var(--accent)' : 'rgba(255,255,255,0.05)',
-                        color: selectedLayer.finish === 'image' ? '#001018' : 'var(--ink)',
-                        border: '1px solid ' + (selectedLayer.finish === 'image' ? 'var(--accent)' : 'rgba(52, 225, 255, 0.2)'),
-                        borderRadius: '8px',
-                        cursor: 'pointer',
-                        minHeight: 0,
-                        fontFamily: '"Space Grotesk", sans-serif',
-                        fontWeight: '600',
-                        transition: 'all 0.2s ease'
-                      }}
-                    >
-                      🖼️
-                    </button>
+                      className={`avatar-studio__swatch${selectedLayer.color === c ? ' is-active' : ''}`}
+                      onClick={() => handleLayerChange(selectedLayer.id, {
+                        color: c,
+                        finish: 'solid',
+                        imageUrl: undefined,
+                        gradientId: undefined,
+                        gradientUrl: undefined,
+                        gradientDirection: undefined,
+                      })}
+                      title={`Apply Color ${c}`}
+                      aria-label={`Apply color ${c}`}
+                      style={{ background: c }}
+                    />
+                  ))}
+                  <div className="avatar-studio__spectrum-cell" title="Custom color picker">
+                    <input
+                      type="color"
+                      value={wheelColor}
+                      onChange={(e) => applyWheelColor(e.target.value)}
+                      aria-label="Custom fill color"
+                    />
                   </div>
-                  <input
-                    ref={imageFillInputRef}
-                    type="file"
-                    accept={IMAGE_FILL_ACCEPT}
-                    onChange={handleImageFillImport}
-                    style={{ display: 'none' }}
-                  />
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '4px' }}>
-                    {GRADIENTS.map(g => (
+                </div>
+
+                {selectedLayer.type !== 'import' && (
+                  <>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '4px' }}>
+                      {['solid', 'glow', 'glitter', 'static'].map((f) => {
+                        const isStatic = f === 'static';
+                        const isActive = selectedLayer.finish === f;
+                        return (
+                          <button
+                            key={f}
+                            type="button"
+                            onClick={() => handleLayerChange(selectedLayer.id, {
+                              finish: f,
+                              imageUrl: undefined,
+                              ...(isStatic ? {
+                                gradientId: undefined,
+                                gradientUrl: undefined,
+                                gradientDirection: undefined,
+                                staticRoughness: selectedLayer.staticRoughness ?? 45,
+                              } : {}),
+                            })}
+                            title={`Apply ${f.toUpperCase()} Surface`}
+                            style={{
+                              fontSize: '9px',
+                              padding: '7px 2px',
+                              background: isActive ? 'var(--accent)' : 'rgba(255,255,255,0.05)',
+                              color: isActive ? '#001018' : 'var(--ink)',
+                              border: `1px solid ${isActive ? 'var(--accent)' : 'rgba(52, 225, 255, 0.2)'}`,
+                              borderRadius: '8px',
+                              cursor: 'pointer',
+                              minHeight: 0,
+                              fontFamily: '"Space Grotesk", sans-serif',
+                              fontWeight: '600',
+                              transition: 'all 0.2s ease',
+                            }}
+                          >
+                            {f.toUpperCase()}
+                          </button>
+                        );
+                      })}
                       <button
-                        key={g.id}
-                        onClick={() => {
-                          const nextDirection = selectedLayer.gradientDirection || 'lr';
-                          handleLayerChange(selectedLayer.id, { finish: 'gradient', gradientId: g.id, gradientDirection: nextDirection, gradientUrl: `url(#${g.id}-${nextDirection})` });
-                        }}
-                        title={`Stream ${g.name.toUpperCase()} Pulse`}
-                        style={{ 
-                          fontSize: '12px', 
-                          padding: '12px 0', 
-                          background: g.preview, 
-                          border: '1px solid ' + (selectedLayer.finish === 'gradient' && getGradientId(selectedLayer) === g.id ? 'var(--accent)' : 'rgba(52, 225, 255, 0.2)'), 
-                          borderRadius: '8px', 
-                          cursor: 'pointer', 
+                        type="button"
+                        onClick={() => imageFillInputRef.current?.click()}
+                        title="Upload custom image fill"
+                        aria-label="Upload custom image fill"
+                        style={{
+                          fontSize: '13px',
+                          padding: '5px 0',
+                          background: selectedLayer.finish === 'image' ? 'var(--accent)' : 'rgba(255,255,255,0.05)',
+                          color: selectedLayer.finish === 'image' ? '#001018' : 'var(--ink)',
+                          border: `1px solid ${selectedLayer.finish === 'image' ? 'var(--accent)' : 'rgba(52, 225, 255, 0.2)'}`,
+                          borderRadius: '8px',
+                          cursor: 'pointer',
                           minHeight: 0,
                           fontFamily: '"Space Grotesk", sans-serif',
                           fontWeight: '600',
                           transition: 'all 0.2s ease',
-                          boxShadow: selectedLayer.finish === 'gradient' && getGradientId(selectedLayer) === g.id ? '0 0 10px rgba(52, 225, 255, 0.35)' : 'none'
-                        }}
-                      />
-                    ))}
-                  </div>
-                </>
-              )}
-
-                        {selectedLayer.finish === 'glow' && (
-                          <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: '2px', alignItems: 'center', marginTop: '0px', minHeight: '12px' }}>
-                            <label style={{ fontSize: '9px', color: 'var(--muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em', lineHeight: 1, padding: 0, margin: 0 }}>GLOW</label>
-                            <span style={{ fontSize: '9px', color: 'var(--accent)', fontWeight: 'bold', textAlign: 'center', lineHeight: 1 }}>{selectedLayer.glowIntensity ?? 28}</span>
-                            <div style={{ display: 'flex', gap: '4px', justifyContent: 'flex-end' }}>
-                              <button
-                                type="button"
-                                onClick={() => handleLayerChange(selectedLayer.id, { glowIntensity: Math.max(8, (selectedLayer.glowIntensity ?? 28) - 2) })}
-                                style={{ width: '24px', height: '24px', minWidth: '24px', maxWidth: '24px', minHeight: '24px', maxHeight: '24px', borderRadius: '6px', border: '1px solid rgba(52, 225, 255, 0.3)', background: 'rgba(2, 7, 10, 0.6)', color: 'var(--accent)', cursor: 'pointer', padding: 0, lineHeight: '24px', fontSize: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', flex: '0 0 auto', overflow: 'hidden' }}
-                                title="Dim Emission"
-                              >
-                                −
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleLayerChange(selectedLayer.id, { glowIntensity: Math.min(48, (selectedLayer.glowIntensity ?? 28) + 2) })}
-                                style={{ width: '24px', height: '24px', minWidth: '24px', maxWidth: '24px', minHeight: '24px', maxHeight: '24px', borderRadius: '6px', border: '1px solid rgba(52, 225, 255, 0.3)', background: 'rgba(2, 7, 10, 0.6)', color: 'var(--accent)', cursor: 'pointer', padding: 0, lineHeight: '24px', fontSize: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', flex: '0 0 auto', overflow: 'hidden' }}
-                                title="Boost Emission"
-                              >
-                                +
-                              </button>
-                            </div>
-                          </div>
-                        )}
-
-                        {selectedLayer.finish === 'gradient' && (
-                          <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: '2px', alignItems: 'center', marginTop: '0px', minHeight: '12px' }}>
-                            <label style={{ fontSize: '9px', color: 'var(--muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em', lineHeight: 1, padding: 0, margin: 0 }}>DIR</label>
-                            <span style={{ fontSize: '9px', color: 'var(--muted)', fontWeight: '600', textAlign: 'center', lineHeight: 1 }}>ANGLE</span>
-                            <div style={{ display: 'flex', gap: '4px', justifyContent: 'flex-end' }}>
-                              {GRADIENT_DIRECTIONS.map((dir) => {
-                                const activeGradientId = getGradientId(selectedLayer) || GRADIENTS[0]?.id || 'rainbow';
-                                const activeDirection = selectedLayer.gradientDirection || 'lr';
-                                return (
-                                  <button
-                                    key={dir.id}
-                                    type="button"
-                                    onClick={() => handleLayerChange(selectedLayer.id, { gradientDirection: dir.id, gradientUrl: `url(#${activeGradientId}-${dir.id})` })}
-                                    style={{ width: '24px', height: '24px', minWidth: '24px', maxWidth: '24px', minHeight: '24px', maxHeight: '24px', borderRadius: '6px', border: '1px solid rgba(52, 225, 255, 0.3)', background: activeDirection === dir.id ? 'rgba(52, 225, 255, 0.2)' : 'rgba(2, 7, 10, 0.6)', color: 'var(--accent)', cursor: 'pointer', padding: 0, lineHeight: '24px', fontSize: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', flex: '0 0 auto', overflow: 'hidden' }}
-                                    title={`Pulse Direction: ${dir.label}`}
-                                  >
-                                    {dir.label}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        )}
-
-                        {selectedLayer.finish === 'static' && (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '0px' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                              <label style={{ fontSize: '9px', color: 'var(--muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>STATIC ROUGHNESS</label>
-                              <span style={{ fontSize: '9px', color: 'var(--accent)', fontWeight: 'bold' }}>{selectedLayer.staticRoughness ?? 45}%</span>
-                            </div>
-                            <input
-                              type="range"
-                              min="10"
-                              max="80"
-                              step="1"
-                              value={selectedLayer.staticRoughness ?? 45}
-                              onChange={(e) => handleLayerChange(selectedLayer.id, { staticRoughness: parseInt(e.target.value, 10) })}
-                              title="Dial the static roughness"
-                              style={{ width: '100%', accentColor: 'var(--accent)', height: '8px', cursor: 'pointer', margin: 0 }}
-                            />
-                          </div>
-                        )}
-
-                        {selectedLayer.finish === 'gradient' && getGradientId(selectedLayer) === 'chrome' && (
-                          <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: '2px', alignItems: 'center', marginTop: '0px', minHeight: '12px' }}>
-                            <label style={{ fontSize: '9px', color: 'var(--muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em', lineHeight: 1, padding: 0, margin: 0 }}>REFLECT</label>
-                            <span style={{ fontSize: '9px', color: 'var(--accent)', fontWeight: 'bold', textAlign: 'center', lineHeight: 1 }}>{selectedLayer.chromeReflectiveness ?? 50}%</span>
-                            <div style={{ display: 'flex', gap: '4px', justifyContent: 'flex-end' }}>
-                              <button
-                                type="button"
-                                onClick={() => handleLayerChange(selectedLayer.id, { chromeReflectiveness: Math.max(10, (selectedLayer.chromeReflectiveness ?? 50) - 5) })}
-                                style={{ width: '24px', height: '24px', minWidth: '24px', maxWidth: '24px', minHeight: '24px', maxHeight: '24px', borderRadius: '6px', border: '1px solid rgba(52, 225, 255, 0.3)', background: 'rgba(2, 7, 10, 0.6)', color: 'var(--accent)', cursor: 'pointer', padding: 0, lineHeight: '24px', fontSize: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', flex: '0 0 auto', overflow: 'hidden' }}
-                                title="Reduce Reflectiveness"
-                              >
-                                −
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleLayerChange(selectedLayer.id, { chromeReflectiveness: Math.min(100, (selectedLayer.chromeReflectiveness ?? 50) + 5) })}
-                                style={{ width: '24px', height: '24px', minWidth: '24px', maxWidth: '24px', minHeight: '24px', maxHeight: '24px', borderRadius: '6px', border: '1px solid rgba(52, 225, 255, 0.3)', background: 'rgba(2, 7, 10, 0.6)', color: 'var(--accent)', cursor: 'pointer', padding: 0, lineHeight: '24px', fontSize: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', flex: '0 0 auto', overflow: 'hidden' }}
-                                title="Boost Reflectiveness"
-                              >
-                                +
-                              </button>
-                            </div>
-                          </div>
-                        )}
-
-                        <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: '2px', alignItems: 'center', marginTop: '0px', minHeight: '12px' }}>
-                          <label style={{ fontSize: '9px', color: 'var(--muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em', lineHeight: 1, padding: 0, margin: 0 }}>SCALE</label>
-                          <span style={{ fontSize: '9px', color: 'var(--accent)', fontWeight: 'bold', textAlign: 'center', lineHeight: 1 }}>{selectedLayer.scale.toFixed(2)}</span>
-                          <div style={{ display: 'flex', gap: '4px', justifyContent: 'flex-end' }}>
-                            <button
-                              type="button"
-                              onClick={() => handleLayerChange(selectedLayer.id, { scale: Math.max(0.1, selectedLayer.scale - 0.05) })}
-                              style={{ width: '24px', height: '24px', minWidth: '24px', maxWidth: '24px', minHeight: '24px', maxHeight: '24px', borderRadius: '6px', border: '1px solid rgba(52, 225, 255, 0.3)', background: 'rgba(2, 7, 10, 0.6)', color: 'var(--accent)', cursor: 'pointer', padding: 0, lineHeight: '24px', fontSize: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', flex: '0 0 auto', overflow: 'hidden' }}
-                              title="Compress"
-                            >
-                              −
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleLayerChange(selectedLayer.id, { scale: selectedLayer.scale + 0.05 })}
-                              style={{ width: '24px', height: '24px', minWidth: '24px', maxWidth: '24px', minHeight: '24px', maxHeight: '24px', borderRadius: '6px', border: '1px solid rgba(52, 225, 255, 0.3)', background: 'rgba(2, 7, 10, 0.6)', color: 'var(--accent)', cursor: 'pointer', padding: 0, lineHeight: '24px', fontSize: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', flex: '0 0 auto', overflow: 'hidden' }}
-                              title="Expand"
-                            >
-                              +
-                            </button>
-                          </div>
-                        </div>
-                        
-                        <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: '2px', alignItems: 'center', marginTop: '0px', minHeight: '12px' }}>
-                          <label style={{ fontSize: '9px', color: 'var(--muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em', lineHeight: 1, padding: 0, margin: 0 }}>ROTATE</label>
-                          <span style={{ fontSize: '9px', color: 'var(--accent)', fontWeight: 'bold', textAlign: 'center', lineHeight: 1 }}>{selectedLayer.rotation}°</span>
-                          <div style={{ display: 'flex', gap: '4px', justifyContent: 'flex-end' }}>
-                            <button
-                              type="button"
-                              onClick={() => handleLayerChange(selectedLayer.id, { rotation: (selectedLayer.rotation - 5 + 360) % 360 })}
-                              style={{ width: '24px', height: '24px', minWidth: '24px', maxWidth: '24px', minHeight: '24px', maxHeight: '24px', borderRadius: '6px', border: '1px solid rgba(52, 225, 255, 0.3)', background: 'rgba(2, 7, 10, 0.6)', color: 'var(--accent)', cursor: 'pointer', padding: 0, lineHeight: '24px', fontSize: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', flex: '0 0 auto', overflow: 'hidden' }}
-                              title="Shift Left"
-                            >
-                              ←
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleLayerChange(selectedLayer.id, { rotation: (selectedLayer.rotation + 5) % 360 })}
-                              style={{ width: '24px', height: '24px', minWidth: '24px', maxWidth: '24px', minHeight: '24px', maxHeight: '24px', borderRadius: '6px', border: '1px solid rgba(52, 225, 255, 0.3)', background: 'rgba(2, 7, 10, 0.6)', color: 'var(--accent)', cursor: 'pointer', padding: 0, lineHeight: '24px', fontSize: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', flex: '0 0 auto', overflow: 'hidden' }}
-                              title="Shift Right"
-                            >
-                              →
-                            </button>
-                          </div>
-                        </div>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: '2px', alignItems: 'center', marginTop: '0px', minHeight: '12px' }}>
-                          <label style={{ fontSize: '9px', color: 'var(--muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em', lineHeight: 1, padding: 0, margin: 0 }}>MIRROR</label>
-                          <span style={{ fontSize: '9px', color: 'var(--muted)', fontWeight: '600', textAlign: 'center', lineHeight: 1 }}>FLIP</span>
-                          <div style={{ display: 'flex', gap: '4px', justifyContent: 'flex-end' }}>
-                            <button
-                              type="button"
-                              onClick={() => handleLayerChange(selectedLayer.id, { flipX: (selectedLayer.flipX || 1) * -1 })}
-                              style={{ width: '24px', height: '24px', minWidth: '24px', maxWidth: '24px', minHeight: '24px', maxHeight: '24px', borderRadius: '6px', border: '1px solid rgba(52, 225, 255, 0.3)', background: selectedLayer.flipX === -1 ? 'rgba(52, 225, 255, 0.2)' : 'rgba(2, 7, 10, 0.6)', color: 'var(--accent)', cursor: 'pointer', padding: 0, lineHeight: '24px', fontSize: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', flex: '0 0 auto', overflow: 'hidden' }}
-                              title="Mirror X"
-                            >
-                              ⇋
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleLayerChange(selectedLayer.id, { flipY: (selectedLayer.flipY || 1) * -1 })}
-                              style={{ width: '24px', height: '24px', minWidth: '24px', maxWidth: '24px', minHeight: '24px', maxHeight: '24px', borderRadius: '6px', border: '1px solid rgba(52, 225, 255, 0.3)', background: selectedLayer.flipY === -1 ? 'rgba(52, 225, 255, 0.2)' : 'rgba(2, 7, 10, 0.6)', color: 'var(--accent)', cursor: 'pointer', padding: 0, lineHeight: '24px', fontSize: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', flex: '0 0 auto', overflow: 'hidden' }}
-                              title="Mirror Y"
-                            >
-                              ⇵
-                            </button>
-                          </div>
-                        </div>
-                {selectedLayer.id !== 'face' && (
-                  <div style={{ display: 'flex', gap: '6px', marginTop: '6px' }}>
-                    <button 
-                      onClick={() => handleDuplicate(selectedLayer.id)} 
-                      title="Clone (Ctrl+D)" 
-                      style={{ 
-                        flex: 1, fontSize: '10px', padding: '8px 4px', 
-                        background: 'rgba(52, 225, 255, 0.1)', border: '1px solid rgba(52, 225, 255, 0.3)', 
-                        color: 'var(--accent)', borderRadius: '8px', cursor: 'pointer', minHeight: 0,
-                        fontWeight: '600', fontFamily: '"Space Grotesk", sans-serif', transition: 'all 0.2s ease'
-                      }}
-                      onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(52, 225, 255, 0.2)'}
-                      onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(52, 225, 255, 0.1)'}
-                    >DUP</button>
-                    <button 
-                      onClick={() => randomizeLayer(selectedLayer.id)} 
-                      title="Mutate (R)" 
-                      style={{ 
-                        flex: 1, fontSize: '10px', padding: '8px 4px', 
-                        background: 'rgba(52, 225, 255, 0.1)', border: '1px solid rgba(52, 225, 255, 0.3)', 
-                        color: 'var(--accent)', borderRadius: '8px', cursor: 'pointer', minHeight: 0,
-                        fontWeight: '600', fontFamily: '"Space Grotesk", sans-serif', transition: 'all 0.2s ease'
-                      }}
-                      onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(52, 225, 255, 0.2)'}
-                      onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(52, 225, 255, 0.1)'}
-                    >RAND</button>
-                    <button 
-                      onClick={() => handleDelete(selectedLayer.id)} 
-                      title="Purge (Del)" 
-                      style={{ 
-                        flex: 1, fontSize: '10px', padding: '8px 4px', 
-                        background: 'rgba(255,0,0,0.1)', border: '1px solid rgba(255,107,107,0.3)', 
-                        color: '#ff6b6b', borderRadius: '8px', cursor: 'pointer', minHeight: 0,
-                        fontWeight: '600', fontFamily: '"Space Grotesk", sans-serif', transition: 'all 0.2s ease'
-                      }}
-                      onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(255,0,0,0.15)'}
-                      onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(255,0,0,0.1)'}
-                    >DEL</button>
-                  </div>
-                )}
-            </>
-          ) : (
-            <>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gridAutoRows: '24px', gap: '3px', position: 'relative' }}>
-                {palette.slice(0, 12).map((c, idx) => (
-                  <div 
-                    key={`${idx}-${c}-outline`} 
-                    onClick={() => handleLayerChange(selectedLayer.id, { stroke: c, strokeFinish: 'solid', strokeGradientUrl: undefined, strokeGradientId: undefined, strokeGradientDirection: undefined })}
-                    title={`Frame Color ${c}`}
-                    style={{ 
-                      width: '100%', 
-                      height: '100%',
-                      background: c, 
-                      borderRadius: '3px', 
-                      cursor: 'pointer', 
-                      border: selectedLayer.stroke === c ? '2px solid var(--accent)' : '1px solid rgba(255,255,255,0.1)'
-                    }} 
-                  />
-                ))}
-                <div 
-                  title="Frame Spectrum"
-                  style={{ 
-                    position: 'absolute', bottom: '3px', right: '3px', width: '18px', height: '18px', 
-                    background: 'conic-gradient(red, yellow, lime, aqua, blue, magenta, red)', 
-                    borderRadius: '50%', cursor: 'pointer', border: '1px solid #fff', zIndex: 2
-                  }}
-                >
-                  <input
-                    type="color"
-                    value={wheelColor}
-                    onChange={(e) => applyWheelColor(e.target.value)}
-                    title="Extract Border Hue"
-                    style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer' }}
-                  />
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '4px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <label style={{ fontSize: '9px', color: 'var(--muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em' }}>OUTLINE FINISH</label>
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '4px' }}>
-                  {OUTLINE_FINISHES.map(f => {
-                    const isActive = (selectedLayer.strokeFinish || 'solid') === f;
-                    const label = f === 'static' ? 'STATIC' : f.toUpperCase();
-                    return (
-                      <button
-                        key={`outline-${f}`}
-                        onClick={() => {
-                          if (f === 'gradient') {
-                            const nextId = getStrokeGradientId(selectedLayer) || GRADIENTS[0]?.id || 'rainbow';
-                            const nextDir = selectedLayer.strokeGradientDirection || 'lr';
-                            handleLayerChange(selectedLayer.id, { strokeFinish: f, strokeGradientId: nextId, strokeGradientDirection: nextDir, strokeGradientUrl: `url(#${nextId}-${nextDir})` });
-                            return;
-                          }
-                          handleLayerChange(selectedLayer.id, { strokeFinish: f, strokeGradientUrl: undefined, strokeGradientId: undefined, strokeGradientDirection: undefined });
-                        }}
-                        title={`Apply ${label} to Frame`}
-                        style={{ 
-                          fontSize: '9px', 
-                          padding: '8px 2px', 
-                          background: isActive ? 'var(--accent)' : 'rgba(255,255,255,0.05)', 
-                          color: isActive ? '#001018' : 'var(--ink)', 
-                          border: '1px solid ' + (isActive ? 'var(--accent)' : 'rgba(52, 225, 255, 0.2)'), 
-                          borderRadius: '8px', cursor: 'pointer', minHeight: 0,
-                          fontFamily: '"Space Grotesk", sans-serif', fontWeight: '600', transition: 'all 0.2s ease'
                         }}
                       >
-                        {label}
+                        🖼️
                       </button>
-                    );
-                  })}
-                </div>
-                {(selectedLayer.strokeFinish || 'solid') === 'gradient' && (
-                  <>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '4px' }}>
-                      {GRADIENTS.map(g => (
-                        <button
-                          key={`outline-${g.id}`}
-                          onClick={() => handleLayerChange(selectedLayer.id, { strokeFinish: 'gradient', strokeGradientId: g.id, strokeGradientDirection: selectedLayer.strokeGradientDirection || 'lr', strokeGradientUrl: `url(#${g.id}-${selectedLayer.strokeGradientDirection || 'lr'})` })}
-                          title={`Stream ${g.name.toUpperCase()} to Frame`}
-                          style={{ 
-                            fontSize: '12px', 
-                            padding: '10px 0', 
-                            background: g.preview, 
-                            border: '1px solid ' + ((selectedLayer.strokeFinish || 'solid') === 'gradient' && getStrokeGradientId(selectedLayer) === g.id ? 'var(--accent)' : 'rgba(52, 225, 255, 0.2)'), 
-                            borderRadius: '8px', 
-                            cursor: 'pointer', 
-                            minHeight: 0,
-                            fontFamily: '"Space Grotesk", sans-serif',
-                            fontWeight: '600',
-                            transition: 'all 0.2s ease',
-                            boxShadow: (selectedLayer.strokeFinish || 'solid') === 'gradient' && getStrokeGradientId(selectedLayer) === g.id ? '0 0 10px rgba(52, 225, 255, 0.35)' : 'none'
-                          }}
-                        />
-                      ))}
                     </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: '2px', alignItems: 'center', marginTop: '2px', minHeight: '12px' }}>
-                      <label style={{ fontSize: '9px', color: 'var(--muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em', lineHeight: 1, padding: 0, margin: 0 }}>DIR</label>
-                      <span style={{ fontSize: '9px', color: 'var(--muted)', fontWeight: '600', textAlign: 'center', lineHeight: 1 }}>ANGLE</span>
-                      <div style={{ display: 'flex', gap: '4px', justifyContent: 'flex-end' }}>
-                        {GRADIENT_DIRECTIONS.map((dir) => {
-                          const activeGradientId = getStrokeGradientId(selectedLayer) || GRADIENTS[0]?.id || 'rainbow';
-                          const activeDirection = selectedLayer.strokeGradientDirection || 'lr';
-                          return (
-                            <button
-                              key={`outline-dir-${dir.id}`}
-                              type="button"
-                              onClick={() => handleLayerChange(selectedLayer.id, { strokeFinish: 'gradient', strokeGradientId: activeGradientId, strokeGradientDirection: dir.id, strokeGradientUrl: `url(#${activeGradientId}-${dir.id})` })}
-                              style={{ width: '24px', height: '24px', minWidth: '24px', maxWidth: '24px', minHeight: '24px', maxHeight: '24px', borderRadius: '6px', border: '1px solid rgba(52, 225, 255, 0.3)', background: activeDirection === dir.id ? 'rgba(52, 225, 255, 0.2)' : 'rgba(2, 7, 10, 0.6)', color: 'var(--accent)', cursor: 'pointer', padding: 0, lineHeight: '24px', fontSize: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box', flex: '0 0 auto', overflow: 'hidden' }}
-                              title={`Outline Gradient Direction: ${dir.label}`}
-                            >
-                              {dir.label}
-                            </button>
-                          );
-                        })}
-                      </div>
+                    <input
+                      ref={imageFillInputRef}
+                      type="file"
+                      accept={IMAGE_FILL_ACCEPT}
+                      onChange={handleImageFillImport}
+                      style={{ display: 'none' }}
+                    />
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '4px' }}>
+                      {GRADIENTS.map((g) => {
+                        const isActive = selectedLayer.finish === 'gradient' && getGradientId(selectedLayer) === g.id;
+                        return (
+                          <button
+                            key={g.id}
+                            type="button"
+                            onClick={() => {
+                              const nextDirection = selectedLayer.gradientDirection || 'lr';
+                              handleLayerChange(selectedLayer.id, {
+                                finish: 'gradient',
+                                gradientId: g.id,
+                                gradientDirection: nextDirection,
+                                gradientUrl: `url(#${g.id}-${nextDirection})`,
+                              });
+                            }}
+                            title={`Apply ${g.name} gradient`}
+                            aria-label={`Apply ${g.name} gradient`}
+                            style={{
+                              height: '24px',
+                              padding: 0,
+                              background: g.preview,
+                              border: `1px solid ${isActive ? 'var(--accent)' : 'rgba(52, 225, 255, 0.2)'}`,
+                              borderRadius: '8px',
+                              cursor: 'pointer',
+                              minHeight: 0,
+                              boxShadow: isActive ? '0 0 10px rgba(52, 225, 255, 0.4)' : 'none',
+                            }}
+                          />
+                        );
+                      })}
                     </div>
                   </>
                 )}
-              </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '4px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <label style={{ fontSize: '9px', color: 'var(--muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em' }}>THICKNESS</label>
-                  <span style={{ fontSize: '9px', color: 'var(--accent)', fontWeight: 'bold' }}>{selectedLayer.strokeWidth || 4}px</span>
+                {selectedLayer.finish === 'glow' && (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: '4px', alignItems: 'center' }}>
+                    <label style={{ fontSize: '9px', color: 'var(--muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>GLOW</label>
+                    <span style={{ fontSize: '9.5px', color: 'var(--accent)', fontWeight: 'bold', textAlign: 'center' }}>{selectedLayer.glowIntensity ?? 28}</span>
+                    <div style={{ display: 'flex', gap: '4px', justifyContent: 'flex-end' }}>
+                      <button type="button" onClick={() => handleLayerChange(selectedLayer.id, { glowIntensity: Math.max(8, (selectedLayer.glowIntensity ?? 28) - 2) })} style={stepperBtnStyle} title="Dim Emission">−</button>
+                      <button type="button" onClick={() => handleLayerChange(selectedLayer.id, { glowIntensity: Math.min(48, (selectedLayer.glowIntensity ?? 28) + 2) })} style={stepperBtnStyle} title="Boost Emission">+</button>
+                    </div>
+                  </div>
+                )}
+
+                {selectedLayer.finish === 'gradient' && (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: '4px', alignItems: 'center' }}>
+                    <label style={{ fontSize: '9px', color: 'var(--muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>DIR</label>
+                    <span style={{ fontSize: '9px', color: 'var(--muted)', fontWeight: '600', textAlign: 'center' }}>ANGLE</span>
+                    <div style={{ display: 'flex', gap: '4px', justifyContent: 'flex-end' }}>
+                      {GRADIENT_DIRECTIONS.map((dir) => {
+                        const activeGradientId = getGradientId(selectedLayer) || GRADIENTS[0]?.id || 'rainbow';
+                        const activeDirection = selectedLayer.gradientDirection || 'lr';
+                        return (
+                          <button
+                            key={dir.id}
+                            type="button"
+                            onClick={() => handleLayerChange(selectedLayer.id, { gradientDirection: dir.id, gradientUrl: `url(#${activeGradientId}-${dir.id})` })}
+                            style={{
+                              ...stepperBtnStyle,
+                              background: activeDirection === dir.id ? 'rgba(52, 225, 255, 0.22)' : 'rgba(2, 7, 10, 0.6)',
+                            }}
+                            title={`Gradient Direction: ${dir.label}`}
+                          >
+                            {dir.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {selectedLayer.finish === 'static' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <label style={{ fontSize: '9px', color: 'var(--muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>STATIC ROUGHNESS</label>
+                      <span style={{ fontSize: '9.5px', color: 'var(--accent)', fontWeight: 'bold' }}>{selectedLayer.staticRoughness ?? 45}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="10"
+                      max="80"
+                      step="1"
+                      value={selectedLayer.staticRoughness ?? 45}
+                      onChange={(e) => handleLayerChange(selectedLayer.id, { staticRoughness: parseInt(e.target.value, 10) })}
+                      title="Dial the static roughness"
+                      style={{ width: '100%', accentColor: 'var(--accent)', height: '10px', cursor: 'pointer', margin: 0 }}
+                    />
+                  </div>
+                )}
+
+                {selectedLayer.finish === 'gradient' && getGradientId(selectedLayer) === 'chrome' && (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: '4px', alignItems: 'center' }}>
+                    <label style={{ fontSize: '9px', color: 'var(--muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>REFLECT</label>
+                    <span style={{ fontSize: '9.5px', color: 'var(--accent)', fontWeight: 'bold', textAlign: 'center' }}>{selectedLayer.chromeReflectiveness ?? 50}%</span>
+                    <div style={{ display: 'flex', gap: '4px', justifyContent: 'flex-end' }}>
+                      <button type="button" onClick={() => handleLayerChange(selectedLayer.id, { chromeReflectiveness: Math.max(10, (selectedLayer.chromeReflectiveness ?? 50) - 5) })} style={stepperBtnStyle} title="Reduce Reflectiveness">−</button>
+                      <button type="button" onClick={() => handleLayerChange(selectedLayer.id, { chromeReflectiveness: Math.min(100, (selectedLayer.chromeReflectiveness ?? 50) + 5) })} style={stepperBtnStyle} title="Boost Reflectiveness">+</button>
+                    </div>
+                  </div>
+                )}
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: '4px', alignItems: 'center' }}>
+                  <label style={{ fontSize: '9px', color: 'var(--muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>SCALE</label>
+                  <span style={{ fontSize: '9.5px', color: 'var(--accent)', fontWeight: 'bold', textAlign: 'center' }}>{selectedLayer.scale.toFixed(2)}</span>
+                  <div style={{ display: 'flex', gap: '4px', justifyContent: 'flex-end' }}>
+                    <button type="button" onClick={() => handleLayerChange(selectedLayer.id, { scale: Math.max(0.1, selectedLayer.scale - 0.05) })} style={stepperBtnStyle} title="Compress">−</button>
+                    <button type="button" onClick={() => handleLayerChange(selectedLayer.id, { scale: selectedLayer.scale + 0.05 })} style={stepperBtnStyle} title="Expand">+</button>
+                  </div>
                 </div>
-                <input
-                  type="range"
-                  min="1"
-                  max={selectedLayer.id === 'face' ? 25 : 15}
-                  step="1"
-                  value={selectedLayer.strokeWidth || 4}
-                  onChange={(e) => handleLayerChange(selectedLayer.id, { strokeWidth: parseInt(e.target.value, 10) })}
-                  title="Adjust Frame Thickness"
-                  style={{ width: '100%', accentColor: 'var(--accent)', height: '8px', cursor: 'pointer', margin: 0 }}
-                />
-              </div>
-            </>
-          )}
 
-        </div>
-        );
-        return isDockedInspector ? panelNode : createPortal(panelNode, document.body);
-      })()}
-    
-    {/* Hidden Color Input (kept in DOM for reliable programmatic open) */}
-    <input 
-      type="color" 
-      ref={colorInputRef} 
-      onInput={handleColorChange} 
-      style={{ position: 'absolute', opacity: 0, width: '1px', height: '1px', pointerEvents: 'none' }} 
-      aria-hidden="true"
-      tabIndex={-1}
-    />
-  </div>
-);
+                <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: '4px', alignItems: 'center' }}>
+                  <label style={{ fontSize: '9px', color: 'var(--muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>ROTATE</label>
+                  <span style={{ fontSize: '9.5px', color: 'var(--accent)', fontWeight: 'bold', textAlign: 'center' }}>{selectedLayer.rotation}°</span>
+                  <div style={{ display: 'flex', gap: '4px', justifyContent: 'flex-end' }}>
+                    <button type="button" onClick={() => handleLayerChange(selectedLayer.id, { rotation: (selectedLayer.rotation - 5 + 360) % 360 })} style={stepperBtnStyle} title="Rotate Left">←</button>
+                    <button type="button" onClick={() => handleLayerChange(selectedLayer.id, { rotation: (selectedLayer.rotation + 5) % 360 })} style={stepperBtnStyle} title="Rotate Right">→</button>
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: '4px', alignItems: 'center' }}>
+                  <label style={{ fontSize: '9px', color: 'var(--muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>MIRROR</label>
+                  <span style={{ fontSize: '9px', color: 'var(--muted)', fontWeight: '600', textAlign: 'center' }}>FLIP</span>
+                  <div style={{ display: 'flex', gap: '4px', justifyContent: 'flex-end' }}>
+                    <button
+                      type="button"
+                      onClick={() => handleLayerChange(selectedLayer.id, { flipX: (selectedLayer.flipX || 1) * -1 })}
+                      style={{ ...stepperBtnStyle, background: selectedLayer.flipX === -1 ? 'rgba(52, 225, 255, 0.22)' : 'rgba(2, 7, 10, 0.6)' }}
+                      title="Mirror X"
+                    >
+                      ⇋
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleLayerChange(selectedLayer.id, { flipY: (selectedLayer.flipY || 1) * -1 })}
+                      style={{ ...stepperBtnStyle, background: selectedLayer.flipY === -1 ? 'rgba(52, 225, 255, 0.22)' : 'rgba(2, 7, 10, 0.6)' }}
+                      title="Mirror Y"
+                    >
+                      ⇵
+                    </button>
+                  </div>
+                </div>
+
+                {selectedLayer.id !== 'face' && (
+                  <div style={{ display: 'flex', gap: '6px', marginTop: '2px' }}>
+                    <button
+                      type="button"
+                      onClick={() => handleDuplicate(selectedLayer.id)}
+                      title="Clone (Ctrl+D)"
+                      style={{
+                        flex: 1,
+                        fontSize: '10px',
+                        padding: '7px 4px',
+                        background: 'rgba(52, 225, 255, 0.1)',
+                        border: '1px solid rgba(52, 225, 255, 0.3)',
+                        color: 'var(--accent)',
+                        borderRadius: '8px',
+                        cursor: 'pointer',
+                        minHeight: 0,
+                        fontWeight: '600',
+                        fontFamily: '"Space Grotesk", sans-serif',
+                      }}
+                    >
+                      DUP
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => randomizeLayer(selectedLayer.id)}
+                      title="Randomize layer (R)"
+                      style={{
+                        flex: 1,
+                        fontSize: '10px',
+                        padding: '7px 4px',
+                        background: 'rgba(52, 225, 255, 0.1)',
+                        border: '1px solid rgba(52, 225, 255, 0.3)',
+                        color: 'var(--accent)',
+                        borderRadius: '8px',
+                        cursor: 'pointer',
+                        minHeight: 0,
+                        fontWeight: '600',
+                        fontFamily: '"Space Grotesk", sans-serif',
+                      }}
+                    >
+                      RAND
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(selectedLayer.id)}
+                      title="Delete layer (Del)"
+                      style={{
+                        flex: 1,
+                        fontSize: '10px',
+                        padding: '7px 4px',
+                        background: 'rgba(255, 0, 0, 0.1)',
+                        border: '1px solid rgba(255, 107, 107, 0.35)',
+                        color: '#ff6b6b',
+                        borderRadius: '8px',
+                        cursor: 'pointer',
+                        minHeight: 0,
+                        fontWeight: '600',
+                        fontFamily: '"Space Grotesk", sans-serif',
+                      }}
+                    >
+                      DEL
+                    </button>
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="avatar-studio__palette-grid">
+                  {palette.slice(0, 11).map((c, idx) => (
+                    <button
+                      key={`${idx}-${c}-outline`}
+                      type="button"
+                      className={`avatar-studio__swatch${selectedLayer.stroke === c ? ' is-active' : ''}`}
+                      onClick={() => handleLayerChange(selectedLayer.id, {
+                        stroke: c,
+                        strokeFinish: 'solid',
+                        strokeGradientUrl: undefined,
+                        strokeGradientId: undefined,
+                        strokeGradientDirection: undefined,
+                      })}
+                      title={`Outline Color ${c}`}
+                      aria-label={`Apply outline color ${c}`}
+                      style={{ background: c }}
+                    />
+                  ))}
+                  <div className="avatar-studio__spectrum-cell" title="Custom outline color">
+                    <input
+                      type="color"
+                      value={wheelColor}
+                      onChange={(e) => applyWheelColor(e.target.value)}
+                      aria-label="Custom outline color"
+                    />
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '6px' }}>
+                  <label style={{ fontSize: '9px', color: 'var(--muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>OUTLINE FINISH</label>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '4px' }}>
+                    {OUTLINE_FINISHES.map((f) => {
+                      const isActive = (selectedLayer.strokeFinish || 'solid') === f;
+                      const label = f.toUpperCase();
+                      return (
+                        <button
+                          key={`outline-${f}`}
+                          type="button"
+                          onClick={() => {
+                            if (f === 'gradient') {
+                              const nextId = getStrokeGradientId(selectedLayer) || GRADIENTS[0]?.id || 'rainbow';
+                              const nextDir = selectedLayer.strokeGradientDirection || 'lr';
+                              handleLayerChange(selectedLayer.id, {
+                                strokeFinish: f,
+                                strokeGradientId: nextId,
+                                strokeGradientDirection: nextDir,
+                                strokeGradientUrl: `url(#${nextId}-${nextDir})`,
+                              });
+                              return;
+                            }
+                            handleLayerChange(selectedLayer.id, {
+                              strokeFinish: f,
+                              strokeGradientUrl: undefined,
+                              strokeGradientId: undefined,
+                              strokeGradientDirection: undefined,
+                            });
+                          }}
+                          title={`Apply ${label} to outline`}
+                          style={{
+                            fontSize: '8.5px',
+                            padding: '7px 2px',
+                            background: isActive ? 'var(--accent)' : 'rgba(255,255,255,0.05)',
+                            color: isActive ? '#001018' : 'var(--ink)',
+                            border: `1px solid ${isActive ? 'var(--accent)' : 'rgba(52, 225, 255, 0.2)'}`,
+                            borderRadius: '8px',
+                            cursor: 'pointer',
+                            minHeight: 0,
+                            fontFamily: '"Space Grotesk", sans-serif',
+                            fontWeight: '600',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                          }}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {(selectedLayer.strokeFinish || 'solid') === 'gradient' && (
+                    <>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: '4px' }}>
+                        {GRADIENTS.map((g) => {
+                          const isActive = getStrokeGradientId(selectedLayer) === g.id;
+                          return (
+                            <button
+                              key={`outline-${g.id}`}
+                              type="button"
+                              onClick={() => handleLayerChange(selectedLayer.id, {
+                                strokeFinish: 'gradient',
+                                strokeGradientId: g.id,
+                                strokeGradientDirection: selectedLayer.strokeGradientDirection || 'lr',
+                                strokeGradientUrl: `url(#${g.id}-${selectedLayer.strokeGradientDirection || 'lr'})`,
+                              })}
+                              title={`Apply ${g.name} gradient to outline`}
+                              aria-label={`Apply ${g.name} outline gradient`}
+                              style={{
+                                height: '24px',
+                                padding: 0,
+                                background: g.preview,
+                                border: `1px solid ${isActive ? 'var(--accent)' : 'rgba(52, 225, 255, 0.2)'}`,
+                                borderRadius: '8px',
+                                cursor: 'pointer',
+                                minHeight: 0,
+                                boxShadow: isActive ? '0 0 10px rgba(52, 225, 255, 0.4)' : 'none',
+                              }}
+                            />
+                          );
+                        })}
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr auto', gap: '4px', alignItems: 'center' }}>
+                        <label style={{ fontSize: '9px', color: 'var(--muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>DIR</label>
+                        <span style={{ fontSize: '9px', color: 'var(--muted)', fontWeight: '600', textAlign: 'center' }}>ANGLE</span>
+                        <div style={{ display: 'flex', gap: '4px', justifyContent: 'flex-end' }}>
+                          {GRADIENT_DIRECTIONS.map((dir) => {
+                            const activeGradientId = getStrokeGradientId(selectedLayer) || GRADIENTS[0]?.id || 'rainbow';
+                            const activeDirection = selectedLayer.strokeGradientDirection || 'lr';
+                            return (
+                              <button
+                                key={`outline-dir-${dir.id}`}
+                                type="button"
+                                onClick={() => handleLayerChange(selectedLayer.id, {
+                                  strokeFinish: 'gradient',
+                                  strokeGradientId: activeGradientId,
+                                  strokeGradientDirection: dir.id,
+                                  strokeGradientUrl: `url(#${activeGradientId}-${dir.id})`,
+                                })}
+                                style={{
+                                  ...stepperBtnStyle,
+                                  background: activeDirection === dir.id ? 'rgba(52, 225, 255, 0.22)' : 'rgba(2, 7, 10, 0.6)',
+                                }}
+                                title={`Outline Gradient Direction: ${dir.label}`}
+                              >
+                                {dir.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '6px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <label style={{ fontSize: '9px', color: 'var(--muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>THICKNESS</label>
+                    <span style={{ fontSize: '9.5px', color: 'var(--accent)', fontWeight: 'bold' }}>{selectedLayer.strokeWidth || 4}px</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="1"
+                    max={selectedLayer.id === 'face' ? 25 : 15}
+                    step="1"
+                    value={selectedLayer.strokeWidth || 4}
+                    onChange={(e) => handleLayerChange(selectedLayer.id, { strokeWidth: parseInt(e.target.value, 10) })}
+                    title="Adjust outline thickness"
+                    style={{ width: '100%', accentColor: 'var(--accent)', height: '10px', cursor: 'pointer', margin: 0 }}
+                  />
+                </div>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  if (isMounted && isFullscreen) {
+    return createPortal(
+      <div
+        className="avatar-studio-portal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Avatar Studio"
+      >
+        {studioNode}
+      </div>,
+      document.body
+    );
+  }
+
+  return studioNode;
 }

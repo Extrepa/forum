@@ -21,6 +21,7 @@ import {
 } from './ForumBorderFxHost';
 import { STYLE_PREVIEW_EVENT, clearStylePreview, getStylePreview } from '../lib/stylePreviewBus';
 import ForumStyleControls, { BORDER_FX_LABELS } from './ForumStyleControls';
+import ForumBrowsePulse from './ForumBrowsePulse';
 
 const USERNAME_HEX_PALETTE = [
   '#34E1FF',
@@ -1246,7 +1247,11 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
           ref={mobileDrawerRef}
           aria-label="Errl Ecosystem Browse menu"
           onClick={(event) => {
-            if (mobileSheetRef.current && !mobileSheetRef.current.contains(event.target)) {
+            if (
+              mobileSheetRef.current &&
+              !mobileSheetRef.current.contains(event.target) &&
+              !event.target?.closest?.('.user-popover')
+            ) {
               closeMobileDrawer();
             }
           }}
@@ -1536,122 +1541,11 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                     </div>
                   </details>
 
-                  {Array.isArray(drawerPulse?.latest) && drawerPulse.latest.length > 0 ? (
-                    <details
-                      className="mobile-nav-fold"
-                      onToggle={(e) => {
-                        if (e.currentTarget.open) scrollFoldIntoView(e.currentTarget);
-                      }}
-                    >
-                      <summary className="mobile-nav-fold__summary">
-                        <span className="mobile-nav-fold__label">Recent Forum Posts</span>
-                        <span className="mobile-nav-fold__count">
-                          {drawerPulse.latest.length === 1 ? '1 post' : `${drawerPulse.latest.length} posts`}
-                        </span>
-                      </summary>
-                      <div className="mobile-nav-fold__list mobile-nav-pulse-list">
-                        {drawerPulse.latest.slice(0, 5).map((item, idx) => {
-                          const relHref = String(item.url || '').replace(/^https?:\/\/forum\.errl\.wtf/, '') || '/';
-                          return (
-                            <Link
-                              key={`${relHref}-${idx}`}
-                              href={relHref}
-                              prefetch={false}
-                              className="mobile-nav-pulse-item"
-                              onClick={() => closeMobileDrawer()}
-                            >
-                              <span className="mobile-nav-pulse-item__title">{item.title}</span>
-                              <span className="mobile-nav-pulse-item__meta">
-                                {item.section} · by {item.author}
-                              </span>
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    </details>
-                  ) : null}
-
-                  {drawerPulse?.stats ? (
-                    <details
-                      className="mobile-nav-fold"
-                      onToggle={(e) => {
-                        if (e.currentTarget.open) scrollFoldIntoView(e.currentTarget);
-                      }}
-                    >
-                      <summary className="mobile-nav-fold__summary">
-                        <span className="mobile-nav-fold__label">Community Activity</span>
-                        <span className="mobile-nav-fold__count">
-                          {(drawerPulse.stats.recentPosts24h || 0) + (drawerPulse.stats.recentReplies24h || 0)} · 24h
-                        </span>
-                      </summary>
-                      <div className="mobile-nav-fold__list mobile-nav-pulse-list">
-                        <div className="mobile-nav-pulse-stats">
-                          <div className="mobile-nav-pulse-stat">
-                            <strong>{drawerPulse.stats.members || 0}</strong>
-                            <span>Members</span>
-                          </div>
-                          <div className="mobile-nav-pulse-stat">
-                            <strong>{drawerPulse.stats.totalPosts || 0}</strong>
-                            <span>Posts</span>
-                          </div>
-                          <div className="mobile-nav-pulse-stat">
-                            <strong>{drawerPulse.stats.recentPosts24h || 0}p · {drawerPulse.stats.recentReplies24h || 0}r</strong>
-                            <span>Last 24h</span>
-                          </div>
-                        </div>
-                        {Array.isArray(drawerPulse.activity?.recentReplies) && drawerPulse.activity.recentReplies.length > 0 ? (
-                          drawerPulse.activity.recentReplies.slice(0, 3).map((rep, idx) => {
-                            const relHref = String(rep.url || '').replace(/^https?:\/\/forum\.errl\.wtf/, '') || '/';
-                            return (
-                              <Link
-                                key={`rep-${relHref}-${idx}`}
-                                href={relHref}
-                                prefetch={false}
-                                className="mobile-nav-pulse-item"
-                                onClick={() => closeMobileDrawer()}
-                              >
-                                <span className="mobile-nav-pulse-item__meta">
-                                  @{rep.author} {rep.kind === 'reply' ? 'replied on' : 'commented on'}
-                                </span>
-                                <span className="mobile-nav-pulse-item__title">{rep.postTitle}</span>
-                              </Link>
-                            );
-                          })
-                        ) : null}
-                      </div>
-                    </details>
-                  ) : null}
-
-                  {Array.isArray(drawerPulse?.upcomingEvents) && drawerPulse.upcomingEvents.length > 0 ? (
-                    <details
-                      className="mobile-nav-fold"
-                      onToggle={(e) => {
-                        if (e.currentTarget.open) scrollFoldIntoView(e.currentTarget);
-                      }}
-                    >
-                      <summary className="mobile-nav-fold__summary">
-                        <span className="mobile-nav-fold__label">Upcoming Events</span>
-                        <span className="mobile-nav-fold__count">{drawerPulse.upcomingEvents.length}</span>
-                      </summary>
-                      <div className="mobile-nav-fold__list mobile-nav-pulse-list">
-                        {drawerPulse.upcomingEvents.slice(0, 3).map((ev, idx) => {
-                          const relHref = String(ev.url || '').replace(/^https?:\/\/forum\.errl\.wtf/, '') || '/events';
-                          return (
-                            <Link
-                              key={`ev-${relHref}-${idx}`}
-                              href={relHref}
-                              prefetch={false}
-                              className="mobile-nav-pulse-item"
-                              onClick={() => closeMobileDrawer()}
-                            >
-                              <span className="mobile-nav-pulse-item__title">{ev.title}</span>
-                              {ev.section ? <span className="mobile-nav-pulse-item__meta">{ev.section}</span> : null}
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    </details>
-                  ) : null}
+                  <ForumBrowsePulse
+                    pulse={drawerPulse}
+                    onNavigate={closeMobileDrawer}
+                    onFoldToggle={scrollFoldIntoView}
+                  />
 
                   {isSignedIn ? (
                     <details

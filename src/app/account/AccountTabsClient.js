@@ -17,6 +17,9 @@ import { getSongProviderMeta } from '../../lib/songProviders';
 import { detectProviderFromUrl } from '../../lib/embeds';
 import ErrlTabSwitcher from '../../components/ErrlTabSwitcher';
 import CreatePostModal from '../../components/CreatePostModal';
+import { useUiPrefs } from '../../components/UiPrefsProvider';
+import { AvatarFramePicker } from '../../components/CompactFxControls';
+import { clearStylePreview, setStylePreview } from '../../lib/stylePreviewBus';
 import { contentTypeLabel, contentTypeViewPath, postTypeLabel, postTypePath } from '../../lib/contentTypes';
 
 function getRarityColor(value) {
@@ -73,6 +76,7 @@ const TAB_COLOR_SEQUENCE = [
 
 export default function AccountTabsClient({ activeTab, user, stats: initialStats, profileSubTab, autoEdit = false }) {
   const router = useRouter();
+  const { avatarFrameMode, setAvatarFrameMode } = useUiPrefs();
   const [stats, setStats] = useState(initialStats);
   const [profileShowRole, setProfileShowRole] = useState(initialStats?.profileShowRole ?? true);
   const [profileSongProviderGlow, setProfileSongProviderGlow] = useState(initialStats?.profileSongProviderGlow ?? true);
@@ -117,6 +121,70 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
   const [coverFeedbackType, setCoverFeedbackType] = useState('idle');
   const [extrasStatus, setExtrasStatus] = useState({ type: 'idle', message: null });
   const [avatarHasChanges, setAvatarHasChanges] = useState(false);
+  const [avatarFrameDraft, setAvatarFrameDraft] = useState(() => avatarFrameMode || 'glow');
+  const [avatarFrameNotice, setAvatarFrameNotice] = useState(null);
+  const avatarFrameNoticeTimerRef = useRef(null);
+  const avatarFrameDirty = avatarFrameDraft !== (avatarFrameMode || 'glow');
+  const avatarFrameDirtyRef = useRef(avatarFrameDirty);
+  avatarFrameDirtyRef.current = avatarFrameDirty;
+  const avatarFrameDraftRef = useRef(avatarFrameDraft);
+  avatarFrameDraftRef.current = avatarFrameDraft;
+
+  const avatarSaveRef = useRef(null);
+  const avatarLeaveDialogRef = useRef(null);
+  const avatarBypassUnloadRef = useRef(false);
+  const [avatarPendingExit, setAvatarPendingExit] = useState(null);
+  const [avatarLeaveBusy, setAvatarLeaveBusy] = useState(false);
+  const [avatarLeaveError, setAvatarLeaveError] = useState(null);
+
+  const [editProfileSubTab, setEditProfileSubTab] = useState(profileSubTab || 'activity');
+  const avatarEditorDirty = Boolean(isEditingAvatar && avatarHasChanges);
+  const hasAvatarUnsaved = avatarEditorDirty || avatarFrameDirty;
+  const isOnAvatarTab = activeTab === 'profile' && editProfileSubTab === 'avatar';
+
+  useEffect(() => {
+    if (!avatarFrameDirtyRef.current) {
+      setAvatarFrameDraft(avatarFrameMode || 'glow');
+    }
+  }, [avatarFrameMode]);
+
+  useEffect(() => () => {
+    if (avatarFrameNoticeTimerRef.current) {
+      window.clearTimeout(avatarFrameNoticeTimerRef.current);
+    }
+    clearStylePreview(['avatarFrameMode']);
+  }, []);
+
+  const showAvatarFrameNotice = (message) => {
+    if (avatarFrameNoticeTimerRef.current) {
+      window.clearTimeout(avatarFrameNoticeTimerRef.current);
+    }
+    setAvatarFrameNotice(message);
+    if (message) {
+      avatarFrameNoticeTimerRef.current = window.setTimeout(() => {
+        setAvatarFrameNotice(null);
+      }, 2000);
+    }
+  };
+
+  const handleSelectAvatarFrame = (nextMode) => {
+    setAvatarFrameDraft(nextMode);
+    setAvatarFrameNotice(null);
+    setStylePreview({ avatarFrameMode: nextMode });
+  };
+
+  const handleSaveAvatarFrame = () => {
+    setAvatarFrameMode(avatarFrameDraft);
+    clearStylePreview(['avatarFrameMode']);
+    showAvatarFrameNotice('Avatar border saved.');
+  };
+
+  const handleDiscardAvatarFrame = () => {
+    setAvatarFrameDraft(avatarFrameMode || 'glow');
+    clearStylePreview(['avatarFrameMode']);
+    setAvatarFrameNotice(null);
+  };
+
   const avatarInitialState = useMemo(() => {
     if (!user?.avatar_state) return null;
     try {
@@ -139,7 +207,153 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
       });
       return;
     }
+    if (
+      activeTab === 'profile' &&
+      tab !== 'profile' &&
+      editProfileSubTab === 'avatar' &&
+      hasAvatarUnsaved
+    ) {
+      setAvatarLeaveError(null);
+      setAvatarPendingExit({ kind: 'tab', tab });
+      return;
+    }
     router.push(`/account?tab=${tab}`, { scroll: false });
+  };
+
+  useEffect(() => {
+    if (!isOnAvatarTab || !hasAvatarUnsaved) return undefined;
+    const onBeforeUnload = (e) => {
+      if (avatarBypassUnloadRef.current) return;
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isOnAvatarTab, hasAvatarUnsaved]);
+
+  useEffect(() => {
+    if (!isOnAvatarTab || !hasAvatarUnsaved) return undefined;
+    const onClickCapture = (e) => {
+      if (e.defaultPrevented) return;
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const anchor = e.target?.closest?.('a[href]');
+      if (!anchor) return;
+      if (anchor.target === '_blank' || anchor.hasAttribute('download')) return;
+      const rawHref = anchor.getAttribute('href') || '';
+      if (!rawHref || rawHref.startsWith('#') || rawHref.startsWith('mailto:') || rawHref.startsWith('tel:') || rawHref.startsWith('javascript:')) {
+        return;
+      }
+      let targetUrl;
+      try {
+        targetUrl = new URL(anchor.href, window.location.href);
+      } catch {
+        return;
+      }
+      if (targetUrl.protocol !== 'http:' && targetUrl.protocol !== 'https:') return;
+      if (
+        targetUrl.origin === window.location.origin &&
+        targetUrl.pathname === window.location.pathname &&
+        targetUrl.search === window.location.search
+      ) {
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      setAvatarLeaveError(null);
+      setAvatarPendingExit({
+        kind: 'link',
+        href: targetUrl.href,
+        isSameOrigin: targetUrl.origin === window.location.origin,
+        relativeHref: `${targetUrl.pathname}${targetUrl.search}${targetUrl.hash}`,
+      });
+    };
+    document.addEventListener('click', onClickCapture, true);
+    return () => document.removeEventListener('click', onClickCapture, true);
+  }, [isOnAvatarTab, hasAvatarUnsaved]);
+
+  useEffect(() => {
+    const dialog = avatarLeaveDialogRef.current;
+    if (!dialog) return;
+    if (avatarPendingExit) {
+      if (!dialog.open) {
+        try {
+          dialog.showModal();
+        } catch {
+          dialog.setAttribute('open', '');
+        }
+      }
+    } else if (dialog.open) {
+      try {
+        dialog.close();
+      } catch {
+        dialog.removeAttribute('open');
+      }
+    }
+  }, [avatarPendingExit]);
+
+  const executeAvatarPendingExit = (exitTarget) => {
+    if (!exitTarget) return;
+    avatarBypassUnloadRef.current = true;
+    setAvatarPendingExit(null);
+    if (exitTarget.kind === 'closeEditor') {
+      setAvatarHasChanges(false);
+      setIsEditingAvatar(false);
+    } else if (exitTarget.kind === 'subtab') {
+      setAvatarHasChanges(false);
+      setIsEditingAvatar(false);
+      setEditProfileSubTab(exitTarget.tabId);
+    } else if (exitTarget.kind === 'tab') {
+      setAvatarHasChanges(false);
+      setIsEditingAvatar(false);
+      router.push(`/account?tab=${exitTarget.tab}`, { scroll: false });
+    } else if (exitTarget.kind === 'link') {
+      setAvatarHasChanges(false);
+      setIsEditingAvatar(false);
+      if (exitTarget.isSameOrigin) {
+        router.push(exitTarget.relativeHref);
+      } else {
+        window.location.href = exitTarget.href;
+      }
+    }
+    window.setTimeout(() => {
+      avatarBypassUnloadRef.current = false;
+    }, 800);
+  };
+
+  const handleAvatarStay = () => {
+    setAvatarLeaveError(null);
+    setAvatarPendingExit(null);
+  };
+
+  const handleAvatarDiscardAndLeave = () => {
+    const target = avatarPendingExit;
+    if (target?.kind !== 'closeEditor' && avatarFrameDirtyRef.current) {
+      handleDiscardAvatarFrame();
+    }
+    executeAvatarPendingExit(target);
+  };
+
+  const handleAvatarSaveAndLeave = async () => {
+    const target = avatarPendingExit;
+    setAvatarLeaveBusy(true);
+    setAvatarLeaveError(null);
+    try {
+      if (target?.kind !== 'closeEditor' && avatarFrameDirtyRef.current) {
+        setAvatarFrameMode(avatarFrameDraftRef.current);
+        clearStylePreview(['avatarFrameMode']);
+        showAvatarFrameNotice('Avatar border saved.');
+      }
+      if (avatarEditorDirty && avatarSaveRef.current) {
+        const res = await avatarSaveRef.current();
+        if (res && res.ok === false) {
+          setAvatarLeaveError(res.error || 'Could not save avatar. Please try again.');
+          return;
+        }
+      }
+      executeAvatarPendingExit(target);
+    } finally {
+      setAvatarLeaveBusy(false);
+    }
   };
 
   const accountMoodDescriptor = stats
@@ -414,14 +628,25 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
         })
       });
       if (res.ok) {
+        if (avatarFrameDirtyRef.current) {
+          setAvatarFrameMode(avatarFrameDraftRef.current);
+          clearStylePreview(['avatarFrameMode']);
+          showAvatarFrameNotice('Avatar border saved.');
+        }
+        setAvatarHasChanges(false);
         setIsEditingAvatar(false);
         router.refresh();
+        return { ok: true };
       } else {
-        const data = await res.json();
-        alert(data.error || 'Failed to save avatar');
+        const data = await res.json().catch(() => ({}));
+        const msg = data.error || 'Failed to save avatar';
+        alert(msg);
+        return { ok: false, error: msg };
       }
     } catch (err) {
-      alert('Network error. Please try again.');
+      const msg = 'Network error. Please try again.';
+      alert(msg);
+      return { ok: false, error: msg };
     }
   };
 
@@ -449,7 +674,9 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
 
   const toggleAvatarEditor = () => {
     if (isEditingAvatar) {
-      if (avatarHasChanges && !window.confirm('You have unsaved changes. Discard them and close the editor?')) {
+      if (avatarHasChanges) {
+        setAvatarLeaveError(null);
+        setAvatarPendingExit({ kind: 'closeEditor' });
         return;
       }
       setAvatarHasChanges(false);
@@ -764,7 +991,6 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
     boxSizing: 'border-box'
   };
 
-  const [editProfileSubTab, setEditProfileSubTab] = useState(profileSubTab || 'activity');
   useEffect(() => {
     if (profileSubTab) {
       setEditProfileSubTab(profileSubTab);
@@ -991,10 +1217,11 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
   };
 
   const handleSubTabChange = (tabId) => {
-    if (editProfileSubTab === 'avatar' && isEditingAvatar && avatarHasChanges) {
-      if (!window.confirm('You have unsaved changes. Are you sure you want to discard them?')) {
-        return;
-      }
+    if (tabId === editProfileSubTab) return;
+    if (editProfileSubTab === 'avatar' && hasAvatarUnsaved) {
+      setAvatarLeaveError(null);
+      setAvatarPendingExit({ kind: 'subtab', tabId });
+      return;
     }
     if (editProfileSubTab === 'avatar') {
       setIsEditingAvatar(false);
@@ -1355,8 +1582,12 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                     <div className="account-avatar-summary__previews">
                       {user.avatar_key ? (
                         <>
-                          <AvatarImage src={getAvatarUrl(user.avatar_key)} alt="Avatar preview" size={72} loading="eager" />
-                          <AvatarImage src={getAvatarUrl(user.avatar_key)} alt="Mini avatar preview" size={36} loading="eager" />
+                          <span className={`account-avatar-summary__frame account-avatar-summary__frame--lg is-${avatarFrameDraft || 'glow'}`}>
+                            <AvatarImage src={getAvatarUrl(user.avatar_key)} alt="Avatar preview" size={72} loading="eager" />
+                          </span>
+                          <span className={`account-avatar-summary__frame account-avatar-summary__frame--sm is-${avatarFrameDraft || 'glow'}`}>
+                            <AvatarImage src={getAvatarUrl(user.avatar_key)} alt="Mini avatar preview" size={36} loading="eager" />
+                          </span>
                         </>
                       ) : (
                         <div className="no-avatar-placeholder" style={{ width: '72px', height: '72px' }}>No avatar</div>
@@ -1365,11 +1596,6 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                     <div className="account-avatar-summary__meta">
                       <div style={{ fontSize: '13px' }}>Main preview + mini preview</div>
                       <div className="muted" style={{ fontSize: '12px' }}>Open the editor when you need changes.</div>
-                      {isEditingAvatar && (
-                        <div className="muted" style={{ marginTop: '4px', fontSize: '12px' }}>
-                          Performance note: avatar effects are smoothest on medium-sized windows, but editing still works on large screens.
-                        </div>
-                      )}
                     </div>
                   </div>
                   <div className="account-avatar-summary__action">
@@ -1379,13 +1605,14 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                       className="account-edit-profile-btn"
                       style={{
                         borderRadius: '999px',
-                        border: 'none',
-                        background: isEditingAvatar ? 'rgba(52, 225, 255, 0.3)' : 'linear-gradient(135deg, rgba(52, 225, 255, 0.9), rgba(255, 52, 245, 0.9))',
-                        color: '#001018',
+                        border: isEditingAvatar ? '1px solid rgba(52, 225, 255, 0.45)' : 'none',
+                        background: isEditingAvatar ? 'rgba(52, 225, 255, 0.14)' : 'linear-gradient(135deg, rgba(52, 225, 255, 0.9), rgba(255, 52, 245, 0.9))',
+                        color: isEditingAvatar ? '#ecf9ff' : '#001018',
                         cursor: 'pointer',
                         fontSize: '12px',
                         fontWeight: '600',
-                        padding: '2px 10px',
+                        padding: '8px 16px',
+                        minHeight: '34px',
                         lineHeight: '1.2',
                         width: 'auto',
                         minWidth: '110px'
@@ -1396,16 +1623,60 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                   </div>
                 </div>
                 {isEditingAvatar && (
-                  <>
-                    <AvatarCustomizer
-                      onSave={handleAvatarSave}
-                      initialState={avatarInitialState}
-                      onChanges={setAvatarHasChanges}
-                      key={user?.avatar_state || 'avatar-empty'}
-                      previewAvatarKey={user?.avatar_key}
-                    />
-                  </>
+                  <AvatarCustomizer
+                    onSave={handleAvatarSave}
+                    initialState={avatarInitialState}
+                    onChanges={setAvatarHasChanges}
+                    saveRef={avatarSaveRef}
+                    key={user?.avatar_state || 'avatar-empty'}
+                    previewAvatarKey={user?.avatar_key}
+                  />
                 )}
+                <div className="errl-studio-field" style={{ marginTop: '12px' }}>
+                  <span>Avatar border &amp; username preview</span>
+                  <AvatarFramePicker
+                    value={avatarFrameDraft || 'glow'}
+                    defaultValue="glow"
+                    onSelect={handleSelectAvatarFrame}
+                    avatarSrc={user.avatar_key ? getAvatarUrl(user.avatar_key) : null}
+                    username={user.username}
+                    usernameColorIndex={getUsernameColorIndex(user.username, {
+                      preferredColorIndex: user?.preferred_username_color_index ?? null,
+                    })}
+                  />
+                  <span className="muted" style={{ fontSize: '11.5px', marginTop: '2px' }}>
+                    Live preview — click Save to keep your avatar border style.
+                  </span>
+                  {avatarFrameDirty ? (
+                    <div className="errl-studio-quick-savebar" role="region" aria-label="Unsaved avatar border changes">
+                      <span className="errl-studio-quick-savebar__label">
+                        <span className="errl-studio-savebar__dot" aria-hidden="true" />
+                        <span>Unsaved border change</span>
+                      </span>
+                      <div className="errl-studio-quick-savebar__actions">
+                        <button
+                          type="button"
+                          className="errl-studio-reset-btn"
+                          onClick={handleDiscardAvatarFrame}
+                        >
+                          Discard
+                        </button>
+                        <button
+                          type="button"
+                          className="errl-studio-save-btn errl-studio-save-btn--sm"
+                          onClick={handleSaveAvatarFrame}
+                        >
+                          Save
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
+                  {avatarFrameNotice ? (
+                    <div className="errl-studio-notice" role="status" aria-live="polite">
+                      {avatarFrameNotice}
+                    </div>
+                  ) : null}
+                </div>
               </div>
             )}
 
@@ -2232,6 +2503,59 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
         </div>
       )}
       </section>
+      <dialog
+        ref={avatarLeaveDialogRef}
+        className="errl-leave-dialog"
+        aria-labelledby="errl-avatar-leave-dialog-title"
+        onCancel={(e) => {
+          e.preventDefault();
+          handleAvatarStay();
+        }}
+      >
+        <h3 id="errl-avatar-leave-dialog-title" className="errl-leave-dialog__title">
+          Unsaved avatar changes
+        </h3>
+        <p className="errl-leave-dialog__body">
+          {avatarPendingExit?.kind === 'closeEditor'
+            ? 'You have unsaved edits in the avatar editor. Save before closing, or your changes will be lost.'
+            : 'You have unsaved avatar changes. Save before leaving, or your changes will be lost.'}
+        </p>
+        {avatarLeaveError ? (
+          <div className="errl-studio-notice is-error" role="alert">
+            {avatarLeaveError}
+          </div>
+        ) : null}
+        <div className="errl-leave-dialog__actions">
+          <button
+            type="button"
+            className="errl-studio-reset-btn"
+            onClick={handleAvatarStay}
+            disabled={avatarLeaveBusy}
+          >
+            Stay
+          </button>
+          <button
+            type="button"
+            className="errl-studio-reset-btn errl-studio-reset-btn--danger"
+            onClick={handleAvatarDiscardAndLeave}
+            disabled={avatarLeaveBusy}
+          >
+            {avatarPendingExit?.kind === 'closeEditor' ? 'Discard & close' : 'Discard & leave'}
+          </button>
+          <button
+            type="button"
+            className="errl-studio-save-btn"
+            onClick={handleAvatarSaveAndLeave}
+            disabled={avatarLeaveBusy}
+          >
+            {avatarLeaveBusy
+              ? 'Saving…'
+              : avatarPendingExit?.kind === 'closeEditor'
+                ? 'Save & close'
+                : 'Save & leave'}
+          </button>
+        </div>
+      </dialog>
       <style jsx global>{`
         .account-basic-select {
           width: auto;

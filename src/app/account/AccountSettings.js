@@ -767,6 +767,23 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
     waveEnabled: false,
     waveOpts: { ...DEFAULT_WAVE_OPTS },
   }));
+  const [savedLanding, setSavedLanding] = useState(
+    () => initialUser?.defaultLandingPage || initialUser?.default_landing_page || 'feed',
+  );
+  const [landingDraft, setLandingDraft] = useState(
+    () => initialUser?.defaultLandingPage || initialUser?.default_landing_page || 'feed',
+  );
+
+  const landingDirty = landingDraft !== savedLanding;
+  const landingDirtyRef = useRef(landingDirty);
+  landingDirtyRef.current = landingDirty;
+
+  useEffect(() => {
+    if (landingDirtyRef.current) return;
+    const nextLanding = user?.defaultLandingPage || user?.default_landing_page || 'feed';
+    setSavedLanding(nextLanding);
+    setLandingDraft(nextLanding);
+  }, [user?.defaultLandingPage, user?.default_landing_page]);
 
   const boomboxDirtyCount = useMemo(() => {
     let n = 0;
@@ -973,8 +990,8 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
   const passwordDirty = Boolean(pwDraft.oldPassword || pwDraft.newPassword);
   const notifDirty = notifPrefsSnapshot(notifDraft) !== notifPrefsSnapshot(notifPrefs);
 
-  const totalDirtyCount = studioDirtyState.count + boomboxDirtyCount;
-  const hasPageDirty = studioDirtyState.dirty || boomboxDirty;
+  const totalDirtyCount = studioDirtyState.count + boomboxDirtyCount + (landingDirty ? 1 : 0);
+  const hasPageDirty = studioDirtyState.dirty || boomboxDirty || landingDirty;
   const anySaving = studioDirtyState.saving || leaveBusy;
   const hasAnyUnsaved =
     hasPageDirty ||
@@ -1011,9 +1028,21 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
         waveOpts: { ...boomboxDraft.waveOpts },
       });
     }
+    if (landingDirtyRef.current) {
+      const res = await fetch('/api/auth/landing-pref', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ landingPage: landingDraft }),
+      });
+      if (!res.ok) {
+        return { ok: false, error: 'Could not save landing page.' };
+      }
+      setSavedLanding(landingDraft);
+      await refreshUser();
+    }
     setStatus({ type: 'success', message: 'All settings saved.', context: 'global' });
     return { ok: true };
-  }, [boomboxDraft, savedBoombox, setBoomboxEnabled]);
+  }, [boomboxDraft, landingDraft, savedBoombox, setBoomboxEnabled]);
 
   const handleDiscardAll = useCallback(() => {
     setLeaveError(null);
@@ -1025,8 +1054,9 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
       waveEnabled: savedBoombox.waveEnabled,
       waveOpts: { ...savedBoombox.waveOpts },
     });
+    setLandingDraft(savedLanding);
     clearStylePreview(BOOMBOX_PREVIEW_KEYS);
-  }, [savedBoombox]);
+  }, [savedBoombox, savedLanding]);
 
   // Report page dirty state upward when requested
   useEffect(() => {
@@ -1281,6 +1311,23 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
             </div>
           </SettingsCard>
 
+          <SettingsCard
+            title="Navigation"
+            subtitle="Choose where Forum opens first."
+          >
+            <label className="errl-studio-field">
+              <span>Default landing page</span>
+              <select
+                className="errl-studio-select"
+                value={landingDraft}
+                onChange={(e) => setLandingDraft(e.target.value)}
+              >
+                <option value="feed">Feed (Default)</option>
+                <option value="home">Home</option>
+              </select>
+            </label>
+          </SettingsCard>
+
           {/* SEPARATE FEATURE CARD: Errl Boombox */}
           <section className={`card errl-boombox-card${boomboxDraft.enabled ? ' is-active' : ''}`} aria-label="Errl Boombox settings">
             <div className="errl-boombox-card__head">
@@ -1417,16 +1464,6 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
               <p className="errl-boombox-card__hint">Turn on to summon the draggable player and unlock its Audio Wave Border controls.</p>
             )}
           </section>
-
-          <div className="errl-signout-card">
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="errl-signout-btn"
-            >
-              Sign out
-            </button>
-          </div>
         </div>
 
         {/* RIGHT COLUMN: UNIFIED THEME & UI STUDIO */}
@@ -1435,7 +1472,6 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
             <ForumStyleControls
               user={user}
               mode="full"
-              onLandingSaved={refreshUser}
               hideSaveBar={true}
               controllerRef={studioControllerRef}
               onDirtyChange={setStudioDirtyState}
@@ -1444,40 +1480,66 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
         </div>
       </div>
 
-      {/* Unified sticky Save / Discard bar */}
-      {hasPageDirty ? (
-        <div className="errl-studio-savebar" role="region" aria-label="Unsaved settings changes">
-          <div className="errl-studio-savebar__info">
-            <span className="errl-studio-savebar__dot" aria-hidden="true" />
-            <div>
-              <strong>
-                {totalDirtyCount} unsaved {totalDirtyCount === 1 ? 'change' : 'changes'}
-              </strong>
-              <span className="errl-studio-savebar__hint">
-                Save before leaving or changes will be lost.
-              </span>
+      {/* Unified persistent footer: full-width Sign out, or split Save bar when dirty (no layout shift) */}
+      <div
+        className={`errl-account-footer${hasPageDirty ? ' is-dirty' : ''}`}
+        role="region"
+        aria-label={hasPageDirty ? 'Unsaved settings changes' : 'Account actions'}
+      >
+        {hasPageDirty ? (
+          <>
+            <div className="errl-studio-savebar__info">
+              <span className="errl-studio-savebar__dot" aria-hidden="true" />
+              <div>
+                <strong>
+                  {totalDirtyCount} unsaved {totalDirtyCount === 1 ? 'change' : 'changes'}
+                </strong>
+                <span className="errl-studio-savebar__hint">
+                  Save before leaving or changes will be lost.
+                </span>
+              </div>
             </div>
-          </div>
-          <div className="errl-studio-savebar__actions">
-            <button
-              type="button"
-              className="errl-studio-reset-btn"
-              onClick={handleDiscardAll}
-              disabled={anySaving}
-            >
-              Discard
-            </button>
-            <button
-              type="button"
-              className="errl-studio-save-btn"
-              onClick={() => handleSaveAll()}
-              disabled={anySaving}
-            >
-              {anySaving ? 'Saving…' : 'Save changes'}
-            </button>
-          </div>
-        </div>
-      ) : null}
+            <div className="errl-studio-savebar__actions">
+              <button
+                type="button"
+                className="errl-studio-reset-btn"
+                onClick={handleDiscardAll}
+                disabled={anySaving}
+              >
+                Discard
+              </button>
+              <button
+                type="button"
+                className="errl-studio-save-btn"
+                onClick={() => handleSaveAll()}
+                disabled={anySaving}
+              >
+                {anySaving ? 'Saving…' : 'Save changes'}
+              </button>
+              <span className="errl-account-footer__sep" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={() => {
+                  setLeaveError(null);
+                  setPendingExit({ kind: 'callback', onProceed: handleSignOut });
+                }}
+                className="errl-signout-btn errl-signout-btn--compact"
+                disabled={anySaving}
+              >
+                Sign out
+              </button>
+            </div>
+          </>
+        ) : (
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="errl-signout-btn"
+          >
+            Sign out
+          </button>
+        )}
+      </div>
 
       {/* Native leave-page confirmation modal */}
       <dialog
