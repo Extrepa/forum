@@ -90,6 +90,7 @@ export default async function RootLayout({ children }) {
     : null;
 
   const headerAvatarUrl = user?.avatar_key ? getAvatarUrl(user.avatar_key) : null;
+  const timeSpentMinutes = Number(user?.time_spent_minutes) || 0;
 
   return (
     <html lang="en">
@@ -102,7 +103,7 @@ export default async function RootLayout({ children }) {
         >
           <BoomboxPrefsProvider>
           <PortalBackdrop isSignedIn={isSignedIn} />
-          <ForumBorderFxHost isSignedIn={isSignedIn} avatarUrl={headerAvatarUrl} />
+          <ForumBorderFxHost isSignedIn={isSignedIn} avatarUrl={headerAvatarUrl} timeSpentMinutes={timeSpentMinutes} />
           <div className="site">
             <SiteHeader subtitle={strings.header.subtitle} isAdmin={isAdmin} isSignedIn={isSignedIn} user={headerUser} needsAccountSetup={needsAccountSetup} />
             <ActiveTimeTracker enabled={isSignedIn} />

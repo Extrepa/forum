@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { FORUM_BACKDROP_FX_KEY, normalizeBackdropFx } from '../lib/backdropFxPrefs';
 
 const FX_COOKIE_NAME = 'errl_fx_v1';
 const FORUM_FX_ENABLED_KEY = 'errl_forum_portal_fx';
@@ -127,11 +128,24 @@ export default function PortalBackdrop({ isSignedIn = false }) {
       } catch {
         // ignore
       }
+      try {
+        const forumRaw = window.localStorage.getItem(FORUM_BACKDROP_FX_KEY);
+        if (forumRaw) {
+          const parsed = JSON.parse(forumRaw);
+          if (parsed && typeof parsed === 'object') {
+            setFx({ ...DEFAULT_FX, ...normalizeBackdropFx(parsed) });
+            return true;
+          }
+        }
+      } catch {
+        // fall through to cookie
+      }
       const fromCookie = parseCompactFx(readCookie(FX_COOKIE_NAME));
       if (fromCookie) {
         setFx(fromCookie);
         return true;
       }
+      setFx(DEFAULT_FX);
       return false;
     };
 

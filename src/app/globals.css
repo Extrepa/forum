@@ -16345,6 +16345,236 @@ html[data-avatar-frame-mode="minimal"] .header-avatar-btn {
   min-width: 0;
 }
 
+.errl-studio-head__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.errl-default-dot {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--errl-accent, #34e1ff);
+  box-shadow: 0 0 6px rgba(52, 225, 255, 0.72);
+  margin-left: 5px;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.errl-studio-default-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--errl-muted, #8eb7c7);
+}
+
+.errl-studio-default-legend .errl-default-dot {
+  margin-left: 0;
+}
+
+.errl-studio-divider {
+  height: 1px;
+  background: rgba(22, 58, 74, 0.65);
+  margin: 12px 0;
+}
+
+.errl-studio-presets-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.errl-studio-presets-bar .errl-studio-select {
+  flex: 1 1 auto;
+  height: 32px;
+  font-size: 12px;
+}
+
+.errl-studio-preset-save-form {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px;
+  border-radius: 10px;
+  border: 1px solid rgba(52, 225, 255, 0.28);
+  background: rgba(4, 16, 23, 0.78);
+}
+
+.errl-studio-preset-input {
+  flex: 1 1 auto;
+  height: 30px;
+  font-size: 12px;
+}
+
+.errl-studio-reset-btn--danger {
+  color: #ffb4c2;
+  border-color: rgba(255, 107, 129, 0.4);
+}
+
+.errl-studio-reset-btn--danger:hover {
+  border-color: rgba(255, 107, 129, 0.75);
+  background: rgba(255, 71, 102, 0.16);
+  box-shadow: 0 0 10px rgba(255, 71, 102, 0.2);
+}
+
+/* Flat list-item toggles */
+.errl-studio-list {
+  display: flex;
+  flex-direction: column;
+  border-radius: 11px;
+  border: 1px solid rgba(22, 58, 74, 0.72);
+  background: rgba(4, 16, 23, 0.52);
+  overflow: hidden;
+}
+
+.errl-studio-list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 11px;
+  min-height: 38px;
+  font-size: 12px;
+  color: var(--errl-text, #ecf9ff);
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+
+.errl-studio-list-row + .errl-studio-list-row {
+  border-top: 1px solid rgba(22, 58, 74, 0.52);
+}
+
+.errl-studio-list-row:hover:not(.is-disabled) {
+  background: rgba(13, 51, 68, 0.42);
+}
+
+.errl-studio-list-row.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.errl-studio-list-row__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.errl-studio-list-row__label {
+  font-weight: 600;
+  line-height: 1.25;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.errl-studio-list-row__desc {
+  font-size: 10.5px;
+  color: var(--errl-muted, #8eb7c7);
+  margin-top: 1px;
+}
+
+.errl-studio-list-row .errl-studio-check__input {
+  appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  inline-size: 34px;
+  block-size: 19px;
+  width: 34px;
+  min-width: 34px;
+  height: 19px;
+  min-height: 19px;
+  margin: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(142, 183, 199, 0.55);
+  background: rgba(2, 7, 10, 0.92);
+  cursor: inherit;
+  transition: background 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.errl-studio-field__title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--errl-text, #ecf9ff);
+  opacity: 0.9;
+}
+
+.errl-studio-note {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--errl-muted, #8eb7c7);
+}
+
+.errl-studio-notice {
+  margin-top: 10px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(0, 245, 160, 0.48);
+  background: rgba(0, 245, 160, 0.12);
+  color: #00f5a0;
+  font-size: 12px;
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.errl-studio-notice.is-error {
+  border-color: rgba(255, 107, 107, 0.6);
+  background: rgba(255, 107, 107, 0.1);
+  color: #ff9aa6;
+}
+
+.errl-avatar-opt__title {
+  display: inline-flex;
+  align-items: center;
+}
+
+.errl-border-chip__label {
+  display: inline-flex;
+  align-items: center;
+}
+
+.errl-segmented__pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Compact quick/modal variant (Browse drawer & future paintbrush modal) */
+.errl-studio-quick .errl-studio-section {
+  gap: 8px;
+}
+
+.errl-studio-quick .errl-swatch-btn {
+  padding: 6px 8px;
+  font-size: 11px;
+}
+
+.errl-studio-quick .errl-swatch-circle {
+  width: 16px;
+  height: 16px;
+}
+
+.errl-studio-quick .errl-studio-list-row {
+  padding: 6px 9px;
+  min-height: 34px;
+  font-size: 11.5px;
+}
+
+.errl-studio-quick .errl-studio-presets-bar {
+  flex-wrap: wrap;
+}
+
+.errl-studio-quick .errl-studio-presets-bar .errl-studio-select {
+  min-width: 120px;
+}
+
 .errl-studio-title {
   margin: 0;
   border-bottom: none;
@@ -16658,63 +16888,13 @@ html[data-avatar-frame-mode="minimal"] .header-avatar-btn {
   flex-wrap: wrap;
 }
 
-/* Theme preset example tiles */
-.errl-theme-preset-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 7px;
-}
+/* Theme & Studio helpers */
 
-.errl-theme-preset {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  padding: 7px 8px;
-  border-radius: 11px;
-  border: 1px solid rgba(22, 58, 74, 0.78);
-  background: rgba(7, 27, 37, 0.45);
-  color: var(--errl-text, #ecf9ff);
-  font: inherit;
-  font-size: 11.5px;
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease;
-}
-
-.errl-theme-preset:hover {
-  border-color: rgba(52, 225, 255, 0.45);
-  background: rgba(13, 51, 68, 0.52);
-}
-
-.errl-theme-preset.is-active {
-  border-color: var(--errl-accent, #34e1ff);
-  background: rgba(52, 225, 255, 0.1);
-  box-shadow: 0 0 12px rgba(52, 225, 255, 0.18);
-}
-
-.errl-theme-preset:focus-visible,
 .errl-palette-chip:focus-visible,
 .errl-segmented__pill:focus-visible,
 .errl-border-chip:focus-visible {
   outline: 2px solid var(--errl-accent, #34e1ff);
   outline-offset: 2px;
-}
-
-.errl-theme-preset__swatch {
-  flex-shrink: 0;
-  width: 20px;
-  height: 20px;
-  border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-}
-
-.errl-theme-preset__name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Palette example chips (Border FX / Wave styles) */
@@ -16792,54 +16972,6 @@ html[data-avatar-frame-mode="minimal"] .header-avatar-btn {
   font-weight: 600;
   color: var(--errl-text, #ecf9ff);
   opacity: 0.9;
-}
-
-/* Compact visual intensity buttons inside the Studio */
-.errl-studio-tier-picker .errl-fx-grid {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 7px;
-}
-
-.errl-studio-tier-picker .errl-fx-card {
-  min-height: 58px;
-  padding: 7px 8px;
-  gap: 4px;
-  border-radius: 11px;
-}
-
-.errl-studio-tier-picker .errl-fx-card::after {
-  border-radius: 9px;
-}
-
-.errl-studio-tier-picker .errl-fx-card__top {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-}
-
-.errl-studio-tier-picker .errl-fx-card__name {
-  font-size: 12px;
-}
-
-.errl-studio-tier-picker .errl-fx-card__badge {
-  padding: 1px 6px;
-  font-size: 9px;
-}
-
-.errl-studio-tier-picker .errl-fx-card__preview-label {
-  font-size: 9.5px;
-}
-
-.errl-studio-tier-picker .errl-fx-caption {
-  min-height: 0;
-  margin-top: 6px;
-  padding: 6px 9px;
-  font-size: 10.5px;
-}
-
-.errl-studio-orbit-toggle {
-  flex: 1 1 180px;
-  min-width: 0;
 }
 
 .errl-studio-select {
@@ -17447,18 +17579,16 @@ html[data-ui-color-mode='2'] .errl-studio-preview {
   box-shadow: 0 0 16px color-mix(in srgb, var(--ui-border-color) 24%, transparent);
 }
 
+html[data-ui-color-mode='2'] .errl-default-dot {
+  background: var(--ui-border-color);
+  box-shadow: 0 0 6px var(--ui-border-color);
+}
+
 @media (max-width: 640px) {
   .errl-studio-slider-grid,
   .errl-studio-slider-grid--3,
-  .errl-studio-check-grid--3,
-  .errl-theme-preset-grid {
+  .errl-studio-check-grid--3 {
     grid-template-columns: 1fr;
-  }
-  .errl-theme-preset-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .errl-studio-tier-picker .errl-fx-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .errl-studio-preview__chips {
     justify-content: flex-start;

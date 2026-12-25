@@ -26,18 +26,18 @@ export const FX_INTENSITY_TIERS = [
     id: 'ambient',
     label: 'Ambient',
     speedTag: 'Balanced',
-    desc: 'Cosmic backdrop, rising bubbles, orbiting header Errl/Avatar & Diffraction borders.',
+    desc: 'Cosmic backdrop, rising bubbles, and orbiting header Errl/Avatar with no border FX.',
     portalBackdrop: true,
-    borderFx: 'diffraction',
+    borderFx: 'off',
     headerSnake: true,
   },
   {
     id: 'pulse',
     label: 'Pulse',
     speedTag: 'Lively',
-    desc: 'Backdrop + orbiting header + lively Gradient Jumper borders.',
+    desc: 'Backdrop + orbiting header + Diffraction rainbow borders.',
     portalBackdrop: true,
-    borderFx: 'jumper',
+    borderFx: 'diffraction',
     headerSnake: true,
   },
   {
@@ -55,12 +55,12 @@ export function detectCurrentIntensityTier() {
   if (typeof window === 'undefined') return 'ambient';
   try {
     const portalFx = window.localStorage.getItem(FORUM_PORTAL_FX_KEY) !== '0';
-    const borderFx = window.localStorage.getItem(FORUM_BORDER_FX_KEY) || 'diffraction';
+    const borderFx = window.localStorage.getItem(FORUM_BORDER_FX_KEY) || 'off';
     const headerSnake = readHeaderSnakeEnabled();
 
     if (!portalFx && borderFx === 'off' && !headerSnake) return 'still';
-    if (portalFx && borderFx === 'diffraction' && headerSnake) return 'ambient';
-    if (portalFx && borderFx === 'jumper' && headerSnake) return 'pulse';
+    if (portalFx && borderFx === 'off' && headerSnake) return 'ambient';
+    if (portalFx && borderFx === 'diffraction' && headerSnake) return 'pulse';
     if (portalFx && borderFx === 'snake-css' && headerSnake) return 'overdrive';
     return 'custom';
   } catch {

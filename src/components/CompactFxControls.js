@@ -80,7 +80,11 @@ const COLOR_THEME_OPTIONS = [
   { value: 2, label: 'Neon', swatch: 'neon' },
 ];
 
-export function ThemeSwatches({ value, onSelect, ariaLabel = 'Color theme' }) {
+export function DefaultDot({ label = 'Default' }) {
+  return <span className="errl-default-dot" title={label} aria-label={label} />;
+}
+
+export function ThemeSwatches({ value, onSelect, defaultValue = 0, ariaLabel = 'Color theme' }) {
   return (
     <div className="errl-settings-compact">
       <div className="errl-swatch-row" role="radiogroup" aria-label={ariaLabel}>
@@ -92,10 +96,12 @@ export function ThemeSwatches({ value, onSelect, ariaLabel = 'Color theme' }) {
             data-theme-opt={option.value}
             role="radio"
             aria-checked={value === option.value}
+            title={option.value === defaultValue ? `${option.label} (Default)` : option.label}
             onClick={() => onSelect(option.value)}
           >
             <span className={`errl-swatch-circle errl-swatch-circle--${option.swatch}`} aria-hidden="true" />
             <span>{option.label}</span>
+            {option.value === defaultValue ? <DefaultDot /> : null}
           </button>
         ))}
       </div>
@@ -112,6 +118,7 @@ const AVATAR_OPTIONS = [
 export function AvatarFramePicker({
   value,
   onSelect,
+  defaultValue = 'glow',
   avatarSrc = null,
   username = null,
   usernameColorIndex = undefined,
@@ -128,7 +135,7 @@ export function AvatarFramePicker({
             data-avatar-style={option.value}
             role="radio"
             aria-checked={value === option.value}
-            title={option.sublabel}
+            title={option.value === defaultValue ? `${option.sublabel} (Default)` : option.sublabel}
             onClick={() => onSelect(option.value)}
           >
             <span className={`errl-avatar-preview ${option.preview}`} aria-hidden="true">
@@ -145,7 +152,10 @@ export function AvatarFramePicker({
               )}
             </span>
             <span className="errl-avatar-opt__text">
-              <strong>{option.label}</strong>
+              <strong className="errl-avatar-opt__title">
+                {option.label}
+                {option.value === defaultValue ? <DefaultDot /> : null}
+              </strong>
               {username ? (
                 <span className="errl-avatar-opt__user">
                   <Username
@@ -233,25 +243,29 @@ export function PaletteChips({ options, value, onSelect, ariaLabel = 'Palette', 
   );
 }
 
-export function SegmentedPills({ options, value, onSelect, ariaLabel, disabled = false }) {
+export function SegmentedPills({ options, value, onSelect, defaultValue, ariaLabel, disabled = false }) {
   return (
     <div className="errl-settings-compact">
       <div className="errl-segmented" role="radiogroup" aria-label={ariaLabel}>
-        {options.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            className={`errl-segmented__pill${value === option.value ? ' is-active' : ''}`}
-            role="radio"
-            aria-checked={value === option.value}
-            aria-label={option.title || option.label}
-            title={option.title || undefined}
-            disabled={disabled}
-            onClick={() => onSelect(option.value)}
-          >
-            {option.label}
-          </button>
-        ))}
+        {options.map((option) => {
+          const isDef = defaultValue !== undefined && option.value === defaultValue;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              className={`errl-segmented__pill${value === option.value ? ' is-active' : ''}`}
+              role="radio"
+              aria-checked={value === option.value}
+              aria-label={option.title || option.label}
+              title={isDef ? `${option.title || option.label} (Default)` : (option.title || undefined)}
+              disabled={disabled}
+              onClick={() => onSelect(option.value)}
+            >
+              <span>{option.label}</span>
+              {isDef ? <DefaultDot /> : null}
+            </button>
+          );
+        })}
       </div>
     </div>
   );
@@ -281,25 +295,31 @@ export function ToggleChip({ dataToggle, title, description, stateLabel, on, onT
   );
 }
 
-export function BorderFxChips({ value, options, onSelect, ariaLabel = 'Border FX options' }) {
+export function BorderFxChips({ value, options, onSelect, defaultValue = 'off', ariaLabel = 'Border FX options' }) {
   return (
     <div className="errl-settings-compact">
       <div className="errl-border-chip-row" role="radiogroup" aria-label={ariaLabel}>
-        {options.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            className={`errl-border-chip${value === option.value ? ' is-active' : ''}`}
-            data-border={option.value}
-            role="radio"
-            aria-checked={value === option.value}
-            title={`${option.label} border`}
-            onClick={() => onSelect(option.value)}
-          >
-            <span className="errl-border-chip__preview" aria-hidden="true" />
-            <span className="errl-border-chip__label">{option.label}</span>
-          </button>
-        ))}
+        {options.map((option) => {
+          const isDef = defaultValue !== undefined && option.value === defaultValue;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              className={`errl-border-chip${value === option.value ? ' is-active' : ''}`}
+              data-border={option.value}
+              role="radio"
+              aria-checked={value === option.value}
+              title={isDef ? `${option.label} border (Default)` : `${option.label} border`}
+              onClick={() => onSelect(option.value)}
+            >
+              <span className="errl-border-chip__preview" aria-hidden="true" />
+              <span className="errl-border-chip__label">
+                {option.label}
+                {isDef ? <DefaultDot /> : null}
+              </span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );
@@ -462,6 +482,40 @@ export function StudioCheckbox({
         <span className="errl-studio-check__label">{label}</span>
         {description ? <span className="errl-studio-check__desc">{description}</span> : null}
       </span>
+    </label>
+  );
+}
+
+export function StudioToggleRow({
+  id,
+  label,
+  description,
+  checked,
+  onChange,
+  disabled = false,
+  isDefault = false,
+}) {
+  return (
+    <label
+      htmlFor={id}
+      className={`errl-studio-list-row${checked ? ' is-checked' : ''}${disabled ? ' is-disabled' : ''}`}
+    >
+      <span className="errl-studio-list-row__text">
+        <span className="errl-studio-list-row__label">
+          {label}
+          {isDefault ? <DefaultDot /> : null}
+        </span>
+        {description ? <span className="errl-studio-list-row__desc">{description}</span> : null}
+      </span>
+      <input
+        id={id}
+        type="checkbox"
+        role="switch"
+        className="errl-studio-check__input"
+        checked={Boolean(checked)}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+      />
     </label>
   );
 }
