@@ -180,3 +180,19 @@ export function assignUniqueColorsForPage(usernames, preferredColors = new Map()
   return colorMap;
 }
 
+export const USERNAME_COLOR_PALETTE = [
+  '#34E1FF',
+  '#FF34F5',
+  '#FFFF00',
+  '#00FF41',
+  '#FF6B00',
+  '#B026FF',
+  '#00D9FF',
+  '#CCFF00',
+];
+
+export function getUsernameColorHex(name, preferredColorIndex = null) {
+  const idx = getStableUsernameColorIndex(name, preferredColorIndex);
+  return USERNAME_COLOR_PALETTE[idx] || USERNAME_COLOR_PALETTE[0];
+}
+
