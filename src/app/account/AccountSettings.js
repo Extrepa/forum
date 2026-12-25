@@ -5,8 +5,11 @@ import { useRouter } from 'next/navigation';
 import { useUiPrefs } from '../../components/UiPrefsProvider';
 import { useBoomboxPrefs } from '../../components/BoomboxPrefsProvider';
 import {
+  BORDER_FX_EVENT,
   DEFAULT_BORDER_FX_OPTS,
   DIFFRACTION_PALETTES,
+  FORUM_BORDER_FX_KEY,
+  FORUM_HEADER_SNAKE_KEY,
   readBorderFxOpts,
   saveBorderFxOpts,
 } from '../../components/ForumBorderFxHost';
@@ -31,6 +34,15 @@ import {
   FX_INTENSITY_TIERS,
   applyIntensityTier,
 } from '../../lib/fxIntensityPresets';
+import {
+  AvatarFramePicker,
+  BoomboxEqIcon,
+  FxAccordionItem,
+  FxTierPicker,
+  SegmentedPills,
+  ThemeSwatches,
+  ToggleChip,
+} from '../../components/CompactFxControls';
 
 /* ---------------------------------------------
    UTILITIES
@@ -711,14 +723,27 @@ export default function AccountSettings({ user: initialUser }) {
   const [borderFxMode, setBorderFxMode] = useState('off');
   const [headerSnakeEnabled, setHeaderSnakeEnabled] = useState(false);
   const [borderFxOpts, setBorderFxOpts] = useState(DEFAULT_BORDER_FX_OPTS);
+  const [expandedBorderMode, setExpandedBorderMode] = useState(null);
+  const [snakeTuneOpen, setSnakeTuneOpen] = useState(false);
 
   useEffect(() => {
-    try {
-      setPortalFxEnabled(window.localStorage.getItem('errl_forum_portal_fx') !== '0');
-      setBorderFxMode(window.localStorage.getItem('errl_forum_border_fx') || 'off');
-      setHeaderSnakeEnabled(window.localStorage.getItem('errl_forum_header_snake') === '1');
-      setBorderFxOpts(readBorderFxOpts());
-    } catch (_) {}
+    const syncFxPrefs = () => {
+      try {
+        setPortalFxEnabled(window.localStorage.getItem('errl_forum_portal_fx') !== '0');
+        setBorderFxMode(window.localStorage.getItem(FORUM_BORDER_FX_KEY) || 'off');
+        setHeaderSnakeEnabled(window.localStorage.getItem(FORUM_HEADER_SNAKE_KEY) === '1');
+        setBorderFxOpts(readBorderFxOpts());
+      } catch (_) {}
+    };
+    syncFxPrefs();
+    window.addEventListener(BORDER_FX_EVENT, syncFxPrefs);
+    window.addEventListener('errl:fx-changed', syncFxPrefs);
+    window.addEventListener('storage', syncFxPrefs);
+    return () => {
+      window.removeEventListener(BORDER_FX_EVENT, syncFxPrefs);
+      window.removeEventListener('errl:fx-changed', syncFxPrefs);
+      window.removeEventListener('storage', syncFxPrefs);
+    };
   }, []);
 
   const patchBorderFxOpts = (patch) => {
@@ -919,6 +944,101 @@ export default function AccountSettings({ user: initialUser }) {
     } catch (_) {}
   };
 
+  /* --- Compact FX adapter: presentation controls call these, which keep
+         the existing handlers, storage keys, events, and API payloads. --- */
+
+  const handleFxTier = (tier) => {
+    applyIntensityTier(tier.id);
+    setPortalFxEnabled(tier.portalBackdrop);
+    setBorderFxMode(tier.borderFx);
+    setHeaderSnakeEnabled(tier.headerSnake);
+    if (tier.borderFx === 'off') {
+      setExpandedBorderMode(null);
+    } else if (expandedBorderMode && expandedBorderMode !== tier.borderFx) {
+      setExpandedBorderMode(tier.borderFx);
+    }
+    if (!tier.headerSnake) {
+      setSnakeTuneOpen(false);
+    }
+  };
+
+  const handleColorTheme = (mode) => {
+    const payload = { colorTheme: mode };
+    if (mode === 2 && !(uiBorderColor && /^#[0-9A-Fa-f]{6}$/.test(uiBorderColor))) {
+      payload.borderColor = '#34e1ff';
+    }
+    handleSaveSiteUi(payload);
+  };
+
+  const handleNeonColor = (hex) => {
+    setCustomNeonHexInput(hex);
+    setUiBorderColor(hex);
+    handleSaveSiteUi({ borderColor: hex });
+  };
+
+  const handleNeonHexBlur = () => {
+    const v = customNeonHexInput.trim();
+    const withHash = v.startsWith('#') ? v : v ? '#' + v : '';
+    const normalized = /^#[0-9A-Fa-f]{6}$/.test(withHash) ? withHash : (uiBorderColor && /^#[0-9A-Fa-f]{6}$/.test(uiBorderColor) ? uiBorderColor : '#34e1ff');
+    setCustomNeonHexInput(normalized);
+    if (normalized !== (uiBorderColor || '#34e1ff')) {
+      setUiBorderColor(normalized);
+      handleSaveSiteUi({ borderColor: normalized });
+    }
+  };
+
+  const handlePortalFx = (next) => {
+    setPortalFxEnabled(next);
+    try {
+      window.localStorage.setItem('errl_forum_portal_fx', next ? '1' : '0');
+      window.dispatchEvent(new Event('errl:fx-changed'));
+    } catch (_) {}
+  };
+
+  const handleBorderFxMode = (next) => {
+    if (next === 'off') {
+      setBorderFxMode('off');
+      setExpandedBorderMode(null);
+      try {
+        window.localStorage.setItem(FORUM_BORDER_FX_KEY, 'off');
+        window.dispatchEvent(new Event(BORDER_FX_EVENT));
+      } catch (_) {}
+      return;
+    }
+
+    if (next === borderFxMode) {
+      setExpandedBorderMode((prev) => (prev === next ? null : next));
+      return;
+    }
+
+    setBorderFxMode(next);
+    setExpandedBorderMode(next);
+    try {
+      window.localStorage.setItem(FORUM_BORDER_FX_KEY, next);
+      window.dispatchEvent(new Event(BORDER_FX_EVENT));
+    } catch (_) {}
+  };
+
+  const handleHeaderSnake = (next) => {
+    setHeaderSnakeEnabled(next);
+    setSnakeTuneOpen(next);
+    try {
+      window.localStorage.setItem(FORUM_HEADER_SNAKE_KEY, next ? '1' : '0');
+      window.dispatchEvent(new Event(BORDER_FX_EVENT));
+    } catch (_) {}
+  };
+
+  const activeTier =
+    !portalFxEnabled && borderFxMode === 'off' && !headerSnakeEnabled
+      ? 'still'
+      : portalFxEnabled && borderFxMode === 'off' && !headerSnakeEnabled
+        ? 'ambient'
+        : portalFxEnabled && borderFxMode === 'diffraction' && !headerSnakeEnabled
+          ? 'pulse'
+          : portalFxEnabled && borderFxMode === 'snake-css' && headerSnakeEnabled
+            ? 'overdrive'
+            : 'custom';
+
   /* --- RENDER HELPERS --- */
   
   if (!user) return <div className="muted">Loading account...</div>;
@@ -1042,177 +1162,90 @@ export default function AccountSettings({ user: initialUser }) {
             subtitle="Compact settings."
           >
             <div className="stack" style={{ gap: '0' }}>
-              <div className="muted" style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em', marginTop: '4px', marginBottom: '4px' }}>Site behavior</div>
-                <Row 
-                  label="Default landing page" 
-                right={
-                    <select 
-                      className="account-native-select"
-                      value={siteUi.defaultLandingPage}
-                      onChange={(e) => handleSaveSiteUi({ defaultLandingPage: e.target.value })}
-                    >
-                    {["feed", "home"].map(opt => <option key={opt} value={opt}>{opt.charAt(0).toUpperCase() + opt.slice(1)}</option>)}
-                  </select>
-                }
-              />
-              <Row 
-                label="Lore mode" 
-                description="Swap plain microcopy for Errl-flavored text."
-                right={
-                  <input 
-                    type="checkbox" 
-                    checked={siteUi.loreMode} 
-                    onChange={(e) => handleSaveSiteUi({ loreMode: e.target.checked })}
-                    disabled={process.env.NEXT_PUBLIC_ERRL_USE_LORE === 'true'}
+              <div className="errl-settings-group">
+                <h4 className="errl-settings-label">Site behavior</h4>
+                <div className="errl-settings-field">
+                  <span className="errl-settings-field__title">Default landing page</span>
+                  <SegmentedPills
+                    ariaLabel="Default landing page"
+                    options={[
+                      { value: 'feed', label: 'Feed' },
+                      { value: 'home', label: 'Home' },
+                    ]}
+                    value={siteUi.defaultLandingPage}
+                    onSelect={(value) => handleSaveSiteUi({ defaultLandingPage: value })}
                   />
-                }
-              />
+                </div>
+                <ToggleChip
+                  dataToggle="lore"
+                  title="Lore mode"
+                  description="Swap plain microcopy for Errl-flavored text."
+                  on={siteUi.loreMode}
+                  disabled={process.env.NEXT_PUBLIC_ERRL_USE_LORE === 'true'}
+                  onToggle={(next) => handleSaveSiteUi({ loreMode: next })}
+                  icon="✦"
+                />
+              </div>
               
               <Divider />
               
-              <div className="muted" style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em', marginTop: '4px', marginBottom: '4px' }}>UI</div>
-                <Row 
-                  label="Color theme" 
-                right={
-                    <select 
-                      className="account-native-select"
-                      value={siteUi.colorTheme}
-                      onChange={(e) => {
-                      const mode = parseInt(e.target.value);
-                      const payload = { colorTheme: mode };
-                      if (mode === 2 && !(uiBorderColor && /^#[0-9A-Fa-f]{6}$/.test(uiBorderColor))) {
-                        payload.borderColor = '#34e1ff';
-                      }
-                      handleSaveSiteUi(payload);
-                    }}
-                    >
-                    <option value="0">Rainbow (Default)</option>
-                    <option value="1">Black & White</option>
-                    <option value="2">Custom Neon</option>
-                  </select>
-                }
-              />
-              {siteUi.colorTheme === 2 && (
-                <Row
-                  label="Neon color"
-                  description="Border and glow color for Custom Neon theme."
-                  right={
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div className="errl-settings-group">
+                <h4 className="errl-settings-label">UI</h4>
+                <div className="errl-settings-field">
+                  <span className="errl-settings-field__title">Color theme</span>
+                  <ThemeSwatches value={siteUi.colorTheme} onSelect={handleColorTheme} />
+                </div>
+                {siteUi.colorTheme === 2 && (
+                  <div className="errl-settings-field">
+                    <span className="errl-settings-field__title">Neon color</span>
+                    <span className="errl-settings-field__desc">Border and glow color for Custom Neon theme.</span>
+                    <div className="errl-neon-picker">
                       <input
                         type="color"
+                        className="errl-neon-picker__color"
                         value={(uiBorderColor && /^#[0-9A-Fa-f]{6}$/.test(uiBorderColor)) ? uiBorderColor : '#34e1ff'}
-                        onChange={(e) => {
-                          const hex = e.target.value;
-                          setCustomNeonHexInput(hex);
-                          setUiBorderColor(hex);
-                          handleSaveSiteUi({ borderColor: hex });
-                        }}
-                        style={{
-                          padding: 0,
-                          width: 32,
-                          height: 32,
-                          border: '1px solid rgba(255,255,255,0.2)',
-                          borderRadius: 6,
-                          background: 'transparent',
-                          cursor: 'pointer'
-                        }}
+                        onChange={(e) => handleNeonColor(e.target.value)}
                         title="Pick neon color"
                       />
                       <input
                         type="text"
+                        className="errl-neon-picker__hex"
                         value={customNeonHexInput}
                         onChange={(e) => setCustomNeonHexInput(e.target.value)}
-                        onBlur={() => {
-                          const v = customNeonHexInput.trim();
-                          const withHash = v.startsWith('#') ? v : v ? '#' + v : '';
-                          const normalized = /^#[0-9A-Fa-f]{6}$/.test(withHash) ? withHash : (uiBorderColor && /^#[0-9A-Fa-f]{6}$/.test(uiBorderColor) ? uiBorderColor : '#34e1ff');
-                          setCustomNeonHexInput(normalized);
-                          if (normalized !== (uiBorderColor || '#34e1ff')) {
-                            setUiBorderColor(normalized);
-                            handleSaveSiteUi({ borderColor: normalized });
-                          }
-                        }}
+                        onBlur={handleNeonHexBlur}
                         placeholder="#34e1ff"
-                        style={{
-                          padding: '4px 8px',
-                          width: 80,
-                          fontSize: 12,
-                          minHeight: 0,
-                          borderRadius: 6,
-                          border: '1px solid rgba(255,255,255,0.25)',
-                          background: 'rgba(255,255,255,0.05)',
-                          color: 'inherit'
-                        }}
                       />
                     </div>
-                  }
+                  </div>
+                )}
+                <ToggleChip
+                  dataToggle="invert"
+                  title="Invert colors"
+                  on={siteUi.invertColors}
+                  onToggle={(next) => handleSaveSiteUi({ invertColors: next })}
+                  icon="◐"
                 />
-              )}
-              <Row 
-                label="Invert colors" 
-                right={
-                  <input 
-                    type="checkbox" 
-                    checked={siteUi.invertColors} 
-                    onChange={(e) => handleSaveSiteUi({ invertColors: e.target.checked })}
-                  />
-                }
-              />
-              <Row
-                label="Avatar border style"
-                description="Control whether custom Errl avatars use a circular ring or float unclipped with soft glow like the mini profile."
-                right={
-                  <select
-                    className="account-native-select"
-                    value={avatarFrameMode || 'ring'}
-                    onChange={(e) => setAvatarFrameMode(e.target.value)}
-                  >
-                    <option value="ring">Ring (Default)</option>
-                    <option value="glow">Soft Glow (Unclipped)</option>
-                    <option value="minimal">Minimal (Borderless)</option>
-                  </select>
-                }
-              />
-              <Row
-                label="Portal backdrop &amp; rising bubbles"
-                description="Mirror your Errl Portal cosmic backdrop and Fresnel bubble FX on the Forum."
-                right={
-                  <input
-                    type="checkbox"
-                    checked={portalFxEnabled}
-                    onChange={(e) => {
-                      const next = e.target.checked;
-                      setPortalFxEnabled(next);
-                      try {
-                        window.localStorage.setItem('errl_forum_portal_fx', next ? '1' : '0');
-                        window.dispatchEvent(new Event('errl:fx-changed'));
-                      } catch (_) {}
-                    }}
-                  />
-                }
-              />
-              <Row
-                label="Theme Lab"
-                description="Preview Rainbow, Mono, Custom Neon, and Background FX live before applying."
-                right={
-                  <a
-                    href="https://errl.wtf/fx/hue-examples.html"
-                    className="secondary-button"
-                    style={{
-                      display: 'inline-block',
-                      padding: '6px 12px',
-                      borderRadius: '999px',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      textDecoration: 'none',
-                      border: '1px solid rgba(52, 225, 255, 0.45)',
-                      color: '#eaf4ff'
-                    }}
-                  >
+                <div className="errl-settings-field">
+                  <span className="errl-settings-field__title">Avatar border style</span>
+                  <span className="errl-settings-field__desc">Control whether custom Errl avatars use a circular ring or float unclipped with soft glow like the mini profile.</span>
+                  <AvatarFramePicker value={avatarFrameMode || 'ring'} onSelect={setAvatarFrameMode} />
+                </div>
+                <ToggleChip
+                  dataToggle="bubbles"
+                  title="Portal backdrop &amp; rising bubbles"
+                  description="Mirror your Errl Portal cosmic backdrop and Fresnel bubble FX on the Forum."
+                  on={portalFxEnabled}
+                  onToggle={handlePortalFx}
+                  icon="°"
+                />
+                <div className="errl-settings-field">
+                  <span className="errl-settings-field__title">Theme Lab</span>
+                  <span className="errl-settings-field__desc">Preview Rainbow, Mono, Custom Neon, and Background FX live before applying.</span>
+                  <a href="https://errl.wtf/fx/hue-examples.html" className="errl-settings-theme-lab">
                     Open Theme Lab ↗
                   </a>
-                }
-              />
+                </div>
+              </div>
             </div>
           </SettingsCard>
 
@@ -1221,234 +1254,38 @@ export default function AccountSettings({ user: initialUser }) {
             subtitle="Choose how fast or lively Forum FX run, then fine-tune individual experiments below."
           >
             <div className="stack" style={{ gap: '0' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))', gap: '8px', padding: '4px 0 12px' }}>
-                {FX_INTENSITY_TIERS.map((tier) => {
-                  const activeTier =
-                    !portalFxEnabled && borderFxMode === 'off' && !headerSnakeEnabled
-                      ? 'still'
-                      : portalFxEnabled && borderFxMode === 'off' && !headerSnakeEnabled
-                        ? 'ambient'
-                        : portalFxEnabled && borderFxMode === 'diffraction' && !headerSnakeEnabled
-                          ? 'pulse'
-                          : portalFxEnabled && borderFxMode === 'snake-css' && headerSnakeEnabled
-                            ? 'overdrive'
-                            : 'custom';
-                  const isActive = activeTier === tier.id;
-                  return (
-                    <button
-                      key={tier.id}
-                      type="button"
-                      onClick={() => {
-                        applyIntensityTier(tier.id);
-                        setPortalFxEnabled(tier.portalBackdrop);
-                        setBorderFxMode(tier.borderFx);
-                        setHeaderSnakeEnabled(tier.headerSnake);
-                      }}
-                      style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'flex-start',
-                        gap: '3px',
-                        padding: '10px 11px',
-                        borderRadius: '10px',
-                        border: `1px solid ${isActive ? 'var(--accent, #34e1ff)' : 'rgba(255,255,255,0.14)'}`,
-                        background: isActive ? 'rgba(52, 225, 255, 0.14)' : 'rgba(255,255,255,0.03)',
-                        color: 'var(--ink)',
-                        textAlign: 'left',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: '6px' }}>
-                        <strong style={{ fontSize: '13px', color: isActive ? '#ffffff' : 'var(--ink)' }}>{tier.label}</strong>
-                        <span style={{ fontSize: '10px', padding: '1px 6px', borderRadius: '999px', background: 'rgba(52, 225, 255, 0.14)', color: '#9af4ff', fontWeight: 600 }}>{tier.speedTag}</span>
-                      </span>
-                      <span style={{ fontSize: '11px', lineHeight: 1.35, color: 'var(--muted)' }}>{tier.desc}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              <Divider />
-              <Row 
-                label="Errl Boombox" 
-                description="Draggable music player for YouTube, SoundCloud, and Spotify links. Off by default. Includes an optional Audio Wave border."
-                right={
-                  <input 
-                    type="checkbox" 
-                    checked={boomboxEnabled} 
-                    onChange={(e) => setBoomboxEnabled(e.target.checked)}
-                  />
-                }
+              <FxTierPicker
+                tiers={FX_INTENSITY_TIERS}
+                activeId={activeTier === 'custom' ? null : activeTier}
+                onSelect={handleFxTier}
               />
               <Divider />
-              <Row
-                label="Experimental border FX"
-                description="Opt-in animated borders for main Forum cards and header (feed rows stay calm for smooth scrolling)."
-                right={
-                  <select
-                    className="account-native-select"
-                    value={borderFxMode}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      setBorderFxMode(next);
-                      try {
-                        window.localStorage.setItem('errl_forum_border_fx', next);
-                        window.dispatchEvent(new Event('errl:border-fx-changed'));
-                      } catch (_) {}
-                    }}
-                  >
-                    <option value="off">Off (Default)</option>
-                    <option value="diffraction">Diffraction</option>
-                    <option value="jumper">Gradient Jumper</option>
-                    <option value="static">Static Noise</option>
-                    <option value="snake-css">Neon Snake (CSS)</option>
-                  </select>
-                }
-              />
-              {borderFxMode !== 'off' && (
-                <details className="border-fx-tune">
-                  <summary>Tune {borderFxMode === 'diffraction' ? 'Diffraction' : borderFxMode === 'jumper' ? 'Gradient Jumper' : borderFxMode === 'static' ? 'Static Noise' : 'Neon Snake'} controls</summary>
-                  <div className="border-fx-tune__body">
-                    {borderFxMode === 'diffraction' && (
-                      <>
-                        <label className="border-fx-tune__row">
-                          <span>Palette</span>
-                          <select className="account-native-select" value={borderFxOpts.diffPalette} onChange={(e) => patchBorderFxOpts({ diffPalette: Number(e.target.value) })}>
-                            {DIFFRACTION_PALETTES.map((p) => (
-                              <option key={p.id} value={p.id}>{p.name}</option>
-                            ))}
-                          </select>
-                        </label>
-                        <label className="border-fx-tune__row">
-                          <span>Width</span>
-                          <input type="range" min="1" max="8" step="1" value={borderFxOpts.diffWidth} onChange={(e) => patchBorderFxOpts({ diffWidth: Number(e.target.value) })} />
-                          <span className="border-fx-tune__val">{borderFxOpts.diffWidth}px</span>
-                        </label>
-                        <label className="border-fx-tune__row">
-                          <span>Speed</span>
-                          <input type="range" min="0.5" max="10" step="0.5" value={borderFxOpts.diffSpeed} onChange={(e) => patchBorderFxOpts({ diffSpeed: Number(e.target.value) })} />
-                          <span className="border-fx-tune__val">{borderFxOpts.diffSpeed}</span>
-                        </label>
-                        <label className="border-fx-tune__row"><span>Mirror stops</span><input type="checkbox" checked={borderFxOpts.diffMirror} onChange={(e) => patchBorderFxOpts({ diffMirror: e.target.checked })} /></label>
-                        <label className="border-fx-tune__row"><span>Diffract contrast</span><input type="checkbox" checked={borderFxOpts.diffDiffract} onChange={(e) => patchBorderFxOpts({ diffDiffract: e.target.checked })} /></label>
-                        <label className="border-fx-tune__row"><span>Reverse spin</span><input type="checkbox" checked={borderFxOpts.diffReverse} onChange={(e) => patchBorderFxOpts({ diffReverse: e.target.checked })} /></label>
-                      </>
-                    )}
-                    {borderFxMode === 'jumper' && (
-                      <>
-                        <label className="border-fx-tune__row">
-                          <span>Palette</span>
-                          <select className="account-native-select" value={borderFxOpts.jumpPalette} onChange={(e) => patchBorderFxOpts({ jumpPalette: e.target.value })}>
-                            <option value="rainbow">Rainbow</option>
-                            <option value="cool">Cool</option>
-                            <option value="warm">Warm</option>
-                            <option value="cyber">Cyber</option>
-                          </select>
-                        </label>
-                        <label className="border-fx-tune__row">
-                          <span>Width</span>
-                          <input type="range" min="1" max="8" step="1" value={borderFxOpts.jumpWidth} onChange={(e) => patchBorderFxOpts({ jumpWidth: Number(e.target.value) })} />
-                          <span className="border-fx-tune__val">{borderFxOpts.jumpWidth}px</span>
-                        </label>
-                        <label className="border-fx-tune__row">
-                          <span>Spin Speed</span>
-                          <input type="range" min="0.5" max="10" step="0.5" value={borderFxOpts.jumpSpeed} onChange={(e) => patchBorderFxOpts({ jumpSpeed: Number(e.target.value) })} />
-                          <span className="border-fx-tune__val">{borderFxOpts.jumpSpeed}</span>
-                        </label>
-                        <label className="border-fx-tune__row"><span>Quantum Jump</span><input type="checkbox" checked={borderFxOpts.jumpEnabled} onChange={(e) => patchBorderFxOpts({ jumpEnabled: e.target.checked })} /></label>
-                        {borderFxOpts.jumpEnabled && (
-                          <label className="border-fx-tune__row">
-                            <span>Jump Timer</span>
-                            <input type="range" min="1" max="20" step="0.5" value={borderFxOpts.jumpIntervalSec} onChange={(e) => patchBorderFxOpts({ jumpIntervalSec: Number(e.target.value) })} />
-                            <span className="border-fx-tune__val">{borderFxOpts.jumpIntervalSec}s</span>
-                          </label>
-                        )}
-                        <label className="border-fx-tune__row"><span>Mirror</span><input type="checkbox" checked={borderFxOpts.jumpMirror} onChange={(e) => patchBorderFxOpts({ jumpMirror: e.target.checked })} /></label>
-                        <label className="border-fx-tune__row"><span>Repeating Conic</span><input type="checkbox" checked={borderFxOpts.jumpDiffract} onChange={(e) => patchBorderFxOpts({ jumpDiffract: e.target.checked })} /></label>
-                      </>
-                    )}
-                    {borderFxMode === 'static' && (
-                      <>
-                        <label className="border-fx-tune__row">
-                          <span>Target</span>
-                          <select className="account-native-select" value={borderFxOpts.staticTarget || 'border'} onChange={(e) => patchBorderFxOpts({ staticTarget: e.target.value })}>
-                            <option value="border">Border only</option>
-                            <option value="header">Header only</option>
-                            <option value="border-crt">Border + Subtle CRT</option>
-                          </select>
-                        </label>
-                        <label className="border-fx-tune__row">
-                          <span>Density</span>
-                          <input type="range" min="0.15" max="0.95" step="0.05" value={borderFxOpts.staticFreq} onChange={(e) => patchBorderFxOpts({ staticFreq: Number(e.target.value) })} />
-                          <span className="border-fx-tune__val">{borderFxOpts.staticFreq}</span>
-                        </label>
-                        <label className="border-fx-tune__row">
-                          <span>Thickness</span>
-                          <input type="range" min="1" max="6" step="1" value={borderFxOpts.staticWidth} onChange={(e) => patchBorderFxOpts({ staticWidth: Number(e.target.value) })} />
-                          <span className="border-fx-tune__val">{borderFxOpts.staticWidth}px</span>
-                        </label>
-                        <label className="border-fx-tune__row">
-                          <span>Brightness</span>
-                          <input type="range" min="0.5" max="2.2" step="0.1" value={borderFxOpts.staticBrightness} onChange={(e) => patchBorderFxOpts({ staticBrightness: Number(e.target.value) })} />
-                          <span className="border-fx-tune__val">{borderFxOpts.staticBrightness}</span>
-                        </label>
-                        <label className="border-fx-tune__row"><span>Monochrome</span><input type="checkbox" checked={borderFxOpts.staticMono} onChange={(e) => patchBorderFxOpts({ staticMono: e.target.checked })} /></label>
-                        {!borderFxOpts.staticMono && (
-                          <label className="border-fx-tune__row">
-                            <span>Tint</span>
-                            <input type="color" value={borderFxOpts.staticColor} onChange={(e) => patchBorderFxOpts({ staticColor: e.target.value })} style={{ width: 28, height: 24, padding: 0, border: '1px solid rgba(255,255,255,0.2)', borderRadius: 4, background: 'transparent' }} />
-                          </label>
-                        )}
-                        <label className="border-fx-tune__row"><span>Animate grain</span><input type="checkbox" checked={borderFxOpts.staticAnimated} onChange={(e) => patchBorderFxOpts({ staticAnimated: e.target.checked })} /></label>
-                        {borderFxOpts.staticAnimated && (
-                          <label className="border-fx-tune__row">
-                            <span>Anim Speed</span>
-                            <input type="range" min="0" max="100" step="5" value={borderFxOpts.staticAnimSpeed} onChange={(e) => patchBorderFxOpts({ staticAnimSpeed: Number(e.target.value) })} />
-                            <span className="border-fx-tune__val">{borderFxOpts.staticAnimSpeed}</span>
-                          </label>
-                        )}
-                      </>
-                    )}
-                    {borderFxMode === 'snake-css' && (
-                      <>
-                        <label className="border-fx-tune__row">
-                          <span>Thickness</span>
-                          <input type="range" min="1" max="8" step="1" value={borderFxOpts.cssSnakeWidth} onChange={(e) => patchBorderFxOpts({ cssSnakeWidth: Number(e.target.value) })} />
-                          <span className="border-fx-tune__val">{borderFxOpts.cssSnakeWidth}px</span>
-                        </label>
-                        <label className="border-fx-tune__row">
-                          <span>Speed</span>
-                          <input type="range" min="0.5" max="8" step="0.5" value={borderFxOpts.cssSnakeSpeed} onChange={(e) => patchBorderFxOpts({ cssSnakeSpeed: Number(e.target.value) })} />
-                          <span className="border-fx-tune__val">{borderFxOpts.cssSnakeSpeed}</span>
-                        </label>
-                        <label className="border-fx-tune__row"><span>Reverse</span><input type="checkbox" checked={borderFxOpts.cssSnakeReverse} onChange={(e) => patchBorderFxOpts({ cssSnakeReverse: e.target.checked })} /></label>
-                      </>
-                    )}
-                  </div>
-                </details>
-              )}
-              <Row
-                label="Header Bubble Snake (SVG)"
-                description="True SVG rainbow bubble trail featuring Errl & your Avatar orbiting the top navigation bar."
-                right={
-                  <input
-                    type="checkbox"
-                    checked={headerSnakeEnabled}
-                    onChange={(e) => {
-                      const next = e.target.checked;
-                      setHeaderSnakeEnabled(next);
-                      try {
-                        window.localStorage.setItem('errl_forum_header_snake', next ? '1' : '0');
-                        window.dispatchEvent(new Event('errl:border-fx-changed'));
-                      } catch (_) {}
-                    }}
-                  />
-                }
-              />
-              {headerSnakeEnabled && (
-                <details className="border-fx-tune">
-                  <summary>Tune Header Bubble Snake controls</summary>
-                  <div className="border-fx-tune__body">
-                    <label className="border-fx-tune__row">
+              <div className="errl-settings-group">
+                <ToggleChip
+                  dataToggle="boombox"
+                  title="Errl Boombox"
+                  description="Draggable music player for YouTube, SoundCloud, and Spotify links. Off by default. Includes an optional Audio Wave border."
+                  on={boomboxEnabled}
+                  onToggle={setBoomboxEnabled}
+                  icon={<BoomboxEqIcon />}
+                />
+                <FxAccordionItem
+                  id="fx-header-snake"
+                  fxKind="snake"
+                  title="Header Bubble Snake (SVG)"
+                  description="True SVG rainbow bubble trail featuring Errl & your Avatar orbiting the top navigation bar."
+                  statusLabel={headerSnakeEnabled ? (borderFxOpts.snakePaused ? 'Paused' : 'Playing') : 'Off'}
+                  active={headerSnakeEnabled}
+                  paused={Boolean(borderFxOpts.snakePaused)}
+                  expanded={snakeTuneOpen}
+                  hasControls={true}
+                  icon="∞"
+                  onActivate={() => handleHeaderSnake(!headerSnakeEnabled)}
+                  onTogglePause={() => patchBorderFxOpts({ snakePaused: !borderFxOpts.snakePaused })}
+                  onToggleExpand={() => setSnakeTuneOpen((v) => !v)}
+                >
+                  <div className="errl-fx-tune__body">
+                    <label className="errl-fx-tune__row">
                       <span>Snake Head</span>
                       <select className="account-native-select" value={borderFxOpts.snakeHead} onChange={(e) => patchBorderFxOpts({ snakeHead: e.target.value })}>
                         <option value="errl">Errl SVG</option>
@@ -1457,26 +1294,221 @@ export default function AccountSettings({ user: initialUser }) {
                         <option value="bubbles">Bubbles only</option>
                       </select>
                     </label>
-                    <label className="border-fx-tune__row">
+                    <label className="errl-fx-tune__row">
                       <span>Length</span>
                       <input type="range" min="1" max="100" step="1" value={borderFxOpts.snakeCount} onChange={(e) => patchBorderFxOpts({ snakeCount: Number(e.target.value) })} />
-                      <span className="border-fx-tune__val">{borderFxOpts.snakeCount}</span>
+                      <span className="errl-fx-tune__val">{borderFxOpts.snakeCount}</span>
                     </label>
-                    <label className="border-fx-tune__row">
+                    <label className="errl-fx-tune__row">
                       <span>Speed</span>
                       <input type="range" min="0.2" max="5" step="0.1" value={borderFxOpts.snakeSpeed} onChange={(e) => patchBorderFxOpts({ snakeSpeed: Number(e.target.value) })} />
-                      <span className="border-fx-tune__val">{borderFxOpts.snakeSpeed}</span>
+                      <span className="errl-fx-tune__val">{borderFxOpts.snakeSpeed}</span>
                     </label>
-                    <label className="border-fx-tune__row">
+                    <label className="errl-fx-tune__row">
                       <span>Rail Thickness</span>
                       <input type="range" min="1" max="8" step="1" value={borderFxOpts.snakeRailWidth} onChange={(e) => patchBorderFxOpts({ snakeRailWidth: Number(e.target.value) })} />
-                      <span className="border-fx-tune__val">{borderFxOpts.snakeRailWidth}px</span>
+                      <span className="errl-fx-tune__val">{borderFxOpts.snakeRailWidth}px</span>
                     </label>
-                    <label className="border-fx-tune__row"><span>Auto Grow</span><input type="checkbox" checked={borderFxOpts.snakeAutoGrow} onChange={(e) => patchBorderFxOpts({ snakeAutoGrow: e.target.checked })} /></label>
-                    <label className="border-fx-tune__row"><span>Hyper Cycle (60s)</span><input type="checkbox" checked={borderFxOpts.snakeHyperCycle} onChange={(e) => patchBorderFxOpts({ snakeHyperCycle: e.target.checked })} /></label>
+                    <label className="errl-fx-tune__row"><span>Auto Grow</span><input type="checkbox" checked={borderFxOpts.snakeAutoGrow} onChange={(e) => patchBorderFxOpts({ snakeAutoGrow: e.target.checked })} /></label>
+                    <label className="errl-fx-tune__row"><span>Hyper Cycle (60s)</span><input type="checkbox" checked={borderFxOpts.snakeHyperCycle} onChange={(e) => patchBorderFxOpts({ snakeHyperCycle: e.target.checked })} /></label>
                   </div>
-                </details>
-              )}
+                </FxAccordionItem>
+              </div>
+              <Divider />
+              <div className="errl-settings-group">
+                <div className="errl-settings-field">
+                  <span className="errl-settings-field__title">Experimental border FX</span>
+                  <span className="errl-settings-field__desc">Opt-in animated borders for main Forum cards and header (feed rows stay calm for smooth scrolling). Click an active effect to open or close its settings.</span>
+                  <div className="errl-fx-accordion-list" role="radiogroup" aria-label="Border FX options">
+                    <FxAccordionItem
+                      id="fx-border-off"
+                      fxKind="off"
+                      title="Off (Default)"
+                      description="Standard Forum border style with no experimental overlay."
+                      statusLabel={borderFxMode === 'off' ? 'Active' : null}
+                      active={borderFxMode === 'off'}
+                      hasControls={false}
+                      role="radio"
+                      onActivate={() => handleBorderFxMode('off')}
+                    />
+
+                    <FxAccordionItem
+                      id="fx-border-diffraction"
+                      fxKind="diffraction"
+                      title="Diffraction"
+                      description="Rotating conic prism with sharp fracture jumps."
+                      statusLabel={borderFxMode === 'diffraction' ? (borderFxOpts.diffPaused ? 'Paused' : 'Playing') : null}
+                      active={borderFxMode === 'diffraction'}
+                      paused={Boolean(borderFxOpts.diffPaused)}
+                      expanded={expandedBorderMode === 'diffraction'}
+                      hasControls={true}
+                      role="radio"
+                      onActivate={() => handleBorderFxMode('diffraction')}
+                      onTogglePause={() => patchBorderFxOpts({ diffPaused: !borderFxOpts.diffPaused })}
+                      onToggleExpand={() => setExpandedBorderMode((prev) => (prev === 'diffraction' ? null : 'diffraction'))}
+                    >
+                      <div className="errl-fx-tune__body">
+                        <label className="errl-fx-tune__row">
+                          <span>Palette</span>
+                          <select className="account-native-select" value={borderFxOpts.diffPalette} onChange={(e) => patchBorderFxOpts({ diffPalette: Number(e.target.value) })}>
+                            {DIFFRACTION_PALETTES.map((p) => (
+                              <option key={p.id} value={p.id}>{p.name}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="errl-fx-tune__row">
+                          <span>Width</span>
+                          <input type="range" min="1" max="8" step="1" value={borderFxOpts.diffWidth} onChange={(e) => patchBorderFxOpts({ diffWidth: Number(e.target.value) })} />
+                          <span className="errl-fx-tune__val">{borderFxOpts.diffWidth}px</span>
+                        </label>
+                        <label className="errl-fx-tune__row">
+                          <span>Speed</span>
+                          <input type="range" min="0.5" max="10" step="0.5" value={borderFxOpts.diffSpeed} onChange={(e) => patchBorderFxOpts({ diffSpeed: Number(e.target.value) })} />
+                          <span className="errl-fx-tune__val">{borderFxOpts.diffSpeed}</span>
+                        </label>
+                        <label className="errl-fx-tune__row"><span>Mirror stops</span><input type="checkbox" checked={borderFxOpts.diffMirror} onChange={(e) => patchBorderFxOpts({ diffMirror: e.target.checked })} /></label>
+                        <label className="errl-fx-tune__row"><span>Diffract contrast</span><input type="checkbox" checked={borderFxOpts.diffDiffract} onChange={(e) => patchBorderFxOpts({ diffDiffract: e.target.checked })} /></label>
+                        <label className="errl-fx-tune__row"><span>Reverse spin</span><input type="checkbox" checked={borderFxOpts.diffReverse} onChange={(e) => patchBorderFxOpts({ diffReverse: e.target.checked })} /></label>
+                      </div>
+                    </FxAccordionItem>
+
+                    <FxAccordionItem
+                      id="fx-border-jumper"
+                      fxKind="jumper"
+                      title="Gradient Jumper"
+                      description="Spinning conic gradient with optional repeating wedges and quantum center jumps."
+                      statusLabel={borderFxMode === 'jumper' ? (borderFxOpts.jumpPaused ? 'Paused' : 'Playing') : null}
+                      active={borderFxMode === 'jumper'}
+                      paused={Boolean(borderFxOpts.jumpPaused)}
+                      expanded={expandedBorderMode === 'jumper'}
+                      hasControls={true}
+                      role="radio"
+                      onActivate={() => handleBorderFxMode('jumper')}
+                      onTogglePause={() => patchBorderFxOpts({ jumpPaused: !borderFxOpts.jumpPaused })}
+                      onToggleExpand={() => setExpandedBorderMode((prev) => (prev === 'jumper' ? null : 'jumper'))}
+                    >
+                      <div className="errl-fx-tune__body">
+                        <label className="errl-fx-tune__row">
+                          <span>Palette</span>
+                          <select className="account-native-select" value={borderFxOpts.jumpPalette} onChange={(e) => patchBorderFxOpts({ jumpPalette: e.target.value })}>
+                            <option value="rainbow">Rainbow</option>
+                            <option value="cool">Cool</option>
+                            <option value="warm">Warm</option>
+                            <option value="cyber">Cyber</option>
+                          </select>
+                        </label>
+                        <label className="errl-fx-tune__row">
+                          <span>Width</span>
+                          <input type="range" min="1" max="8" step="1" value={borderFxOpts.jumpWidth} onChange={(e) => patchBorderFxOpts({ jumpWidth: Number(e.target.value) })} />
+                          <span className="errl-fx-tune__val">{borderFxOpts.jumpWidth}px</span>
+                        </label>
+                        <label className="errl-fx-tune__row">
+                          <span>Spin Speed</span>
+                          <input type="range" min="0.5" max="10" step="0.5" value={borderFxOpts.jumpSpeed} onChange={(e) => patchBorderFxOpts({ jumpSpeed: Number(e.target.value) })} />
+                          <span className="errl-fx-tune__val">{borderFxOpts.jumpSpeed}</span>
+                        </label>
+                        <label className="errl-fx-tune__row"><span>Quantum Jump</span><input type="checkbox" checked={borderFxOpts.jumpEnabled} onChange={(e) => patchBorderFxOpts({ jumpEnabled: e.target.checked })} /></label>
+                        {borderFxOpts.jumpEnabled && (
+                          <label className="errl-fx-tune__row">
+                            <span>Jump Timer</span>
+                            <input type="range" min="1" max="20" step="0.5" value={borderFxOpts.jumpIntervalSec} onChange={(e) => patchBorderFxOpts({ jumpIntervalSec: Number(e.target.value) })} />
+                            <span className="errl-fx-tune__val">{borderFxOpts.jumpIntervalSec}s</span>
+                          </label>
+                        )}
+                        <label className="errl-fx-tune__row"><span>Mirror</span><input type="checkbox" checked={borderFxOpts.jumpMirror} onChange={(e) => patchBorderFxOpts({ jumpMirror: e.target.checked })} /></label>
+                        <label className="errl-fx-tune__row"><span>Repeating Conic</span><input type="checkbox" checked={borderFxOpts.jumpDiffract} onChange={(e) => patchBorderFxOpts({ jumpDiffract: e.target.checked })} /></label>
+                        <label className="errl-fx-tune__row"><span>Reverse spin</span><input type="checkbox" checked={Boolean(borderFxOpts.jumpReverse)} onChange={(e) => patchBorderFxOpts({ jumpReverse: e.target.checked })} /></label>
+                      </div>
+                    </FxAccordionItem>
+
+                    <FxAccordionItem
+                      id="fx-border-static"
+                      fxKind="static"
+                      title="Static Noise"
+                      description="Safari-safe tiled canvas grain for borders, header, or subtle CRT veil."
+                      statusLabel={borderFxMode === 'static' ? (borderFxOpts.staticAnimated ? 'Playing' : 'Paused') : null}
+                      active={borderFxMode === 'static'}
+                      paused={!borderFxOpts.staticAnimated}
+                      expanded={expandedBorderMode === 'static'}
+                      hasControls={true}
+                      role="radio"
+                      onActivate={() => handleBorderFxMode('static')}
+                      onTogglePause={() => patchBorderFxOpts({ staticAnimated: !borderFxOpts.staticAnimated })}
+                      onToggleExpand={() => setExpandedBorderMode((prev) => (prev === 'static' ? null : 'static'))}
+                    >
+                      <div className="errl-fx-tune__body">
+                        <label className="errl-fx-tune__row">
+                          <span>Target</span>
+                          <select className="account-native-select" value={borderFxOpts.staticTarget || 'border'} onChange={(e) => patchBorderFxOpts({ staticTarget: e.target.value })}>
+                            <option value="border">Border only</option>
+                            <option value="header">Header only</option>
+                            <option value="border-crt">Border + Subtle CRT</option>
+                          </select>
+                        </label>
+                        <label className="errl-fx-tune__row">
+                          <span>Density</span>
+                          <input type="range" min="0.15" max="0.95" step="0.05" value={borderFxOpts.staticFreq} onChange={(e) => patchBorderFxOpts({ staticFreq: Number(e.target.value) })} />
+                          <span className="errl-fx-tune__val">{borderFxOpts.staticFreq}</span>
+                        </label>
+                        <label className="errl-fx-tune__row">
+                          <span>Thickness</span>
+                          <input type="range" min="1" max="6" step="1" value={borderFxOpts.staticWidth} onChange={(e) => patchBorderFxOpts({ staticWidth: Number(e.target.value) })} />
+                          <span className="errl-fx-tune__val">{borderFxOpts.staticWidth}px</span>
+                        </label>
+                        <label className="errl-fx-tune__row">
+                          <span>Brightness</span>
+                          <input type="range" min="0.5" max="2.2" step="0.1" value={borderFxOpts.staticBrightness} onChange={(e) => patchBorderFxOpts({ staticBrightness: Number(e.target.value) })} />
+                          <span className="errl-fx-tune__val">{borderFxOpts.staticBrightness}</span>
+                        </label>
+                        <label className="errl-fx-tune__row"><span>Monochrome</span><input type="checkbox" checked={borderFxOpts.staticMono} onChange={(e) => patchBorderFxOpts({ staticMono: e.target.checked })} /></label>
+                        {!borderFxOpts.staticMono && (
+                          <label className="errl-fx-tune__row">
+                            <span>Tint</span>
+                            <input type="color" className="errl-fx-tune__color" value={borderFxOpts.staticColor} onChange={(e) => patchBorderFxOpts({ staticColor: e.target.value })} />
+                          </label>
+                        )}
+                        {borderFxOpts.staticAnimated && (
+                          <label className="errl-fx-tune__row">
+                            <span>Anim Speed</span>
+                            <input type="range" min="0" max="100" step="5" value={borderFxOpts.staticAnimSpeed} onChange={(e) => patchBorderFxOpts({ staticAnimSpeed: Number(e.target.value) })} />
+                            <span className="errl-fx-tune__val">{borderFxOpts.staticAnimSpeed}</span>
+                          </label>
+                        )}
+                      </div>
+                    </FxAccordionItem>
+
+                    <FxAccordionItem
+                      id="fx-border-snake-css"
+                      fxKind="snake-css"
+                      title="Neon Snake (CSS)"
+                      description="Lightweight CSS comet trail sweeping around main card borders."
+                      statusLabel={borderFxMode === 'snake-css' ? (borderFxOpts.cssSnakePaused ? 'Paused' : 'Playing') : null}
+                      active={borderFxMode === 'snake-css'}
+                      paused={Boolean(borderFxOpts.cssSnakePaused)}
+                      expanded={expandedBorderMode === 'snake-css'}
+                      hasControls={true}
+                      role="radio"
+                      onActivate={() => handleBorderFxMode('snake-css')}
+                      onTogglePause={() => patchBorderFxOpts({ cssSnakePaused: !borderFxOpts.cssSnakePaused })}
+                      onToggleExpand={() => setExpandedBorderMode((prev) => (prev === 'snake-css' ? null : 'snake-css'))}
+                    >
+                      <div className="errl-fx-tune__body">
+                        <label className="errl-fx-tune__row">
+                          <span>Thickness</span>
+                          <input type="range" min="1" max="8" step="1" value={borderFxOpts.cssSnakeWidth} onChange={(e) => patchBorderFxOpts({ cssSnakeWidth: Number(e.target.value) })} />
+                          <span className="errl-fx-tune__val">{borderFxOpts.cssSnakeWidth}px</span>
+                        </label>
+                        <label className="errl-fx-tune__row">
+                          <span>Speed</span>
+                          <input type="range" min="0.5" max="8" step="0.5" value={borderFxOpts.cssSnakeSpeed} onChange={(e) => patchBorderFxOpts({ cssSnakeSpeed: Number(e.target.value) })} />
+                          <span className="errl-fx-tune__val">{borderFxOpts.cssSnakeSpeed}</span>
+                        </label>
+                        <label className="errl-fx-tune__row"><span>Reverse</span><input type="checkbox" checked={borderFxOpts.cssSnakeReverse} onChange={(e) => patchBorderFxOpts({ cssSnakeReverse: e.target.checked })} /></label>
+                      </div>
+                    </FxAccordionItem>
+                  </div>
+                </div>
+              </div>
             </div>
           </SettingsCard>
 
