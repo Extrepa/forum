@@ -214,3 +214,115 @@ export function BoomboxEqIcon() {
     </span>
   );
 }
+
+export function FxAccordionItem({
+  id,
+  fxKind,
+  title,
+  description,
+  statusLabel,
+  active = false,
+  paused = false,
+  expanded = false,
+  hasControls = false,
+  role,
+  icon = null,
+  onActivate,
+  onTogglePause,
+  onToggleExpand,
+  children,
+}) {
+  const panelId = `${id}-panel`;
+  const isRadio = role === 'radio';
+  const showActions = active && (onTogglePause || hasControls);
+  const showPanel = active && hasControls && expanded;
+
+  const classes = [
+    'errl-settings-compact',
+    'errl-fx-accordion',
+    active ? 'is-active' : '',
+    showPanel ? 'is-expanded' : '',
+    active && paused ? 'is-paused' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  return (
+    <div className={classes} data-fx-kind={fxKind}>
+      <div className="errl-fx-accordion__head">
+        <button
+          type="button"
+          className="errl-fx-accordion__trigger"
+          role={isRadio ? 'radio' : undefined}
+          aria-checked={isRadio ? active : undefined}
+          aria-pressed={!isRadio ? active : undefined}
+          onClick={onActivate}
+        >
+          {icon !== null && (
+            <span className="errl-fx-accordion__icon" aria-hidden="true">
+              {icon}
+            </span>
+          )}
+          <span className="errl-fx-accordion__info">
+            <span className="errl-fx-accordion__title-row">
+              <span className="errl-fx-accordion__title">{title}</span>
+              {statusLabel && (
+                <span className={`errl-fx-accordion__status${active ? (paused ? ' is-paused' : ' is-playing') : ''}`}>
+                  {statusLabel}
+                </span>
+              )}
+            </span>
+            {description && <span className="errl-fx-accordion__desc">{description}</span>}
+          </span>
+        </button>
+
+        {showActions && (
+          <div className="errl-fx-accordion__actions">
+            {onTogglePause && (
+              <button
+                type="button"
+                className={`errl-fx-play-btn${paused ? ' is-paused' : ' is-playing'}`}
+                aria-pressed={paused}
+                aria-label={paused ? `Play ${title}` : `Pause ${title}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onTogglePause();
+                }}
+              >
+                <span aria-hidden="true">{paused ? '▶' : '⏸'}</span>
+                <span>{paused ? 'Play' : 'Pause'}</span>
+              </button>
+            )}
+            {hasControls && onToggleExpand && (
+              <button
+                type="button"
+                className={`errl-fx-expand-btn${expanded ? ' is-expanded' : ''}`}
+                aria-expanded={expanded}
+                aria-controls={panelId}
+                aria-label={`Toggle ${title} settings`}
+                title={expanded ? 'Hide settings' : 'Show settings'}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleExpand();
+                }}
+              >
+                <span className="errl-fx-expand-btn__chevron" aria-hidden="true">▾</span>
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {showPanel && (
+        <div
+          id={panelId}
+          className="errl-fx-accordion__panel"
+          role="region"
+          aria-label={`${title} settings`}
+        >
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
