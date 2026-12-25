@@ -33,7 +33,6 @@ import {
 } from '../lib/studioPresets';
 import { clearStylePreview, setStylePreview } from '../lib/stylePreviewBus';
 import {
-  AvatarFramePicker,
   BorderFxChips,
   DefaultDot,
   PaletteChips,
@@ -48,7 +47,6 @@ const STUDIO_PREVIEW_KEYS = [
   'uiColorMode',
   'uiBorderColor',
   'uiInvertColors',
-  'avatarFrameMode',
   'portalFxEnabled',
   'borderFxMode',
   'headerSnakeEnabled',
@@ -122,7 +120,6 @@ function buildSnapshot({
   uiColorMode,
   uiBorderColor,
   uiInvertColors,
-  avatarFrameMode,
 }) {
   let portalFxEnabled = true;
   let borderFxMode = 'off';
@@ -146,7 +143,6 @@ function buildSnapshot({
     colorMode: Number(uiColorMode ?? 0),
     borderColor: normalizeHexColor(uiBorderColor),
     invertColors: Boolean(uiInvertColors),
-    avatarFrameMode: avatarFrameMode || 'glow',
     portalFxEnabled,
     borderFxMode,
     headerSnakeEnabled,
@@ -160,7 +156,6 @@ function getDirtyKeys(draft, saved) {
   if (draft.colorMode !== saved.colorMode) keys.push('colorMode');
   if (normalizeHexColor(draft.borderColor) !== normalizeHexColor(saved.borderColor)) keys.push('borderColor');
   if (Boolean(draft.invertColors) !== Boolean(saved.invertColors)) keys.push('invertColors');
-  if (draft.avatarFrameMode !== saved.avatarFrameMode) keys.push('avatarFrameMode');
   if (Boolean(draft.portalFxEnabled) !== Boolean(saved.portalFxEnabled)) keys.push('portalFxEnabled');
   if (draft.borderFxMode !== saved.borderFxMode) keys.push('borderFxMode');
   if (Boolean(draft.headerSnakeEnabled) !== Boolean(saved.headerSnakeEnabled)) keys.push('headerSnakeEnabled');
@@ -174,7 +169,6 @@ function isAmbientDefault(snap) {
     Number(snap.colorMode) === 0 &&
     normalizeHexColor(snap.borderColor) === '#34e1ff' &&
     !snap.invertColors &&
-    snap.avatarFrameMode === 'glow' &&
     Boolean(snap.portalFxEnabled) &&
     snap.borderFxMode === 'off' &&
     Boolean(snap.headerSnakeEnabled) &&
@@ -204,7 +198,6 @@ export default function ForumStyleControls({
     uiInvertColors,
     setUiInvertColors,
     avatarFrameMode,
-    setAvatarFrameMode,
   } = useUiPrefs();
 
   const [savedSnapshot, setSavedSnapshot] = useState(() =>
@@ -212,7 +205,6 @@ export default function ForumStyleControls({
       uiColorMode,
       uiBorderColor,
       uiInvertColors,
-      avatarFrameMode,
     }),
   );
   const [draft, setDraft] = useState(() =>
@@ -220,7 +212,6 @@ export default function ForumStyleControls({
       uiColorMode,
       uiBorderColor,
       uiInvertColors,
-      avatarFrameMode,
     }),
   );
   const [customNeonHexInput, setCustomNeonHexInput] = useState(normalizeHexColor(uiBorderColor));
@@ -244,7 +235,6 @@ export default function ForumStyleControls({
         uiColorMode,
         uiBorderColor,
         uiInvertColors,
-        avatarFrameMode,
       });
       setSavedSnapshot(next);
       setDraft(next);
@@ -266,7 +256,7 @@ export default function ForumStyleControls({
       window.removeEventListener('storage', syncFromStorage);
       window.removeEventListener('storage', syncPresets);
     };
-  }, [uiColorMode, uiBorderColor, uiInvertColors, avatarFrameMode]);
+  }, [uiColorMode, uiBorderColor, uiInvertColors]);
 
   // Clear in-memory preview overrides on unmount so unsaved edits never leak across routes
   useEffect(() => () => {
@@ -289,7 +279,6 @@ export default function ForumStyleControls({
       uiColorMode: nextDraft.colorMode,
       uiBorderColor: nextDraft.borderColor,
       uiInvertColors: nextDraft.invertColors,
-      avatarFrameMode: nextDraft.avatarFrameMode,
       portalFxEnabled: nextDraft.portalFxEnabled,
       borderFxMode: nextDraft.borderFxMode,
       headerSnakeEnabled: nextDraft.headerSnakeEnabled,
@@ -388,7 +377,6 @@ export default function ForumStyleControls({
         colorMode: Number(snap.colorMode ?? 0),
         borderColor: nextBorderColor,
         invertColors: Boolean(snap.invertColors),
-        avatarFrameMode: snap.avatarFrameMode || 'glow',
         borderFxMode: snap.borderFxMode || 'off',
         borderFxOpts: { ...DEFAULT_BORDER_FX_OPTS, ...(snap.borderFxOpts || {}) },
         headerSnakeEnabled: snap.headerSnakeEnabled !== false,
@@ -407,7 +395,6 @@ export default function ForumStyleControls({
       colorMode: draft.colorMode,
       borderColor: draft.borderColor,
       invertColors: draft.invertColors,
-      avatarFrameMode: draft.avatarFrameMode,
       borderFxMode: draft.borderFxMode,
       borderFxOpts: draft.borderFxOpts,
       headerSnakeEnabled: draft.headerSnakeEnabled,
@@ -446,7 +433,6 @@ export default function ForumStyleControls({
       colorMode: 0,
       borderColor: '#34e1ff',
       invertColors: false,
-      avatarFrameMode: 'glow',
       portalFxEnabled: true,
       backdropFx: { ...DEFAULT_BACKDROP_FX },
       borderFxMode: 'off',
@@ -486,10 +472,6 @@ export default function ForumStyleControls({
         setUiColorMode(draft.colorMode);
         setUiBorderColor(normalizeHexColor(draft.borderColor));
         setUiInvertColors(Boolean(draft.invertColors));
-      }
-
-      if (draft.avatarFrameMode !== savedSnapshot.avatarFrameMode) {
-        setAvatarFrameMode(draft.avatarFrameMode);
       }
 
       const fxChanged =
@@ -550,7 +532,6 @@ export default function ForumStyleControls({
   }, [
     draft,
     savedSnapshot,
-    setAvatarFrameMode,
     setUiBorderColor,
     setUiColorMode,
     setUiInvertColors,
@@ -578,7 +559,6 @@ export default function ForumStyleControls({
     colorMode: draftColorMode,
     borderColor: draftBorderColor,
     invertColors: draftInvertColors,
-    avatarFrameMode: draftAvatarFrameMode,
     portalFxEnabled: draftPortalFxEnabled,
     borderFxMode: draftBorderFxMode,
     headerSnakeEnabled: draftHeaderSnakeEnabled,
@@ -777,7 +757,7 @@ export default function ForumStyleControls({
           </div>
 
           <div className="errl-studio-preview__content">
-            <div className={`errl-studio-preview__avatar is-${draftAvatarFrameMode || 'glow'}`}>
+            <div className={`errl-studio-preview__avatar is-${avatarFrameMode || 'glow'}`}>
               {avatarSrc ? (
                 <AvatarImage
                   src={avatarSrc}
@@ -1089,21 +1069,6 @@ export default function ForumStyleControls({
               ) : null}
             </div>
           </StudioAccordion>
-        ) : null}
-
-        {/* AVATAR BORDER (full mode only) */}
-        {isFull && user?.username ? (
-          <div className="errl-studio-field">
-            <span>Avatar border &amp; username preview</span>
-            <AvatarFramePicker
-              value={draftAvatarFrameMode || 'glow'}
-              defaultValue="glow"
-              onSelect={(v) => updateDraft({ avatarFrameMode: v })}
-              avatarSrc={avatarSrc}
-              username={user.username}
-              usernameColorIndex={colorIndex}
-            />
-          </div>
         ) : null}
 
         {/* FLAT TOGGLE LIST */}

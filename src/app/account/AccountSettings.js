@@ -1480,50 +1480,66 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
         </div>
       </div>
 
-      <div className="errl-signout-card">
-        <button
-          type="button"
-          onClick={handleSignOut}
-          className="errl-signout-btn"
-        >
-          Sign out
-        </button>
-      </div>
-
-      {/* Unified sticky Save / Discard bar */}
-      {hasPageDirty ? (
-        <div className="errl-studio-savebar" role="region" aria-label="Unsaved settings changes">
-          <div className="errl-studio-savebar__info">
-            <span className="errl-studio-savebar__dot" aria-hidden="true" />
-            <div>
-              <strong>
-                {totalDirtyCount} unsaved {totalDirtyCount === 1 ? 'change' : 'changes'}
-              </strong>
-              <span className="errl-studio-savebar__hint">
-                Save before leaving or changes will be lost.
-              </span>
+      {/* Unified persistent footer: full-width Sign out, or split Save bar when dirty (no layout shift) */}
+      <div
+        className={`errl-account-footer${hasPageDirty ? ' is-dirty' : ''}`}
+        role="region"
+        aria-label={hasPageDirty ? 'Unsaved settings changes' : 'Account actions'}
+      >
+        {hasPageDirty ? (
+          <>
+            <div className="errl-studio-savebar__info">
+              <span className="errl-studio-savebar__dot" aria-hidden="true" />
+              <div>
+                <strong>
+                  {totalDirtyCount} unsaved {totalDirtyCount === 1 ? 'change' : 'changes'}
+                </strong>
+                <span className="errl-studio-savebar__hint">
+                  Save before leaving or changes will be lost.
+                </span>
+              </div>
             </div>
-          </div>
-          <div className="errl-studio-savebar__actions">
-            <button
-              type="button"
-              className="errl-studio-reset-btn"
-              onClick={handleDiscardAll}
-              disabled={anySaving}
-            >
-              Discard
-            </button>
-            <button
-              type="button"
-              className="errl-studio-save-btn"
-              onClick={() => handleSaveAll()}
-              disabled={anySaving}
-            >
-              {anySaving ? 'Saving…' : 'Save changes'}
-            </button>
-          </div>
-        </div>
-      ) : null}
+            <div className="errl-studio-savebar__actions">
+              <button
+                type="button"
+                className="errl-studio-reset-btn"
+                onClick={handleDiscardAll}
+                disabled={anySaving}
+              >
+                Discard
+              </button>
+              <button
+                type="button"
+                className="errl-studio-save-btn"
+                onClick={() => handleSaveAll()}
+                disabled={anySaving}
+              >
+                {anySaving ? 'Saving…' : 'Save changes'}
+              </button>
+              <span className="errl-account-footer__sep" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={() => {
+                  setLeaveError(null);
+                  setPendingExit({ kind: 'callback', onProceed: handleSignOut });
+                }}
+                className="errl-signout-btn errl-signout-btn--compact"
+                disabled={anySaving}
+              >
+                Sign out
+              </button>
+            </div>
+          </>
+        ) : (
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="errl-signout-btn"
+          >
+            Sign out
+          </button>
+        )}
+      </div>
 
       {/* Native leave-page confirmation modal */}
       <dialog

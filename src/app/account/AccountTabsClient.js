@@ -17,6 +17,8 @@ import { getSongProviderMeta } from '../../lib/songProviders';
 import { detectProviderFromUrl } from '../../lib/embeds';
 import ErrlTabSwitcher from '../../components/ErrlTabSwitcher';
 import CreatePostModal from '../../components/CreatePostModal';
+import { useUiPrefs } from '../../components/UiPrefsProvider';
+import { AvatarFramePicker } from '../../components/CompactFxControls';
 import { contentTypeLabel, contentTypeViewPath, postTypeLabel, postTypePath } from '../../lib/contentTypes';
 
 function getRarityColor(value) {
@@ -73,6 +75,7 @@ const TAB_COLOR_SEQUENCE = [
 
 export default function AccountTabsClient({ activeTab, user, stats: initialStats, profileSubTab, autoEdit = false }) {
   const router = useRouter();
+  const { avatarFrameMode, setAvatarFrameMode } = useUiPrefs();
   const [stats, setStats] = useState(initialStats);
   const [profileShowRole, setProfileShowRole] = useState(initialStats?.profileShowRole ?? true);
   const [profileSongProviderGlow, setProfileSongProviderGlow] = useState(initialStats?.profileSongProviderGlow ?? true);
@@ -1394,6 +1397,22 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                       {isEditingAvatar ? 'Close' : 'Edit avatar'}
                     </button>
                   </div>
+                </div>
+                <div className="errl-studio-field" style={{ marginTop: '12px' }}>
+                  <span>Avatar border &amp; username preview</span>
+                  <AvatarFramePicker
+                    value={avatarFrameMode || 'glow'}
+                    defaultValue="glow"
+                    onSelect={setAvatarFrameMode}
+                    avatarSrc={user.avatar_key ? getAvatarUrl(user.avatar_key) : null}
+                    username={user.username}
+                    usernameColorIndex={getUsernameColorIndex(user.username, {
+                      preferredColorIndex: user?.preferred_username_color_index ?? null,
+                    })}
+                  />
+                  <span className="muted" style={{ fontSize: '11.5px', marginTop: '2px' }}>
+                    Applies immediately to how avatar frames appear for you across the forum.
+                  </span>
                 </div>
                 {isEditingAvatar && (
                   <>

@@ -17969,22 +17969,51 @@ html[data-avatar-frame-mode="minimal"] .header-avatar-btn {
   font-size: 11px;
 }
 
-/* Sign-out footer card (cosmic-teal Errl glass) */
+/* Unified persistent account footer: full-width Sign out, or split Save bar when dirty */
+.errl-account-footer,
 .errl-signout-card {
   margin-top: 20px;
-  display: flex;
-  justify-content: center;
+  min-height: 68px;
+  padding: 12px 14px;
   border-radius: 16px;
   border: 1px solid rgba(22, 58, 74, 0.72);
   background: rgba(4, 16, 23, 0.76);
-  padding: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  box-sizing: border-box;
+  transition: border-color 180ms ease, background 180ms ease, box-shadow 180ms ease;
+}
+
+.errl-account-footer.is-dirty {
+  position: sticky;
+  bottom: 14px;
+  z-index: 40;
+  border-color: rgba(52, 225, 255, 0.52);
+  background: rgba(4, 16, 23, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), 0 0 18px rgba(52, 225, 255, 0.22);
+}
+
+.errl-account-footer__sep {
+  width: 1px;
+  height: 22px;
+  background: rgba(142, 183, 199, 0.28);
+  margin: 0 2px;
+  flex-shrink: 0;
 }
 
 .errl-signout-btn {
   width: 100%;
-  max-width: 360px;
+  height: 42px;
   border-radius: 999px;
-  padding: 11px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-family: inherit;
   font-weight: 600;
   font-size: 13px;
@@ -17995,11 +18024,23 @@ html[data-avatar-frame-mode="minimal"] .header-avatar-btn {
   transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease, color 160ms ease;
 }
 
-.errl-signout-btn:hover {
+.errl-signout-btn--compact {
+  width: auto;
+  height: auto;
+  padding: 6px 13px;
+  font-size: 12px;
+}
+
+.errl-signout-btn:hover:not(:disabled) {
   border-color: rgba(255, 107, 129, 0.65);
   background: rgba(255, 71, 102, 0.14);
   color: #ffb4c2;
   box-shadow: 0 0 12px rgba(255, 71, 102, 0.24);
+}
+
+.errl-signout-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .errl-signout-btn:focus-visible {
