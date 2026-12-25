@@ -5,21 +5,22 @@
 
 ## Architecture & Reusable Component
 
-All Forum UI & FX controls live in the reusable **`src/components/ForumStyleControls.js`** (`mode="full"` in **Account Settings → Theme & UI Studio**; `mode="quick"` in the **Browse drawer** and ready for a future floating paintbrush modal), using shared presentation primitives in `src/components/CompactFxControls.js`:
+All Forum UI & FX controls live in the reusable **`src/components/ForumStyleControls.js`** (`mode="full"` in **Account Settings → Theme & UI Studio**; `mode="quick"` lazy-mounted in the **Browse drawer** and ready for a future floating paintbrush modal), using shared presentation primitives in `src/components/CompactFxControls.js`:
 
-- **Saved Styles (`src/lib/studioPresets.js`):** Users can save, apply, and delete named snapshots (`localStorage.errl_forum_studio_presets_v1`, event `errl:studio-presets-changed`) capturing color mode, neon accent, invert, avatar frame, border FX mode/options, header snake toggle, and Forum backdrop FX (capped at 20).
+- **Draft-first live preview (`src/lib/stylePreviewBus.js`):** Edits update in-memory preview overrides only — **nothing is saved to `localStorage` or the server until you click Save changes** (or **Save** inside the quick drawer). Leaving `/account` with unsaved Studio/Boombox edits triggers a native `<dialog>` confirmation modal (**Stay**, **Discard & leave**, **Save & leave**), plus `beforeunload` for tab closes/reloads and tab-switch guarding inside `AccountTabsClient`. Unmounting clears preview overrides automatically.
+- **Saved Styles (`src/lib/studioPresets.js`):** Users can save (`+ Preset`), apply (as draft preview), and delete named snapshots (`localStorage.errl_forum_studio_presets_v1`, event `errl:studio-presets-changed`) capturing color mode, neon accent, invert, avatar frame, border FX mode/options, header snake toggle, and Forum backdrop FX (capped at 20).
 - **Default indicators (`.errl-default-dot`):** Tiny glowing cyan dots mark default choices (`Rainbow`, `Border Off`, `Glow`, `60m Fill`, and default toggles).
-- **Reset:** Restores **Ambient with no border FX** (`Rainbow`, `Glow`, `Border Off`, `Header Bubble Snake ON` with `60m Fill` at `0.2×`, and removes `errl_forum_backdrop_fx_v1`).
+- **Reset:** Previews **Ambient with no border FX** (`Rainbow`, `Glow`, `Border Off`, `Header Bubble Snake ON` with `60m Fill` at `0.2×`, and default backdrop) until saved or discarded.
 
 1. **Experimental Border FX (Promoted up front, CSS-only — OFF by default)**
    - **Storage key:** `errl_forum_border_fx` (`'off' | 'diffraction' | 'jumper' | 'static' | 'snake-css'`)
    - **How it works:** `ForumBorderFxHost` sets `data-border-fx="<mode>"`, gradient color stops (`--border-fx-stops`), and animation play state (`--border-fx-play-state`) on `<html>` (keeping `conic-gradient(from var(--errl-border-angle), ...)` directly on the animated `::before` rules so angles animate smoothly in CSS), and listens for `errl:border-fx-changed` for instant live preview without page reload.
    - **Targeted surfaces:** `header::before`, `.card::before`, `.profile-card::before`, `.account-edit-card::before`, `.tabs-pill::before`, `.modal-content::before`, `.post-action-menu__popover::before`.
-   - **Performance guardrail:** `.list-item` feed rows are intentionally excluded so scrolling long feeds stays fast. `static` generates a lightweight Safari-safe 48×48 canvas PNG noise tile (zero `<feTurbulence>`), and `jumper` updates `--border-fx-cx` / `--border-fx-cy` on `:root` on the configured Jump Timer instead of running per-card JS.
-   - **UI:** Promoted `BorderFxChips` with animated border previews + inline **Play / Pause** directly in the main controls (in both full Studio and quick mode). In full mode, selecting an effect reveals a collapsible `Customize <Effect>` accordion right below with palette chips, sliders, and flat list-item toggles.
+   - **Performance guardrail:** `.list-item` feed rows are intentionally excluded so scrolling long feeds stays fast. `static` caches its Safari-safe 48×48 canvas PNG noise tile (max 12 entries, zero `<feTurbulence>`), border chip previews only animate on `.is-active` / `:hover` / `:focus-visible`, and `jumper` updates `--border-fx-cx` / `--border-fx-cy` on `:root` on the configured Jump Timer instead of running per-card JS.
+   - **UI:** Promoted `BorderFxChips` with border previews + inline **Play / Pause** directly in the main controls (in both full Studio and quick mode). In full mode, selecting an effect reveals a collapsible `Customize <Effect>` accordion right below with palette chips, sliders, and flat list-item toggles.
 
-2. **Header Bubble Snake (Single-element SVG — ON by default, smooth tapering gradient)**
-   - **Storage keys:** `errl_forum_header_snake` (unset = **ON by default**; `'0'` turns off), `errl_forum_border_fx_opts_v2`, and `sessionStorage.errl_header_snake_session_ms_v1` (persists active visible browsing time across Forum routes).
+2. **Header Bubble Snake (Canvas trail + GPU-composited head badge — ON by default, smooth tapering gradient)**
+   - **Storage keys:** `errl_forum_header_snake` (unset = **ON by default**; `'0'` turns off), `errl_forum_border_fx_opts_v2`, and `sessionStorage.errl_header_snake_session_ms_v1` (persists active visible browsing time across Forum routes, flushed every 10s and on hide/pagehide).
    - **Default head mode (`snakeHead: 'auto'`):** `layout.js` passes `isSignedIn`, `avatarUrl`, and `timeSpentMinutes` to `<ForumBorderFxHost />`. In `'auto'` mode, signed-in users with a custom avatar orbit their **Avatar**; guests or users without a custom avatar orbit the **Errl SVG**.
    - **Default motion & growth:** `snakeSpeed: 0.2` (calm default crawl; slider `0.05–5.0×`) and `snakeGrowthMode: 'session60m'` (fills the entire header over **60 active minutes**). Additional growth/fill options:
      - `60m Fill` (`session60m`) — active visible browsing session (`0`→`60m`).
@@ -27,7 +28,7 @@ All Forum UI & FX controls live in the reusable **`src/components/ForumStyleCont
      - `24h Clock` (`timeOfDay`) — ambient progress through the current day.
      - `60s Demo` (`hyper60s`) — fast 60-second fill & speed demo loop.
      - `Manual` (`manual`) — fixed `0–100%` fill slider (`0` = Solo head).
-   - **Tapering gradient geometry:** Circles start near the avatar SVG size (`~8.2px` radius vs `9.5px` head badge) and taper smoothly down while overlapping tightly (minimum radius `>= spacing * 0.54`, capped at 210 circles per head) with gradual hue steps (`4.5°` per slot) and opacity fade so it reads as a continuous gradient snake. Preserves the 16px Safari-safe `viewBox` pad.
+   - **Canvas geometry & performance:** Replaced 210–420 animated SVG `<circle>` DOM nodes + `feGaussianBlur` + `getPointAtLength()` with a single `<canvas>` trail (`MAX_TRAIL_CIRCLES_PER_HEAD = 160`), O(1) rounded-rect perimeter math (`sampleRoundedRect`), and 0–2 CSS-glowing head badges moved via `transform: translate3d(...)`. Throttles to 30fps at calm speeds (`<= 0.5×`) and fully cancels `requestAnimationFrame` when the tab is hidden (`visibilitychange`) or the header scrolls offscreen (`IntersectionObserver`).
 
 3. **Forum Backdrop & Bubbles (Forum-only — isolated from `errl.wtf`)**
    - **Module:** `src/lib/backdropFxPrefs.js`
@@ -39,17 +40,20 @@ All Forum UI & FX controls live in the reusable **`src/components/ForumStyleCont
    - **UI Location:** Separate **Errl Boombox** card in Account Settings left column **and** **Wave / Tune / Mic** buttons in `BoomboxWidget.js`. Mic capture (`AnalyserNode`) is strictly opt-in per session.
 
 ## Files Touched
-- `src/components/ForumStyleControls.js` — reusable, modal-ready Forum UI & FX controls (`mode="full"` | `mode="quick"`)
+- `src/lib/stylePreviewBus.js` — in-memory live preview overrides (never persists until explicit Save)
+- `src/components/ForumStyleControls.js` — reusable, draft-first Forum UI & FX controls (`mode="full"` | `mode="quick"`)
 - `src/lib/studioPresets.js` — user-saved named style presets (`errl_forum_studio_presets_v1`)
 - `src/lib/backdropFxPrefs.js` — Forum-only backdrop preferences (`errl_forum_backdrop_fx_v1`)
-- `src/components/PortalBackdrop.js` — prioritizes Forum-only backdrop prefs before Portal cookie/API fallback
-- `src/components/ForumBorderFxHost.js` — default-OFF border FX, default-ON tapering gradient Bubble Snake (`0.2×`, `60m Fill`, `Site Time`, `24h Clock`, `60s Demo`, `Manual`)
+- `src/components/PortalBackdrop.js` — sprite-cached Fresnel bubble canvas (12 offscreen hue buckets, ~40fps cap, pauses rAF when hidden, reads preview bus)
+- `src/components/ForumBorderFxHost.js` — default-OFF border FX, memoized static noise tiles, default-ON canvas Bubble Snake (`0.2×`, O(1) rounded-rect math, offscreen/background rAF pause, reads preview bus)
+- `src/components/UiPrefsProvider.js` & `src/components/BoomboxPrefsProvider.js` — apply in-memory preview overrides without mutating saved state
+- `src/components/boombox/BoomboxWidget.js` — cached perimeter geometry, ~30fps cap, pauses rAF when hidden, reads preview bus
 - `src/lib/fxIntensityPresets.js` — `Ambient` updated to `borderFx: 'off'` (kept for backwards compatibility)
 - `src/lib/auth.js` & `src/app/layout.js` — pass `isSignedIn`, `avatarUrl`, and `timeSpentMinutes` to `<ForumBorderFxHost />`
 - `src/components/CompactFxControls.js` — `DefaultDot`, `StudioToggleRow`, default indicators on swatches/chips/pills/avatar frames
-- `src/app/account/AccountSettings.js` — mounts `<ForumStyleControls user={user} mode="full" />` alongside Account, Notifications, Boombox, and Sign out
-- `src/components/SiteHeader.js` — mounts `<ForumStyleControls user={user} mode="quick" />` in Browse drawer Style fold; header menu meta shows `Color · Border FX`
-- `src/app/globals.css` — `.errl-default-dot`, `.errl-studio-list`, `.errl-studio-presets-bar`, `.errl-studio-quick`, `.errl-studio-notice`, Mode 2 Custom Neon parity
+- `src/app/account/AccountSettings.js` & `AccountTabsClient.js` — draft-first Boombox + Studio, sticky Save/Discard bar, and 3-path unsaved-changes leave-page guard (native `<dialog>`, link capture, `beforeunload`, tab switch)
+- `src/components/SiteHeader.js` — lazy-mounts `<ForumStyleControls user={user} mode="quick" />` only when Browse drawer Style fold is open, with unsaved close guard
+- `src/app/globals.css` — canvas snake head/layer styles, sticky save bar, native leave dialog, idle animation cleanup (active/hover/focus chips, compositor-only Static pulse)
 
 ## Companion Portal Implementation (`errl-portal`)
 All 5 effects (Diffraction, Gradient Jumper, Static Noise, Bubble Snake SVG, Audio Wave SVG) are also wired as an opt-in **Border FX (Experiment)** accordion inside the Errl Phone's **HUD** tab (`src/apps/landing/scripts/phone-border-fx.mjs`).

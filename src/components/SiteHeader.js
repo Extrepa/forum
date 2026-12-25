@@ -19,6 +19,7 @@ import {
   BORDER_FX_EVENT,
   FORUM_BORDER_FX_KEY,
 } from './ForumBorderFxHost';
+import { STYLE_PREVIEW_EVENT, clearStylePreview, getStylePreview } from '../lib/stylePreviewBus';
 import ForumStyleControls, { BORDER_FX_LABELS } from './ForumStyleControls';
 
 const USERNAME_HEX_PALETTE = [
@@ -69,6 +70,15 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [drawerPulse, setDrawerPulse] = useState(null);
   const [drawerBorderFx, setDrawerBorderFx] = useState('off');
+  const [previewColorMode, setPreviewColorMode] = useState(null);
+  const [mobileStyleOpen, setMobileStyleOpen] = useState(false);
+  const [quickStyleDirty, setQuickStyleDirty] = useState(false);
+  const quickStyleDirtyRef = useRef(false);
+  quickStyleDirtyRef.current = quickStyleDirty;
+
+  const handleQuickDirtyChange = useCallback((info) => {
+    setQuickStyleDirty(Boolean(info?.dirty));
+  }, []);
 
   const mobileDrawerRef = useRef(null);
   const mobileScrollerRef = useRef(null);
@@ -158,6 +168,14 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
 
   useEffect(() => {
     const syncBorderFx = () => {
+      const preview = getStylePreview();
+      setPreviewColorMode(
+        preview && preview.uiColorMode !== undefined ? preview.uiColorMode : null
+      );
+      if (preview?.borderFxMode) {
+        setDrawerBorderFx(preview.borderFxMode);
+        return;
+      }
       try {
         setDrawerBorderFx(window.localStorage.getItem(FORUM_BORDER_FX_KEY) || 'off');
       } catch {
@@ -167,10 +185,12 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
     syncBorderFx();
     window.addEventListener('errl:fx-changed', syncBorderFx);
     window.addEventListener(BORDER_FX_EVENT, syncBorderFx);
+    window.addEventListener(STYLE_PREVIEW_EVENT, syncBorderFx);
     window.addEventListener('storage', syncBorderFx);
     return () => {
       window.removeEventListener('errl:fx-changed', syncBorderFx);
       window.removeEventListener(BORDER_FX_EVENT, syncBorderFx);
+      window.removeEventListener(STYLE_PREVIEW_EVENT, syncBorderFx);
       window.removeEventListener('storage', syncBorderFx);
     };
   }, []);
@@ -195,6 +215,8 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
     setMobileMenuOpen(false);
     setMobileSearchOpen(false);
     setMobileStudioOpen(false);
+    setMobileStyleOpen(false);
+    setQuickStyleDirty(false);
     if (mobileDrawerRef.current?.open) {
       try { mobileDrawerRef.current.close(); } catch (_) {}
     }
@@ -394,13 +416,23 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
     const drawer = mobileDrawerRef.current;
     const scroller = mobileScrollerRef.current;
     if (!drawer?.open) return;
+    if (quickStyleDirtyRef.current) {
+      if (!window.confirm('You have unsaved style changes. Discard them and close?')) {
+        return;
+      }
+      clearStylePreview();
+      setQuickStyleDirty(false);
+      setMobileStyleOpen(false);
+    }
     if (scroller) {
       scroller.scrollTo({ left: scroller.offsetWidth, behavior: 'auto' });
     } else {
       try { drawer.close(); } catch (_) {}
       setMobileMenuOpen(false);
-    setMobileSearchOpen(false);
-    setMobileStudioOpen(false);
+      setMobileSearchOpen(false);
+      setMobileStudioOpen(false);
+      setMobileStyleOpen(false);
+      setQuickStyleDirty(false);
     }
   }, []);
 
@@ -418,8 +450,10 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
         if (entry.intersectionRatio < visibleThreshold) {
           try { drawer.close(); } catch (_) {}
           setMobileMenuOpen(false);
-    setMobileSearchOpen(false);
-    setMobileStudioOpen(false);
+          setMobileSearchOpen(false);
+          setMobileStudioOpen(false);
+          setMobileStyleOpen(false);
+          setQuickStyleDirty(false);
         } else if (entry.intersectionRatio >= 0.99) {
           setMobileMenuOpen(true);
         }
@@ -510,10 +544,11 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
   );
 
   const styleSummaryLabel = useMemo(() => {
-    const modeLabel = uiColorMode === 1 ? 'Mono' : uiColorMode === 2 ? 'Neon' : 'Rainbow';
+    const activeColorMode = previewColorMode !== null ? previewColorMode : uiColorMode;
+    const modeLabel = activeColorMode === 1 ? 'Mono' : activeColorMode === 2 ? 'Neon' : 'Rainbow';
     const borderLabel = BORDER_FX_LABELS[drawerBorderFx] || 'Border Off';
     return `${modeLabel} · ${borderLabel}`;
-  }, [uiColorMode, drawerBorderFx]);
+  }, [previewColorMode, uiColorMode, drawerBorderFx]);
 
   return (
     <>
@@ -1670,12 +1705,22 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
 
                 <div className="mobile-nav-foot-bar">
                   {isSignedIn ? (
-                    <details className="mobile-nav-style">
+                    <details
+                      className="mobile-nav-style"
+                      open={mobileStyleOpen}
+                      onToggle={(e) => setMobileStyleOpen(e.currentTarget.open)}
+                    >
                       <summary className="mobile-nav-style__summary">
                         Style · {styleSummaryLabel}
                       </summary>
                       <div className="mobile-nav-style__body errl-settings-compact errl-settings-compact--drawer">
-                        <ForumStyleControls user={user} mode="quick" />
+                        {(mobileMenuOpen && mobileStyleOpen) ? (
+                          <ForumStyleControls
+                            user={user}
+                            mode="quick"
+                            onDirtyChange={handleQuickDirtyChange}
+                          />
+                        ) : null}
                         <div className="mobile-nav-style__links">
                           <Link
                             href="/account?tab=settings"

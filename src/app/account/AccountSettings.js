@@ -1,10 +1,12 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import { useBoomboxPrefs } from '../../components/BoomboxPrefsProvider';
 import Username from '../../components/Username';
 import CreatePostModal from '../../components/CreatePostModal';
 import ForumStyleControls from '../../components/ForumStyleControls';
+import { clearStylePreview, setStylePreview } from '../../lib/stylePreviewBus';
 import { getUsernameColorIndex } from '../../lib/usernameColor';
 import {
   NEW_CONTENT_SECTION_KEYS,
@@ -51,6 +53,21 @@ const WAVE_BAND_OPTIONS = [
   { value: 'mid', label: 'Mid' },
   { value: 'treble', label: 'Treble' },
 ];
+
+const BOOMBOX_PREVIEW_KEYS = ['boomboxEnabled', 'boomboxWaveEnabled', 'boomboxWaveOpts'];
+
+function shallowEqualObj(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length) return false;
+  for (let i = 0; i < keysA.length; i += 1) {
+    const k = keysA[i];
+    if (a[k] !== b[k]) return false;
+  }
+  return true;
+}
 
 /* ---------------------------------------------
    UTILITIES
@@ -587,12 +604,20 @@ function NotificationsEditor({ user, draft, setDraft, validation, saving, onSave
    MAIN COMPONENT
 --------------------------------------------- */
 
-export default function AccountSettings({ user: initialUser }) {
+export default function AccountSettings({ user: initialUser, onDirtyChange = null, guardRef = null }) {
+  const router = useRouter();
   const { boomboxEnabled, setBoomboxEnabled } = useBoomboxPrefs();
 
   const [user, setUser] = useState(initialUser);
   const [openPanel, setOpenPanel] = useState('none');
   const [saving, setSaving] = useState(false);
+  const [studioDirtyState, setStudioDirtyState] = useState({ dirty: false, count: 0, saving: false });
+  const [pendingExit, setPendingExit] = useState(null);
+  const [leaveError, setLeaveError] = useState(null);
+  const [leaveBusy, setLeaveBusy] = useState(false);
+  const studioControllerRef = useRef(null);
+  const leaveDialogRef = useRef(null);
+  const bypassUnloadRef = useRef(false);
   const [googleOAuthEnabled, setGoogleOAuthEnabled] = useState(false);
   const [googleLinked, setGoogleLinked] = useState(Boolean(user?.google_sub));
   const [hasLocalPassword, setHasLocalPassword] = useState(
@@ -732,35 +757,79 @@ export default function AccountSettings({ user: initialUser }) {
   const [contactDraft, setContactDraft] = useState({ email: '', phone: '' });
   const [pwDraft, setPwDraft] = useState({ oldPassword: '', newPassword: '' });
   const [notifDraft, setNotifDraft] = useState(notifPrefs);
-  const [waveEnabled, setWaveEnabled] = useState(false);
-  const [waveOpts, setWaveOpts] = useState(DEFAULT_WAVE_OPTS);
+  const [savedBoombox, setSavedBoombox] = useState(() => ({
+    enabled: Boolean(boomboxEnabled),
+    waveEnabled: false,
+    waveOpts: { ...DEFAULT_WAVE_OPTS },
+  }));
+  const [boomboxDraft, setBoomboxDraft] = useState(() => ({
+    enabled: Boolean(boomboxEnabled),
+    waveEnabled: false,
+    waveOpts: { ...DEFAULT_WAVE_OPTS },
+  }));
+
+  const boomboxDirtyCount = useMemo(() => {
+    let n = 0;
+    if (Boolean(boomboxDraft.enabled) !== Boolean(savedBoombox.enabled)) n += 1;
+    if (Boolean(boomboxDraft.waveEnabled) !== Boolean(savedBoombox.waveEnabled)) n += 1;
+    if (!shallowEqualObj(boomboxDraft.waveOpts, savedBoombox.waveOpts)) n += 1;
+    return n;
+  }, [boomboxDraft, savedBoombox]);
+
+  const boomboxDirty = boomboxDirtyCount > 0;
+  const boomboxDirtyRef = useRef(boomboxDirty);
+  boomboxDirtyRef.current = boomboxDirty;
 
   useEffect(() => {
-    const syncBoomboxWave = () => {
+    const syncBoombox = () => {
+      if (boomboxDirtyRef.current) return;
       const next = readBoomboxWavePrefs();
-      setWaveEnabled(next.enabled);
-      setWaveOpts(next.opts);
+      const snap = {
+        enabled: Boolean(boomboxEnabled),
+        waveEnabled: Boolean(next.enabled),
+        waveOpts: { ...DEFAULT_WAVE_OPTS, ...next.opts },
+      };
+      setSavedBoombox(snap);
+      setBoomboxDraft(snap);
     };
-    syncBoomboxWave();
-    window.addEventListener(BOOMBOX_WAVE_EVENT, syncBoomboxWave);
-    window.addEventListener('storage', syncBoomboxWave);
+    syncBoombox();
+    window.addEventListener(BOOMBOX_WAVE_EVENT, syncBoombox);
+    window.addEventListener('storage', syncBoombox);
     return () => {
-      window.removeEventListener(BOOMBOX_WAVE_EVENT, syncBoomboxWave);
-      window.removeEventListener('storage', syncBoomboxWave);
+      window.removeEventListener(BOOMBOX_WAVE_EVENT, syncBoombox);
+      window.removeEventListener('storage', syncBoombox);
     };
+  }, [boomboxEnabled]);
+
+  useEffect(() => () => {
+    clearStylePreview(BOOMBOX_PREVIEW_KEYS);
   }, []);
 
+  const updateBoomboxDraft = useCallback((updater) => {
+    setBoomboxDraft((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : { ...prev, ...updater };
+      setStylePreview({
+        boomboxEnabled: next.enabled,
+        boomboxWaveEnabled: next.waveEnabled,
+        boomboxWaveOpts: next.waveOpts,
+      });
+      return next;
+    });
+  }, []);
+
+  const handleBoomboxToggle = (next) => {
+    updateBoomboxDraft((prev) => ({ ...prev, enabled: next }));
+  };
+
   const handleWaveEnabled = (next) => {
-    setWaveEnabled(next);
-    saveBoomboxWavePrefs({ enabled: next });
+    updateBoomboxDraft((prev) => ({ ...prev, waveEnabled: next }));
   };
 
   const patchWaveOpts = (patch) => {
-    setWaveOpts((prev) => {
-      const next = { ...prev, ...patch };
-      saveBoomboxWavePrefs({ opts: next });
-      return next;
-    });
+    updateBoomboxDraft((prev) => ({
+      ...prev,
+      waveOpts: { ...prev.waveOpts, ...patch },
+    }));
   };
 
   // Sync drafts when opening panels
@@ -900,11 +969,204 @@ export default function AccountSettings({ user: initialUser }) {
 
   /* --- RENDER HELPERS --- */
 
-  if (!user) return <div className="muted">Loading account...</div>;
-
   const contactDirty = contactDraft.email !== (user?.email || '') || (contactDraft.phone || '') !== (user?.phone || '');
   const passwordDirty = Boolean(pwDraft.oldPassword || pwDraft.newPassword);
   const notifDirty = notifPrefsSnapshot(notifDraft) !== notifPrefsSnapshot(notifPrefs);
+
+  const totalDirtyCount = studioDirtyState.count + boomboxDirtyCount;
+  const hasPageDirty = studioDirtyState.dirty || boomboxDirty;
+  const anySaving = studioDirtyState.saving || leaveBusy;
+  const hasAnyUnsaved =
+    hasPageDirty ||
+    (openPanel === 'editContact' && contactDirty) ||
+    (openPanel === 'changePassword' && passwordDirty) ||
+    (openPanel === 'editNotifications' && notifDirty);
+
+  const handleSaveAll = useCallback(async () => {
+    setLeaveError(null);
+    let studioRes = { ok: true };
+    if (studioControllerRef.current?.save) {
+      studioRes = await studioControllerRef.current.save();
+    }
+    if (!studioRes?.ok) {
+      return studioRes || { ok: false, error: 'Could not save style settings.' };
+    }
+    if (boomboxDirtyRef.current) {
+      if (Boolean(boomboxDraft.enabled) !== Boolean(savedBoombox.enabled)) {
+        setBoomboxEnabled(boomboxDraft.enabled);
+      }
+      if (
+        Boolean(boomboxDraft.waveEnabled) !== Boolean(savedBoombox.waveEnabled) ||
+        !shallowEqualObj(boomboxDraft.waveOpts, savedBoombox.waveOpts)
+      ) {
+        saveBoomboxWavePrefs({
+          enabled: boomboxDraft.waveEnabled,
+          opts: boomboxDraft.waveOpts,
+        });
+      }
+      clearStylePreview(BOOMBOX_PREVIEW_KEYS);
+      setSavedBoombox({
+        enabled: boomboxDraft.enabled,
+        waveEnabled: boomboxDraft.waveEnabled,
+        waveOpts: { ...boomboxDraft.waveOpts },
+      });
+    }
+    setStatus({ type: 'success', message: 'All settings saved.', context: 'global' });
+    return { ok: true };
+  }, [boomboxDraft, savedBoombox, setBoomboxEnabled]);
+
+  const handleDiscardAll = useCallback(() => {
+    setLeaveError(null);
+    if (studioControllerRef.current?.discard) {
+      studioControllerRef.current.discard();
+    }
+    setBoomboxDraft({
+      enabled: savedBoombox.enabled,
+      waveEnabled: savedBoombox.waveEnabled,
+      waveOpts: { ...savedBoombox.waveOpts },
+    });
+    clearStylePreview(BOOMBOX_PREVIEW_KEYS);
+  }, [savedBoombox]);
+
+  // Report page dirty state upward when requested
+  useEffect(() => {
+    if (typeof onDirtyChange === 'function') {
+      onDirtyChange({ dirty: hasPageDirty, count: totalDirtyCount });
+    }
+  }, [hasPageDirty, totalDirtyCount, onDirtyChange]);
+
+  // Expose tab-switch guard to AccountTabsClient
+  useEffect(() => {
+    if (!guardRef) return;
+    guardRef.current = {
+      hasUnsaved: () => hasPageDirty,
+      confirmLeave: (onProceed) => {
+        setLeaveError(null);
+        setPendingExit({ kind: 'callback', onProceed });
+      },
+    };
+  }, [guardRef, hasPageDirty]);
+
+  // 1) Browser unload / reload / external navigation guard
+  useEffect(() => {
+    if (!hasAnyUnsaved) return undefined;
+    const onBeforeUnload = (e) => {
+      if (bypassUnloadRef.current) return;
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [hasAnyUnsaved]);
+
+  // 2) In-app anchor link capture guard (only active when page has unsaved changes)
+  useEffect(() => {
+    if (!hasPageDirty) return undefined;
+    const onClickCapture = (e) => {
+      if (e.defaultPrevented) return;
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const anchor = e.target?.closest?.('a[href]');
+      if (!anchor) return;
+      if (anchor.target === '_blank' || anchor.hasAttribute('download')) return;
+      const rawHref = anchor.getAttribute('href') || '';
+      if (!rawHref || rawHref.startsWith('#') || rawHref.startsWith('mailto:') || rawHref.startsWith('tel:') || rawHref.startsWith('javascript:')) {
+        return;
+      }
+      let targetUrl;
+      try {
+        targetUrl = new URL(anchor.href, window.location.href);
+      } catch {
+        return;
+      }
+      if (targetUrl.protocol !== 'http:' && targetUrl.protocol !== 'https:') return;
+      if (
+        targetUrl.origin === window.location.origin &&
+        targetUrl.pathname === window.location.pathname &&
+        targetUrl.search === window.location.search
+      ) {
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      setLeaveError(null);
+      setPendingExit({
+        kind: 'link',
+        href: targetUrl.href,
+        isSameOrigin: targetUrl.origin === window.location.origin,
+        relativeHref: `${targetUrl.pathname}${targetUrl.search}${targetUrl.hash}`,
+      });
+    };
+    document.addEventListener('click', onClickCapture, true);
+    return () => document.removeEventListener('click', onClickCapture, true);
+  }, [hasPageDirty]);
+
+  // Sync native <dialog> open/close state with pendingExit
+  useEffect(() => {
+    const dialog = leaveDialogRef.current;
+    if (!dialog) return;
+    if (pendingExit) {
+      if (!dialog.open) {
+        try {
+          dialog.showModal();
+        } catch {
+          dialog.setAttribute('open', '');
+        }
+      }
+    } else if (dialog.open) {
+      try {
+        dialog.close();
+      } catch {
+        dialog.removeAttribute('open');
+      }
+    }
+  }, [pendingExit]);
+
+  const executePendingExit = (exitTarget) => {
+    if (!exitTarget) return;
+    bypassUnloadRef.current = true;
+    setPendingExit(null);
+    if (exitTarget.kind === 'callback' && typeof exitTarget.onProceed === 'function') {
+      exitTarget.onProceed();
+    } else if (exitTarget.kind === 'link') {
+      if (exitTarget.isSameOrigin) {
+        router.push(exitTarget.relativeHref);
+      } else {
+        window.location.href = exitTarget.href;
+      }
+    }
+    window.setTimeout(() => {
+      bypassUnloadRef.current = false;
+    }, 800);
+  };
+
+  const handleStay = () => {
+    setLeaveError(null);
+    setPendingExit(null);
+  };
+
+  const handleDiscardAndLeave = () => {
+    const target = pendingExit;
+    handleDiscardAll();
+    executePendingExit(target);
+  };
+
+  const handleSaveAndLeave = async () => {
+    const target = pendingExit;
+    setLeaveBusy(true);
+    setLeaveError(null);
+    try {
+      const res = await handleSaveAll();
+      if (res?.ok) {
+        executePendingExit(target);
+      } else {
+        setLeaveError(res?.error || 'Could not save settings. Please try again.');
+      }
+    } finally {
+      setLeaveBusy(false);
+    }
+  };
+
+  if (!user) return <div className="muted">Loading account...</div>;
 
   const canUseNomadsForSummary = isDripNomadUser(user);
   const enabledCount = countEnabledTriggers(notifPrefs.site);
@@ -1020,7 +1282,7 @@ export default function AccountSettings({ user: initialUser }) {
           </SettingsCard>
 
           {/* SEPARATE FEATURE CARD: Errl Boombox */}
-          <section className={`card errl-boombox-card${boomboxEnabled ? ' is-active' : ''}`} aria-label="Errl Boombox settings">
+          <section className={`card errl-boombox-card${boomboxDraft.enabled ? ' is-active' : ''}`} aria-label="Errl Boombox settings">
             <div className="errl-boombox-card__head">
               <div className="errl-boombox-card__brand">
                 <span className="errl-boombox-card__icon" aria-hidden="true">
@@ -1033,17 +1295,17 @@ export default function AccountSettings({ user: initialUser }) {
               </div>
               <StudioCheckbox
                 id="studio-boombox-enabled"
-                label={boomboxEnabled ? 'Enabled' : 'Enable'}
-                checked={boomboxEnabled}
-                onChange={setBoomboxEnabled}
+                label={boomboxDraft.enabled ? 'Enabled' : 'Enable'}
+                checked={boomboxDraft.enabled}
+                onChange={handleBoomboxToggle}
                 className="errl-boombox-card__toggle"
               />
             </div>
 
-            {boomboxEnabled ? (
+            {boomboxDraft.enabled ? (
               <StudioAccordion
                 summary="Audio Wave Border"
-                badge={waveEnabled ? 'On' : 'Off'}
+                badge={boomboxDraft.waveEnabled ? 'On' : 'Off'}
                 className="errl-boombox-card__wave"
               >
                 <div className="errl-studio-stack">
@@ -1051,14 +1313,14 @@ export default function AccountSettings({ user: initialUser }) {
                     <StudioCheckbox
                       id="studio-boombox-wave"
                       label="Enable wave border"
-                      checked={waveEnabled}
+                      checked={boomboxDraft.waveEnabled}
                       onChange={handleWaveEnabled}
                     />
                     <StudioCheckbox
                       id="studio-boombox-corners"
                       label="Pulse corners"
-                      checked={Boolean(waveOpts.pulseCorners)}
-                      disabled={!waveEnabled}
+                      checked={Boolean(boomboxDraft.waveOpts.pulseCorners)}
+                      disabled={!boomboxDraft.waveEnabled}
                       onChange={(checked) => patchWaveOpts({ pulseCorners: checked })}
                     />
                   </div>
@@ -1070,10 +1332,10 @@ export default function AccountSettings({ user: initialUser }) {
                           { value: 'neon', label: 'Neon', stops: ['#00f5d4', '#818cf8', '#ff2e97'] },
                           { value: 'rainbow', label: 'Rainbow', stops: ['#ff3b7c', '#fbbf24', '#4ade80', '#22d3ee', '#818cf8', '#e879f9'] },
                           { value: 'heat', label: 'Heat', stops: ['#f97316', '#ef4444', '#fbbf24'] },
-                          { value: 'color', label: 'Custom', color: waveOpts.color || '#ec4899' },
+                          { value: 'color', label: 'Custom', color: boomboxDraft.waveOpts.color || '#ec4899' },
                         ]}
-                        value={waveOpts.style || 'neon'}
-                        disabled={!waveEnabled}
+                        value={boomboxDraft.waveOpts.style || 'neon'}
+                        disabled={!boomboxDraft.waveEnabled}
                         onSelect={(v) => patchWaveOpts({ style: v })}
                         ariaLabel="Wave border style"
                       />
@@ -1082,8 +1344,8 @@ export default function AccountSettings({ user: initialUser }) {
                       <span>Shape</span>
                       <SegmentedPills
                         options={WAVE_SHAPE_OPTIONS}
-                        value={waveOpts.shape || 'sine'}
-                        disabled={!waveEnabled}
+                        value={boomboxDraft.waveOpts.shape || 'sine'}
+                        disabled={!boomboxDraft.waveEnabled}
                         onSelect={(v) => patchWaveOpts({ shape: v })}
                         ariaLabel="Wave border shape"
                       />
@@ -1092,21 +1354,21 @@ export default function AccountSettings({ user: initialUser }) {
                       <span>Band</span>
                       <SegmentedPills
                         options={WAVE_BAND_OPTIONS}
-                        value={waveOpts.band || 'mid'}
-                        disabled={!waveEnabled}
+                        value={boomboxDraft.waveOpts.band || 'mid'}
+                        disabled={!boomboxDraft.waveEnabled}
                         onSelect={(v) => patchWaveOpts({ band: v })}
                         ariaLabel="Wave border band"
                       />
                     </div>
                   </div>
-                  {waveOpts.style === 'color' ? (
+                  {boomboxDraft.waveOpts.style === 'color' ? (
                     <label className="errl-studio-inline-color">
                       <span>Wave color</span>
                       <input
                         type="color"
                         className="errl-fx-tune__color"
-                        value={waveOpts.color || '#ec4899'}
-                        disabled={!waveEnabled}
+                        value={boomboxDraft.waveOpts.color || '#ec4899'}
+                        disabled={!boomboxDraft.waveEnabled}
                         onChange={(e) => patchWaveOpts({ color: e.target.value })}
                       />
                     </label>
@@ -1115,37 +1377,37 @@ export default function AccountSettings({ user: initialUser }) {
                     <StudioStepSlider
                       id="studio-wave-gain"
                       label="Gain"
-                      value={waveOpts.gain}
+                      value={boomboxDraft.waveOpts.gain}
                       min={0.2}
                       max={2.0}
                       step={0.1}
                       formatValue={(v) => `${v.toFixed(1)}×`}
                       accentColor="#e879f9"
-                      disabled={!waveEnabled}
+                      disabled={!boomboxDraft.waveEnabled}
                       onChange={(v) => patchWaveOpts({ gain: v })}
                     />
                     <StudioStepSlider
                       id="studio-wave-freq"
                       label="Freq"
-                      value={waveOpts.freq}
+                      value={boomboxDraft.waveOpts.freq}
                       min={0.2}
                       max={2.0}
                       step={0.1}
                       formatValue={(v) => `${v.toFixed(1)}×`}
                       accentColor="#34e1ff"
-                      disabled={!waveEnabled}
+                      disabled={!boomboxDraft.waveEnabled}
                       onChange={(v) => patchWaveOpts({ freq: v })}
                     />
                     <StudioStepSlider
                       id="studio-wave-width"
                       label="Width"
-                      value={waveOpts.thickness}
+                      value={boomboxDraft.waveOpts.thickness}
                       min={1}
                       max={5}
                       step={0.5}
                       formatValue={(v) => `${v.toFixed(1)}px`}
                       accentColor="#00f5a0"
-                      disabled={!waveEnabled}
+                      disabled={!boomboxDraft.waveEnabled}
                       onChange={(v) => patchWaveOpts({ thickness: v })}
                     />
                   </div>
@@ -1170,10 +1432,101 @@ export default function AccountSettings({ user: initialUser }) {
         {/* RIGHT COLUMN: UNIFIED THEME & UI STUDIO */}
         <div className="stack" style={{ gap: '16px' }}>
           <section id="theme-studio" className="card errl-studio-card" aria-label="Theme and UI Studio">
-            <ForumStyleControls user={user} mode="full" onLandingSaved={refreshUser} />
+            <ForumStyleControls
+              user={user}
+              mode="full"
+              onLandingSaved={refreshUser}
+              hideSaveBar={true}
+              controllerRef={studioControllerRef}
+              onDirtyChange={setStudioDirtyState}
+            />
           </section>
         </div>
       </div>
+
+      {/* Unified sticky Save / Discard bar */}
+      {hasPageDirty ? (
+        <div className="errl-studio-savebar" role="region" aria-label="Unsaved settings changes">
+          <div className="errl-studio-savebar__info">
+            <span className="errl-studio-savebar__dot" aria-hidden="true" />
+            <div>
+              <strong>
+                {totalDirtyCount} unsaved {totalDirtyCount === 1 ? 'change' : 'changes'}
+              </strong>
+              <span className="errl-studio-savebar__hint">
+                Save before leaving or changes will be lost.
+              </span>
+            </div>
+          </div>
+          <div className="errl-studio-savebar__actions">
+            <button
+              type="button"
+              className="errl-studio-reset-btn"
+              onClick={handleDiscardAll}
+              disabled={anySaving}
+            >
+              Discard
+            </button>
+            <button
+              type="button"
+              className="errl-studio-save-btn"
+              onClick={() => handleSaveAll()}
+              disabled={anySaving}
+            >
+              {anySaving ? 'Saving…' : 'Save changes'}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Native leave-page confirmation modal */}
+      <dialog
+        ref={leaveDialogRef}
+        className="errl-leave-dialog"
+        aria-labelledby="errl-leave-dialog-title"
+        onCancel={(e) => {
+          e.preventDefault();
+          handleStay();
+        }}
+      >
+        <h3 id="errl-leave-dialog-title" className="errl-leave-dialog__title">
+          Unsaved settings
+        </h3>
+        <p className="errl-leave-dialog__body">
+          You have unsaved changes. Save before leaving, or your changes will be lost.
+        </p>
+        {leaveError ? (
+          <div className="errl-studio-notice is-error" role="alert">
+            {leaveError}
+          </div>
+        ) : null}
+        <div className="errl-leave-dialog__actions">
+          <button
+            type="button"
+            className="errl-studio-reset-btn"
+            onClick={handleStay}
+            disabled={leaveBusy}
+          >
+            Stay
+          </button>
+          <button
+            type="button"
+            className="errl-studio-reset-btn errl-studio-reset-btn--danger"
+            onClick={handleDiscardAndLeave}
+            disabled={leaveBusy}
+          >
+            Discard &amp; leave
+          </button>
+          <button
+            type="button"
+            className="errl-studio-save-btn"
+            onClick={handleSaveAndLeave}
+            disabled={leaveBusy}
+          >
+            {leaveBusy ? 'Saving…' : 'Save & leave'}
+          </button>
+        </div>
+      </dialog>
 
       {/* Sheets */}
       <EditSheet open={openPanel === 'editContact'} title="Edit contact info" onClose={() => setOpenPanel('none')} dirty={contactDirty}>

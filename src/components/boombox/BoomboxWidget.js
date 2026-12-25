@@ -12,6 +12,7 @@ import {
   readBoomboxWavePrefs,
   saveBoomboxState,
 } from './storage';
+import { STYLE_PREVIEW_EVENT, getStylePreview } from '../../lib/stylePreviewBus';
 import './BoomboxWidget.css';
 
 const DEFAULT_STATE = {
@@ -86,14 +87,21 @@ export default function BoomboxWidget() {
   useEffect(() => {
     const syncWave = () => {
       const next = readBoomboxWavePrefs();
-      setWaveEnabled(next.enabled);
-      setWaveOpts(next.opts);
+      const preview = getStylePreview();
+      setWaveEnabled(
+        preview?.boomboxWaveEnabled !== undefined ? Boolean(preview.boomboxWaveEnabled) : next.enabled
+      );
+      setWaveOpts(
+        preview?.boomboxWaveOpts ? { ...DEFAULT_WAVE_OPTS, ...preview.boomboxWaveOpts } : next.opts
+      );
     };
     syncWave();
     window.addEventListener(BOOMBOX_WAVE_EVENT, syncWave);
+    window.addEventListener(STYLE_PREVIEW_EVENT, syncWave);
     window.addEventListener('storage', syncWave);
     return () => {
       window.removeEventListener(BOOMBOX_WAVE_EVENT, syncWave);
+      window.removeEventListener(STYLE_PREVIEW_EVENT, syncWave);
       window.removeEventListener('storage', syncWave);
     };
   }, []);
@@ -184,6 +192,53 @@ export default function BoomboxWidget() {
     let boxW = box.clientWidth;
     let boxH = box.clientHeight;
     let boxR = parseFloat(window.getComputedStyle(box).borderTopLeftRadius) || 18;
+    let pts = [];
+    let dists = [];
+    let totalDist = 0;
+
+    const rebuildPerimeter = () => {
+      pts = [];
+      dists = [0];
+      totalDist = 0;
+      if (boxW <= 20 || boxH <= 20) return;
+
+      const pX = 0;
+      const pY = 0;
+      const pW = Math.max(12, boxW);
+      const pH = Math.max(12, boxH);
+      const effR = Math.max(0, Math.min(boxR, pW / 2, pH / 2));
+      const step = 9;
+
+      for (let x = pX + effR; x <= pX + pW - effR; x += step) pts.push({ x, y: pY, nx: 0, ny: -1, c: false });
+      const trC = { x: pX + pW - effR, y: pY + effR };
+      for (let a = -90; a <= 0; a += 18) {
+        const rad = (a * Math.PI) / 180;
+        pts.push({ x: trC.x + effR * Math.cos(rad), y: trC.y + effR * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad), c: true });
+      }
+      for (let y = pY + effR; y <= pY + pH - effR; y += step) pts.push({ x: pX + pW, y, nx: 1, ny: 0, c: false });
+      const brC = { x: pX + pW - effR, y: pY + pH - effR };
+      for (let a = 0; a <= 90; a += 18) {
+        const rad = (a * Math.PI) / 180;
+        pts.push({ x: brC.x + effR * Math.cos(rad), y: brC.y + effR * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad), c: true });
+      }
+      for (let x = pX + pW - effR; x >= pX + effR; x -= step) pts.push({ x, y: pY + pH, nx: 0, ny: 1, c: false });
+      const blC = { x: pX + effR, y: pY + pH - effR };
+      for (let a = 90; a <= 180; a += 18) {
+        const rad = (a * Math.PI) / 180;
+        pts.push({ x: blC.x + effR * Math.cos(rad), y: blC.y + effR * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad), c: true });
+      }
+      for (let y = pY + pH - effR; y >= pY + effR; y -= step) pts.push({ x: pX, y, nx: -1, ny: 0, c: false });
+      const tlC = { x: pX + effR, y: pY + effR };
+      for (let a = 180; a < 270; a += 18) {
+        const rad = (a * Math.PI) / 180;
+        pts.push({ x: tlC.x + effR * Math.cos(rad), y: tlC.y + effR * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad), c: true });
+      }
+
+      for (let i = 1; i < pts.length; i += 1) {
+        totalDist += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+        dists.push(totalDist);
+      }
+    };
 
     const syncGeom = () => {
       boxW = box.clientWidth;
@@ -193,6 +248,7 @@ export default function BoomboxWidget() {
         const pad = 16;
         svg.setAttribute('viewBox', `${-pad} ${-pad} ${boxW + pad * 2} ${boxH + pad * 2}`);
       }
+      rebuildPerimeter();
     };
     syncGeom();
 
@@ -204,11 +260,24 @@ export default function BoomboxWidget() {
 
     let time = 0;
     let rafId = null;
-    const tick = () => {
-      if (!document.hidden && boxW > 20 && boxH > 20) {
+    let lastDrawAt = 0;
+    const FRAME_MIN_MS = 33; // ~30fps cap for smooth low-CPU wave border
+
+    const stopLoop = () => {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    };
+
+    const tick = (now) => {
+      rafId = null;
+      if (document.hidden) return;
+      if (now - lastDrawAt >= FRAME_MIN_MS && pts.length > 1) {
+        lastDrawAt = now;
         const opts = waveOptsRef.current;
         const band = opts.band || 'mid';
-        time += band === 'bass' ? 0.04 : band === 'treble' ? 0.16 : 0.09;
+        time += band === 'bass' ? 0.08 : band === 'treble' ? 0.3 : 0.18;
 
         let amp = band === 'bass' ? 3.8 : band === 'treble' ? 2.0 : 2.6;
         const m = micRef.current;
@@ -222,46 +291,6 @@ export default function BoomboxWidget() {
         }
         amp = Math.min(9.5, amp * Number(opts.gain || 1));
 
-        const inset = 0;
-        const pX = inset;
-        const pY = inset;
-        const pW = Math.max(12, boxW - inset * 2);
-        const pH = Math.max(12, boxH - inset * 2);
-        const effR = Math.max(0, Math.min(boxR - inset, pW / 2, pH / 2));
-
-        const pts = [];
-        const step = 9;
-        for (let x = pX + effR; x <= pX + pW - effR; x += step) pts.push({ x, y: pY, nx: 0, ny: -1, c: false });
-        const trC = { x: pX + pW - effR, y: pY + effR };
-        for (let a = -90; a <= 0; a += 18) {
-          const rad = (a * Math.PI) / 180;
-          pts.push({ x: trC.x + effR * Math.cos(rad), y: trC.y + effR * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad), c: true });
-        }
-        for (let y = pY + effR; y <= pY + pH - effR; y += step) pts.push({ x: pX + pW, y, nx: 1, ny: 0, c: false });
-        const brC = { x: pX + pW - effR, y: pY + pH - effR };
-        for (let a = 0; a <= 90; a += 18) {
-          const rad = (a * Math.PI) / 180;
-          pts.push({ x: brC.x + effR * Math.cos(rad), y: brC.y + effR * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad), c: true });
-        }
-        for (let x = pX + pW - effR; x >= pX + effR; x -= step) pts.push({ x, y: pY + pH, nx: 0, ny: 1, c: false });
-        const blC = { x: pX + effR, y: pY + pH - effR };
-        for (let a = 90; a <= 180; a += 18) {
-          const rad = (a * Math.PI) / 180;
-          pts.push({ x: blC.x + effR * Math.cos(rad), y: blC.y + effR * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad), c: true });
-        }
-        for (let y = pY + pH - effR; y >= pY + effR; y -= step) pts.push({ x: pX, y, nx: -1, ny: 0, c: false });
-        const tlC = { x: pX + effR, y: pY + effR };
-        for (let a = 180; a < 270; a += 18) {
-          const rad = (a * Math.PI) / 180;
-          pts.push({ x: tlC.x + effR * Math.cos(rad), y: tlC.y + effR * Math.sin(rad), nx: Math.cos(rad), ny: Math.sin(rad), c: true });
-        }
-
-        let totalDist = 0;
-        const dists = [0];
-        for (let i = 1; i < pts.length; i += 1) {
-          totalDist += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-          dists.push(totalDist);
-        }
         const baseFreq = band === 'bass' ? 0.035 : band === 'treble' ? 0.14 : 0.075;
         const rawFreq = baseFreq * Number(opts.freq || 1);
         const cycles = Math.max(1, Math.round((totalDist * rawFreq) / (2 * Math.PI)));
@@ -280,10 +309,26 @@ export default function BoomboxWidget() {
       }
       rafId = requestAnimationFrame(tick);
     };
-    rafId = requestAnimationFrame(tick);
+
+    const startLoop = () => {
+      if (rafId === null && !document.hidden) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    const onVisibility = () => {
+      if (document.hidden) stopLoop();
+      else {
+        lastDrawAt = 0;
+        startLoop();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    startLoop();
 
     return () => {
-      if (rafId !== null) cancelAnimationFrame(rafId);
+      stopLoop();
+      document.removeEventListener('visibilitychange', onVisibility);
       if (ro) ro.disconnect();
     };
   }, [waveEnabled, state.minimized]);

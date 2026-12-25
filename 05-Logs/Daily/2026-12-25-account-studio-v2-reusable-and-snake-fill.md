@@ -43,3 +43,19 @@ Refined the **Theme & UI Studio** based on preview feedback: removed the confusi
 - Verified with `npm run lint` (`eslint .`) and `npm run build` (`57/57` pages).
 - Zero DB migrations; `errl-portal/` remains clean and untouched.
 - Changes live on branch `feat/account-ui-studio-overhaul`.
+
+
+---
+
+## 6. Follow-Up: Performance Overhaul & Draft-First Save / Leave-Page Guard
+
+- **Preview bus (`src/lib/stylePreviewBus.js`):** In-memory override layer wired into `UiPrefsProvider`, `BoomboxPrefsProvider`, `BoomboxWidget`, `PortalBackdrop`, and `ForumBorderFxHost` so edits preview live without writing to `localStorage`, cookies, or the server.
+- **Draft-first explicit Save:**
+  - `ForumStyleControls.js` keeps `savedSnapshot` vs `draft`, renames the preset button to `+ Preset`, drops `aria-pressed` from label-toggling Play/Pause buttons, clears preview overrides on unmount, and shows a compact Save/Discard bar in `mode="quick"`.
+  - `AccountSettings.js` converts Errl Boombox + Audio Wave Border to draft state, mounts a unified sticky bottom Save/Discard bar, and guards unsaved exits across `beforeunload`, in-app link clicks (capture phase), and tab switches (`AccountTabsClient.js` `guardRef`) with a native `<dialog>` modal (**Stay**, **Discard & leave**, **Save & leave**).
+  - `SiteHeader.js` lazy-mounts quick `<ForumStyleControls mode="quick" />` only when the Browse drawer Style fold is open, and guards closing while dirty.
+- **Performance optimizations:**
+  - **Header Bubble Snake (`ForumBorderFxHost.js`):** Rewritten from 210–420 animated SVG `<circle>` DOM nodes + `feGaussianBlur` + `getPointAtLength()` to a single `<canvas>` trail (`MAX_TRAIL_CIRCLES_PER_HEAD = 160`), O(1) rounded-rect math, and 0–2 GPU-composited head badges (`translate3d`). Throttled to 30fps at calm speeds (`<= 0.5×`), cancels `requestAnimationFrame` when hidden (`visibilitychange`) or scrolled offscreen (`IntersectionObserver`), flushes `sessionStorage` every 10s, and memoizes Static Noise PNG tiles (max 12).
+  - **Backdrop bubbles (`PortalBackdrop.js`):** Pre-renders 12 offscreen hue-bucket Fresnel sprites once instead of per-frame `createRadialGradient()` allocations, keeps the canvas mounted across slider changes (`[enabled, fx.rbEnabled]`), caps at ~40fps, early-exits `onPointerMove`, and cancels rAF when hidden.
+  - **Boombox Wave (`BoomboxWidget.js`):** Caches perimeter points in `syncGeom()`, caps at ~30fps, and cancels rAF when hidden.
+  - **CSS (`globals.css`):** Border chip preview animations run only on `.is-active` / `:hover` / `:focus-visible`, Static chip pulse uses compositor-only `opacity`, and removed idle `neonChase` animation on `.errl-studio-preview`.

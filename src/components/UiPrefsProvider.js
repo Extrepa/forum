@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { STYLE_PREVIEW_EVENT, getStylePreview } from '../lib/stylePreviewBus';
 
 const AVATAR_FRAME_KEY = 'errl_avatar_frame_mode_v1';
 const VALID_AVATAR_FRAMES = new Set(['ring', 'glow', 'minimal']);
@@ -31,6 +32,7 @@ export function UiPrefsProvider({
   const [uiBorderColor, setUiBorderColor] = useState(initialBorderColor);
   const [uiInvertColors, setUiInvertColors] = useState(!!initialInvertColors);
   const [avatarFrameMode, setAvatarFrameModeState] = useState('glow');
+  const [preview, setPreview] = useState(null);
 
   useEffect(() => {
     try {
@@ -39,6 +41,16 @@ export function UiPrefsProvider({
         setAvatarFrameModeState(saved);
       }
     } catch (_) {}
+  }, []);
+
+  useEffect(() => {
+    const syncPreview = () => {
+      const cur = getStylePreview();
+      setPreview(cur ? { ...cur } : null);
+    };
+    syncPreview();
+    window.addEventListener(STYLE_PREVIEW_EVENT, syncPreview);
+    return () => window.removeEventListener(STYLE_PREVIEW_EVENT, syncPreview);
   }, []);
 
   const setAvatarFrameMode = (next) => {
@@ -58,15 +70,22 @@ export function UiPrefsProvider({
 
   useEffect(() => {
     const root = document.documentElement;
-    root.setAttribute('data-ui-color-mode', uiColorMode.toString());
-    root.setAttribute('data-ui-invert', uiInvertColors.toString());
-    root.setAttribute('data-avatar-frame-mode', avatarFrameMode);
-    if (uiBorderColor) {
-      root.style.setProperty('--ui-border-color', uiBorderColor);
+    const effColorMode = preview?.uiColorMode !== undefined ? preview.uiColorMode : uiColorMode;
+    const effBorderColor = preview?.uiBorderColor !== undefined ? preview.uiBorderColor : uiBorderColor;
+    const effInvertColors = preview?.uiInvertColors !== undefined ? Boolean(preview.uiInvertColors) : uiInvertColors;
+    const effAvatarFrame = preview?.avatarFrameMode !== undefined
+      ? (VALID_AVATAR_FRAMES.has(preview.avatarFrameMode) ? preview.avatarFrameMode : 'glow')
+      : avatarFrameMode;
+
+    root.setAttribute('data-ui-color-mode', effColorMode.toString());
+    root.setAttribute('data-ui-invert', effInvertColors.toString());
+    root.setAttribute('data-avatar-frame-mode', effAvatarFrame);
+    if (effBorderColor) {
+      root.style.setProperty('--ui-border-color', effBorderColor);
     } else {
       root.style.removeProperty('--ui-border-color');
     }
-  }, [uiColorMode, uiInvertColors, uiBorderColor, avatarFrameMode]);
+  }, [uiColorMode, uiInvertColors, uiBorderColor, avatarFrameMode, preview]);
 
   const refresh = async () => {
     try {
@@ -98,4 +117,3 @@ export function UiPrefsProvider({
 export function useUiPrefs() {
   return useContext(UiPrefsContext);
 }
-

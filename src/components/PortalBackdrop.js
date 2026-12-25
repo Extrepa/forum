@@ -2,10 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { FORUM_BACKDROP_FX_KEY, normalizeBackdropFx } from '../lib/backdropFxPrefs';
+import { STYLE_PREVIEW_EVENT, getStylePreview } from '../lib/stylePreviewBus';
 
 const FX_COOKIE_NAME = 'errl_fx_v1';
 const FORUM_FX_ENABLED_KEY = 'errl_forum_portal_fx';
 const FX_SESSION_CACHE_KEY = 'errl_portal_fx_cache_v1';
+const SPRITE_SIZE = 64;
+const SPRITE_BUCKETS = 12;
 
 function readCookie(name) {
   if (typeof document === 'undefined') return null;
@@ -107,27 +110,90 @@ function isOverInteractiveUi(target) {
   return Boolean(target.closest('a, button, input, textarea, select, label, .card, header, footer, [role="dialog"], [role="menu"]'));
 }
 
+function renderBubbleSprite(hueDeg) {
+  const c = document.createElement('canvas');
+  c.width = SPRITE_SIZE;
+  c.height = SPRITE_SIZE;
+  const sctx = c.getContext('2d');
+  if (!sctx) return c;
+
+  const half = SPRITE_SIZE / 2;
+  const r = half - 2;
+  const baseHue = ((hueDeg % 360) + 360) % 360;
+  const rimHue2 = (baseHue + 85) % 360;
+
+  // 1. Hollow Fresnel body (dark transparent center -> iridescent rainbow rim)
+  const bodyGrad = sctx.createRadialGradient(half, half, r * 0.15, half, half, r);
+  bodyGrad.addColorStop(0, 'rgba(26, 26, 52, 0.14)');
+  bodyGrad.addColorStop(0.62, 'rgba(26, 26, 52, 0.18)');
+  bodyGrad.addColorStop(0.84, `hsla(${baseHue}, 75%, 64%, 0.34)`);
+  bodyGrad.addColorStop(1, `hsla(${rimHue2}, 82%, 72%, 0.58)`);
+
+  sctx.beginPath();
+  sctx.arc(half, half, r, 0, Math.PI * 2);
+  sctx.fillStyle = bodyGrad;
+  sctx.fill();
+
+  // 2. Thin rainbow rim stroke
+  sctx.lineWidth = 1.6;
+  sctx.strokeStyle = `hsla(${baseHue}, 82%, 74%, 0.52)`;
+  sctx.stroke();
+
+  // 3. Crisp specular highlight (upper-right glint)
+  const sx = half + r * 0.36;
+  const sy = half - r * 0.36;
+  const sr = Math.max(2.6, r * 0.24);
+  const specGrad = sctx.createRadialGradient(sx, sy, 0, sx, sy, sr);
+  specGrad.addColorStop(0, 'rgba(255, 255, 255, 0.82)');
+  specGrad.addColorStop(0.55, 'rgba(255, 255, 255, 0.28)');
+  specGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  sctx.beginPath();
+  sctx.arc(sx, sy, sr, 0, Math.PI * 2);
+  sctx.fillStyle = specGrad;
+  sctx.fill();
+
+  return c;
+}
+
 /**
- * Main Portal-matched cosmic backdrop + Fresnel soap-bubble Rising Bubbles canvas
- * mirroring rise-bubbles-three.js visuals & Phone RB modes (Ambient, Drag & Fling, Pop).
+ * Main Portal-matched cosmic backdrop + sprite-cached Fresnel soap-bubble canvas.
+ * Reads in-memory stylePreviewBus overrides first so Studio edits preview live
+ * without persisting until the user explicitly clicks Save.
  */
 export default function PortalBackdrop({ isSignedIn = false }) {
   const [fx, setFx] = useState(DEFAULT_FX);
   const [enabled, setEnabled] = useState(true);
   const canvasRef = useRef(null);
+  const fxRef = useRef(DEFAULT_FX);
+
+  useEffect(() => {
+    fxRef.current = fx;
+  }, [fx]);
 
   useEffect(() => {
     const syncFromLocalAndCookie = () => {
-      try {
-        const pref = window.localStorage.getItem(FORUM_FX_ENABLED_KEY);
-        if (pref === '0') {
-          setEnabled(false);
-          return true;
+      const preview = getStylePreview();
+
+      if (preview && preview.portalFxEnabled !== undefined) {
+        setEnabled(Boolean(preview.portalFxEnabled));
+      } else {
+        try {
+          const pref = window.localStorage.getItem(FORUM_FX_ENABLED_KEY);
+          if (pref === '0') {
+            setEnabled(false);
+            return true;
+          }
+          setEnabled(true);
+        } catch {
+          // ignore
         }
-        setEnabled(true);
-      } catch {
-        // ignore
       }
+
+      if (preview && preview.backdropFx) {
+        setFx({ ...DEFAULT_FX, ...normalizeBackdropFx(preview.backdropFx) });
+        return true;
+      }
+
       try {
         const forumRaw = window.localStorage.getItem(FORUM_BACKDROP_FX_KEY);
         if (forumRaw) {
@@ -154,6 +220,7 @@ export default function PortalBackdrop({ isSignedIn = false }) {
     };
     window.addEventListener('focus', syncFromLocalAndCookie, { passive: true });
     window.addEventListener('errl:fx-changed', syncFromLocalAndCookie);
+    window.addEventListener(STYLE_PREVIEW_EVENT, syncFromLocalAndCookie);
     document.addEventListener('visibilitychange', onVisibility);
 
     const handledLocally = syncFromLocalAndCookie();
@@ -161,6 +228,7 @@ export default function PortalBackdrop({ isSignedIn = false }) {
       return () => {
         window.removeEventListener('focus', syncFromLocalAndCookie);
         window.removeEventListener('errl:fx-changed', syncFromLocalAndCookie);
+        window.removeEventListener(STYLE_PREVIEW_EVENT, syncFromLocalAndCookie);
         document.removeEventListener('visibilitychange', onVisibility);
       };
     }
@@ -175,6 +243,7 @@ export default function PortalBackdrop({ isSignedIn = false }) {
           return () => {
             window.removeEventListener('focus', syncFromLocalAndCookie);
             window.removeEventListener('errl:fx-changed', syncFromLocalAndCookie);
+            window.removeEventListener(STYLE_PREVIEW_EVENT, syncFromLocalAndCookie);
             document.removeEventListener('visibilitychange', onVisibility);
           };
         }
@@ -195,7 +264,7 @@ export default function PortalBackdrop({ isSignedIn = false }) {
         } catch {
           // ignore
         }
-        if (extracted) setFx(extracted);
+        if (extracted && !getStylePreview()?.backdropFx) setFx(extracted);
       })
       .catch(() => {});
 
@@ -203,11 +272,13 @@ export default function PortalBackdrop({ isSignedIn = false }) {
       cancelled = true;
       window.removeEventListener('focus', syncFromLocalAndCookie);
       window.removeEventListener('errl:fx-changed', syncFromLocalAndCookie);
+      window.removeEventListener(STYLE_PREVIEW_EVENT, syncFromLocalAndCookie);
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [isSignedIn]);
 
-  // Lightweight 2D Canvas Fresnel Soap-Bubble Rising Bubbles matching rise-bubbles-three.js
+  // Sprite-cached 2D Canvas Fresnel Soap-Bubble Rising Bubbles
+  // Only re-initializes when enabled or rbEnabled changes — slider tweaks mutate live via fxRef.
   useEffect(() => {
     if (!enabled || !fx.rbEnabled) return undefined;
     if (typeof window === 'undefined') return undefined;
@@ -217,6 +288,13 @@ export default function PortalBackdrop({ isSignedIn = false }) {
     if (!canvas) return undefined;
     const ctx = canvas.getContext('2d', { alpha: true });
     if (!ctx) return undefined;
+
+    // Pre-render 12 hue-bucket bubble sprites once (eliminates per-frame createRadialGradient allocations)
+    const sprites = Array.from({ length: SPRITE_BUCKETS }, (_, i) =>
+      renderBubbleSprite((i * 360) / SPRITE_BUCKETS)
+    );
+    let customHueKey = null;
+    let customHueSprite = null;
 
     let w = window.innerWidth;
     let h = window.innerHeight;
@@ -234,11 +312,14 @@ export default function PortalBackdrop({ isSignedIn = false }) {
     };
     resize();
 
-    const baseCount = w < 640 ? 10 : 18;
-    const count = Math.max(6, Math.min(28, Math.round(baseCount * fx.rbDensity)));
+    const targetBubbleCount = (density) => {
+      const baseCount = w < 640 ? 10 : 18;
+      return Math.max(6, Math.min(28, Math.round(baseCount * (Number(density) || 1))));
+    };
 
     const makeBubble = (randomY = false) => {
-      // Matches rise-bubbles-three.js: minSize 14px..maxSize 36px + 10% jumbo (1.6x)
+      const curSpeed = Number(fxRef.current.rbSpeed) || 1;
+      const curWobble = Number(fxRef.current.rbWobble) || 1;
       let diameter = 14 + Math.random() * 22;
       if (Math.random() < 0.1) diameter *= 1.6;
       const r = diameter / 2;
@@ -247,28 +328,33 @@ export default function PortalBackdrop({ isSignedIn = false }) {
         y: randomY ? Math.random() * h : h + r + Math.random() * 60,
         r,
         vx: (Math.random() - 0.5) * 0.22,
-        vy: -(0.32 + Math.random() * 0.58) * fx.rbSpeed,
+        vy: -(0.32 + Math.random() * 0.58) * curSpeed,
         phase: Math.random() * Math.PI * 2,
-        wobbleAmp: (0.22 + Math.random() * 0.45) * fx.rbWobble,
+        wobbleBase: 0.22 + Math.random() * 0.45,
+        wobbleAmp: (0.22 + Math.random() * 0.45) * curWobble,
         hueSeed: Math.random() * 360,
       };
     };
 
-    const bubbles = Array.from({ length: count }, () => makeBubble(true));
+    const bubbles = Array.from({ length: targetBubbleCount(fxRef.current.rbDensity) }, () => makeBubble(true));
     const ripples = [];
 
     let pointer = { x: -9999, y: -9999, down: false, lastX: 0, lastY: 0 };
     let grabbed = null;
 
     const onPointerMove = (e) => {
+      const curFx = fxRef.current;
+      if (!grabbed && !(pointer.down && curFx.rbMode === 'classic') && !(curFx.rbMode === 'ambient' && curFx.rbAttract)) {
+        return;
+      }
       const x = e.clientX;
       const y = e.clientY;
-      if (grabbed && fx.rbMode === 'classic') {
+      if (grabbed && curFx.rbMode === 'classic') {
         grabbed.vx = (x - pointer.lastX) * 0.55;
         grabbed.vy = (y - pointer.lastY) * 0.55;
         grabbed.x = x;
         grabbed.y = y;
-      } else if (pointer.down && fx.rbMode === 'classic') {
+      } else if (pointer.down && curFx.rbMode === 'classic') {
         const dx = x - pointer.lastX;
         const dy = y - pointer.lastY;
         for (const b of bubbles) {
@@ -287,6 +373,7 @@ export default function PortalBackdrop({ isSignedIn = false }) {
 
     const onPointerDown = (e) => {
       if (isOverInteractiveUi(e.target)) return;
+      const curFx = fxRef.current;
       const x = e.clientX;
       const y = e.clientY;
       pointer.down = true;
@@ -295,16 +382,16 @@ export default function PortalBackdrop({ isSignedIn = false }) {
       pointer.x = x;
       pointer.y = y;
 
-      if (fx.rbMode === 'pop') {
+      if (curFx.rbMode === 'pop') {
         for (let i = bubbles.length - 1; i >= 0; i--) {
           const b = bubbles[i];
           if (Math.hypot(b.x - x, b.y - y) <= b.r + 12) {
-            ripples.push({ x: b.x, y: b.y, r: b.r * 0.6, maxR: b.r * 3.2, alpha: 0.7, hue: fx.rbHue ?? b.hueSeed });
+            ripples.push({ x: b.x, y: b.y, r: b.r * 0.6, maxR: b.r * 3.2, alpha: 0.7, hue: curFx.rbHue ?? b.hueSeed });
             bubbles[i] = makeBubble(false);
             return;
           }
         }
-      } else if (fx.rbMode === 'classic') {
+      } else if (curFx.rbMode === 'classic') {
         for (let i = bubbles.length - 1; i >= 0; i--) {
           const b = bubbles[i];
           if (Math.hypot(b.x - x, b.y - y) <= b.r + 14) {
@@ -314,8 +401,8 @@ export default function PortalBackdrop({ isSignedIn = false }) {
         }
       }
 
-      if (fx.rbRipples) {
-        ripples.push({ x, y, r: 8, maxR: 72, alpha: 0.45, hue: fx.rbHue ?? 205 });
+      if (curFx.rbRipples) {
+        ripples.push({ x, y, r: 8, maxR: 72, alpha: 0.45, hue: curFx.rbHue ?? 205 });
       }
     };
 
@@ -324,122 +411,142 @@ export default function PortalBackdrop({ isSignedIn = false }) {
       grabbed = null;
     };
 
-    window.addEventListener('resize', resize, { passive: true });
-    window.addEventListener('pointermove', onPointerMove, { passive: true });
-    window.addEventListener('pointerdown', onPointerDown, { passive: true });
-    window.addEventListener('pointerup', onPointerUp, { passive: true });
-
     let rafId = 0;
     let lastTime = performance.now();
+    let lastDrawAt = 0;
+    const FRAME_MIN_MS = 25; // ~40fps cap for calm rising bubbles
+
+    const stopLoop = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
 
     const tick = (now) => {
-      if (document.hidden) {
+      rafId = 0;
+      if (document.hidden) return;
+
+      if (now - lastDrawAt >= FRAME_MIN_MS) {
+        const curFx = fxRef.current;
+        const dt = Math.min(48, Math.max(8, now - lastTime)) / 16.67;
         lastTime = now;
-        rafId = window.requestAnimationFrame(tick);
-        return;
-      }
-      const dt = Math.min(32, now - lastTime) / 16.67;
-      lastTime = now;
-      const tSec = now * 0.001;
+        lastDrawAt = now;
+        const tSec = now * 0.001;
 
-      ctx.clearRect(0, 0, w, h);
+        // Smoothly adapt bubble count if density changed
+        const desiredCount = targetBubbleCount(curFx.rbDensity);
+        if (bubbles.length < desiredCount) {
+          bubbles.push(makeBubble(true));
+        } else if (bubbles.length > desiredCount) {
+          bubbles.pop();
+        }
 
-      for (let i = 0; i < bubbles.length; i++) {
-        const b = bubbles[i];
-        if (b !== grabbed) {
-          b.phase += 0.024 * dt;
-          if (fx.rbMode === 'ambient' && fx.rbAttract && pointer.x > 0) {
-            const dx = pointer.x - b.x;
-            const dy = pointer.y - b.y;
-            const d2 = dx * dx + dy * dy;
-            if (d2 > 100 && d2 < 26000) {
-              const dist = Math.sqrt(d2);
-              b.vx += (dx / dist) * 0.018 * dt;
-              b.vy += (dy / dist) * 0.014 * dt;
-            }
+        // Update single custom hue sprite only if rbHue changed
+        let fixedSprite = null;
+        if (curFx.rbHue !== null) {
+          const hueKey = Math.round(curFx.rbHue);
+          if (hueKey !== customHueKey || !customHueSprite) {
+            customHueKey = hueKey;
+            customHueSprite = renderBubbleSprite(hueKey);
           }
-          b.vx *= 0.985;
-          const targetVy = -(0.32 + (b.r / 34) * 0.42) * fx.rbSpeed;
-          b.vy += (targetVy - b.vy) * 0.015 * dt;
+          fixedSprite = customHueSprite;
+        }
 
-          b.x += (b.vx + Math.sin(b.phase) * b.wobbleAmp * 0.35) * dt;
-          b.y += b.vy * dt;
+        ctx.clearRect(0, 0, w, h);
+        ctx.globalAlpha = Math.max(0.15, Math.min(1, Number(curFx.rbAlpha) || 0.95));
 
-          if (b.y < -b.r - 20) {
-            bubbles[i] = makeBubble(false);
+        for (let i = 0; i < bubbles.length; i++) {
+          const b = bubbles[i];
+          if (b !== grabbed) {
+            b.phase += 0.024 * dt;
+            if (curFx.rbMode === 'ambient' && curFx.rbAttract && pointer.x > 0) {
+              const dx = pointer.x - b.x;
+              const dy = pointer.y - b.y;
+              const d2 = dx * dx + dy * dy;
+              if (d2 > 100 && d2 < 26000) {
+                const dist = Math.sqrt(d2);
+                b.vx += (dx / dist) * 0.018 * dt;
+                b.vy += (dy / dist) * 0.014 * dt;
+              }
+            }
+            b.vx *= 0.985;
+            const targetVy = -(0.32 + (b.r / 34) * 0.42) * curFx.rbSpeed;
+            b.vy += (targetVy - b.vy) * 0.015 * dt;
+
+            const wobble = (b.wobbleBase || 0.35) * (Number(curFx.rbWobble) || 1);
+            b.x += (b.vx + Math.sin(b.phase) * wobble * 0.35) * dt;
+            b.y += b.vy * dt;
+
+            if (b.y < -b.r - 20) {
+              bubbles[i] = makeBubble(false);
+              continue;
+            }
+            if (b.x < -b.r) b.x = w + b.r;
+            if (b.x > w + b.r) b.x = -b.r;
+          }
+
+          let sprite = fixedSprite;
+          if (!sprite) {
+            const hue = ((b.hueSeed + tSec * 18) % 360 + 360) % 360;
+            const bucket = Math.floor((hue / 360) * SPRITE_BUCKETS) % SPRITE_BUCKETS;
+            sprite = sprites[bucket];
+          }
+          const d = b.r * 2;
+          ctx.drawImage(sprite, b.x - b.r, b.y - b.r, d, d);
+        }
+
+        ctx.globalAlpha = 1;
+
+        for (let i = ripples.length - 1; i >= 0; i--) {
+          const rp = ripples[i];
+          rp.r += 2.2 * dt;
+          rp.alpha -= 0.022 * dt;
+          if (rp.alpha <= 0 || rp.r >= rp.maxR) {
+            ripples.splice(i, 1);
             continue;
           }
-          if (b.x < -b.r) b.x = w + b.r;
-          if (b.x > w + b.r) b.x = -b.r;
+          ctx.beginPath();
+          ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+          ctx.lineWidth = 1.4;
+          ctx.strokeStyle = `hsla(${rp.hue}, 85%, 74%, ${rp.alpha})`;
+          ctx.stroke();
         }
-
-        // Exact Fresnel soap-bubble look matching rise-bubbles-three.js shader:
-        // Hollow dark-indigo center + Fresnel rainbow iridescent rim + crisp top-right specular glint
-        const baseHue = fx.rbHue !== null
-          ? (fx.rbHue + Math.sin(tSec * 0.35 + b.phase) * 18)
-          : ((b.hueSeed + tSec * 18) % 360);
-        const rimHue2 = (baseHue + 85) % 360;
-        const a = fx.rbAlpha;
-
-        // 1. Hollow Fresnel body (dark transparent center -> iridescent rainbow rim)
-        const bodyGrad = ctx.createRadialGradient(b.x, b.y, b.r * 0.15, b.x, b.y, b.r);
-        bodyGrad.addColorStop(0, `rgba(26, 26, 52, ${0.14 * a})`);
-        bodyGrad.addColorStop(0.62, `rgba(26, 26, 52, ${0.18 * a})`);
-        bodyGrad.addColorStop(0.84, `hsla(${baseHue}, 75%, 64%, ${0.34 * a})`);
-        bodyGrad.addColorStop(1, `hsla(${rimHue2}, 82%, 72%, ${0.58 * a})`);
-
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-        ctx.fillStyle = bodyGrad;
-        ctx.fill();
-
-        // 2. Thin rainbow rim stroke
-        ctx.lineWidth = 1.1;
-        ctx.strokeStyle = `hsla(${baseHue}, 82%, 74%, ${0.52 * a})`;
-        ctx.stroke();
-
-        // 3. Crisp specular highlight (lightDir = (1, 1, 1) -> upper-right glint)
-        const sx = b.x + b.r * 0.36;
-        const sy = b.y - b.r * 0.36;
-        const sr = Math.max(1.8, b.r * 0.24);
-        const specGrad = ctx.createRadialGradient(sx, sy, 0, sx, sy, sr);
-        specGrad.addColorStop(0, `rgba(255, 255, 255, ${0.82 * a})`);
-        specGrad.addColorStop(0.55, `rgba(255, 255, 255, ${0.28 * a})`);
-        specGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-        ctx.beginPath();
-        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
-        ctx.fillStyle = specGrad;
-        ctx.fill();
-      }
-
-      for (let i = ripples.length - 1; i >= 0; i--) {
-        const rp = ripples[i];
-        rp.r += 2.2 * dt;
-        rp.alpha -= 0.022 * dt;
-        if (rp.alpha <= 0 || rp.r >= rp.maxR) {
-          ripples.splice(i, 1);
-          continue;
-        }
-        ctx.beginPath();
-        ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
-        ctx.lineWidth = 1.4;
-        ctx.strokeStyle = `hsla(${rp.hue}, 85%, 74%, ${rp.alpha})`;
-        ctx.stroke();
       }
 
       rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(tick);
+    const startLoop = () => {
+      if (!rafId && !document.hidden) {
+        lastTime = performance.now();
+        lastDrawAt = 0;
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const onVisibility = () => {
+      if (document.hidden) stopLoop();
+      else startLoop();
+    };
+
+    window.addEventListener('resize', resize, { passive: true });
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('pointerdown', onPointerDown, { passive: true });
+    window.addEventListener('pointerup', onPointerUp, { passive: true });
+    document.addEventListener('visibilitychange', onVisibility);
+
+    startLoop();
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      stopLoop();
       window.removeEventListener('resize', resize);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointerup', onPointerUp);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [enabled, fx]);
+  }, [enabled, fx.rbEnabled]);
 
   if (!enabled) return null;
 

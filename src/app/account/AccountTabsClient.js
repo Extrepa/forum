@@ -126,8 +126,19 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
       return null;
     }
   }, [user?.avatar_state]);
+  const accountSettingsGuardRef = useRef(null);
 
   const handleTabChange = (tab) => {
+    if (
+      activeTab === 'account' &&
+      tab !== 'account' &&
+      accountSettingsGuardRef.current?.hasUnsaved?.()
+    ) {
+      accountSettingsGuardRef.current.confirmLeave(() => {
+        router.push(`/account?tab=${tab}`, { scroll: false });
+      });
+      return;
+    }
     router.push(`/account?tab=${tab}`, { scroll: false });
   };
 
@@ -1047,7 +1058,7 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
 <hr style={{ marginTop: 0, marginBottom: '10px', border: 'none', borderTop: '1px solid rgba(255, 255, 255, 0.1)' }} />
 
           {user ? (
-            <AccountSettings user={user} />
+            <AccountSettings user={user} guardRef={accountSettingsGuardRef} />
           ) : (
             <ClaimUsernameForm noCardWrapper={true} />
           )}
