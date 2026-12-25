@@ -26,10 +26,10 @@ export const FX_INTENSITY_TIERS = [
     id: 'ambient',
     label: 'Ambient',
     speedTag: 'Balanced',
-    desc: 'Cosmic backdrop, rising bubbles, and orbiting header Errl/Avatar with no border FX.',
+    desc: 'Cosmic backdrop and rising bubbles with calm static borders (header snake off).',
     portalBackdrop: true,
     borderFx: 'off',
-    headerSnake: true,
+    headerSnake: false,
   },
   {
     id: 'pulse',
@@ -59,7 +59,7 @@ export function detectCurrentIntensityTier() {
     const headerSnake = readHeaderSnakeEnabled();
 
     if (!portalFx && borderFx === 'off' && !headerSnake) return 'still';
-    if (portalFx && borderFx === 'off' && headerSnake) return 'ambient';
+    if (portalFx && borderFx === 'off' && !headerSnake) return 'ambient';
     if (portalFx && borderFx === 'diffraction' && headerSnake) return 'pulse';
     if (portalFx && borderFx === 'snake-css' && headerSnake) return 'overdrive';
     return 'custom';
