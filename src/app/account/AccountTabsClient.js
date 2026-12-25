@@ -1608,7 +1608,7 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
               <div className="account-edit-panel">
                 <div style={{ marginBottom: '8px' }}>
                   <h2 className="section-title" style={{ margin: 0 }}>Avatar</h2>
-                  <span className="muted" style={{ fontSize: '12px' }}>Customize your avatar shown across the forum.</span>
+                  <span className="muted" style={{ fontSize: '12px' }}>Shown across the forum — edits preview live until you save.</span>
                 </div>
                 <div className="account-avatar-summary">
                   <div className="account-avatar-summary__content">
@@ -1630,8 +1630,8 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                       )}
                     </div>
                     <div className="account-avatar-summary__meta">
-                      <div style={{ fontSize: '13px' }}>Main preview + mini preview</div>
-                      <div className="muted" style={{ fontSize: '12px' }}>Open the editor when you need changes.</div>
+                      <div style={{ fontSize: '13px' }}>Full &amp; mini sizes</div>
+                      <div className="muted" style={{ fontSize: '12px' }}>Open the editor to customize face, eyes, and mouth.</div>
                     </div>
                   </div>
                   <div className="account-avatar-summary__action">
@@ -1669,7 +1669,7 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                   />
                 )}
                 <div className="errl-studio-field" style={{ marginTop: '12px' }}>
-                  <span>Avatar border &amp; username preview</span>
+                  <span>Border style</span>
                   <AvatarFramePicker
                     value={avatarFrameDraft || 'glow'}
                     defaultValue="glow"
@@ -1682,9 +1682,6 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                     usernameColorHex={currentUsernameColorHex}
                     onColorSelect={handleSelectAvatarFrameColor}
                   />
-                  <span className="muted" style={{ fontSize: '11.5px', marginTop: '2px' }}>
-                    Live preview — click Save to keep your avatar border style.
-                  </span>
                   {avatarFrameDirty ? (
                     <div className="errl-studio-quick-savebar" role="region" aria-label="Unsaved avatar border changes">
                       <span className="errl-studio-quick-savebar__label">

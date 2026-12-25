@@ -25,6 +25,7 @@ Summary of changes on branch `feat/account-save-bar-and-avatar-border-color` (co
   - an optional custom `<input type="color">` swatch scoped strictly to `--avatar-frame-color` (never affecting page borders, card chrome, text contrast, or usernames).
 - **Usernames remain strictly on the curated 8-color forum palette (+ Auto)** with no custom color picker.
 - Wired draft preview, dirty tracking, Save/Discard, and leave-guard persistence for `avatarFrameColor` in **`src/app/account/AccountTabsClient.js`**, passing `--avatar-frame-color` to `.account-avatar-summary__previews` and `<AvatarFramePicker />`.
+- Deduplicated **Edit Profile → Avatar** copy in **`src/app/account/AccountTabsClient.js`** (`Shown across the forum — edits preview live until you save.`, `Full & mini sizes`, `Open the editor to customize face, eyes, and mouth.`, `Border style`), removing the redundant bottom live-preview caption.
 - Updated **`src/app/globals.css`** so `.account-avatar-summary__frame`, `.errl-avatar-preview`, `.errl-studio-preview__avatar`, and global `html[data-avatar-frame-mode="ring"|"glow"|"minimal"]` selectors (including `.header-user-mini__avatar*`) read `--avatar-frame-color`, replacing hardcoded cyan/pink drop-shadows.
 
 ## 3. Verification & Deploy Notes
