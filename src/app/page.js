@@ -111,6 +111,15 @@ export default async function HomePage({ searchParams }) {
           + (SELECT COUNT(*) FROM projects WHERE is_deleted = 0 OR is_deleted IS NULL)
           + (SELECT COUNT(*) FROM posts WHERE is_deleted = 0 OR is_deleted IS NULL)
           + (SELECT COUNT(*) FROM dev_logs WHERE is_deleted = 0 OR is_deleted IS NULL) AS count`,
+        `SELECT user_activity_log.id, user_activity_log.created_at, user_activity_log.username,
+                user_activity_log.action_type, user_activity_log.target_title,
+                users.preferred_username_color_index AS author_color_preference
+         FROM user_activity_log
+         JOIN users ON users.id = user_activity_log.user_id
+         WHERE user_activity_log.action_type IN ('mood_updated', 'status_updated')
+           AND (users.is_deleted = 0 OR users.is_deleted IS NULL)
+         ORDER BY user_activity_log.created_at DESC
+         LIMIT 4`,
       ];
       let memberCount = 0;
       let totalPostsCount = 0;
@@ -121,6 +130,7 @@ export default async function HomePage({ searchParams }) {
       let recentDev = [];
       let activeUsers = [];
       let newestMember = null;
+      let recentMoodStatus = [];
       try {
         const gBatch = await db.batch(guestSql.map((s) => db.prepare(s)));
         memberCount = Number(gBatch[0]?.results?.[0]?.count || 0);
@@ -132,9 +142,10 @@ export default async function HomePage({ searchParams }) {
         activeUsers = gBatch[6]?.results || [];
         newestMember = gBatch[7]?.results?.[0] || null;
         totalPostsCount = Number(gBatch[8]?.results?.[0]?.count || 0);
+        recentMoodStatus = gBatch[9]?.results || [];
       } catch {
         let newestRows = [];
-        [memberCount, recentAnn, recentMusic, recentProjects, recentArt, recentDev, activeUsers, newestRows, totalPostsCount] = await Promise.all([
+        [memberCount, recentAnn, recentMusic, recentProjects, recentArt, recentDev, activeUsers, newestRows, totalPostsCount, recentMoodStatus] = await Promise.all([
           safeCountGuest(guestSql[0]),
           safeAllGuest(guestSql[1]),
           safeAllGuest(guestSql[2]),
@@ -144,10 +155,11 @@ export default async function HomePage({ searchParams }) {
           safeAllGuest(guestSql[6]),
           safeAllGuest(guestSql[7]),
           safeCountGuest(guestSql[8]),
+          safeAllGuest(guestSql[9]),
         ]);
         newestMember = newestRows[0] || null;
       }
-      const recentItems = [
+      const postItems = [
         ...recentAnn.map((r) => ({ section: 'Announcement', title: r.title || 'Update', author: r.author, authorColorPreference: r.author_color_preference ?? null, createdAt: r.created_at, href: `/announcements/${r.id}` })),
         ...recentMusic.map((r) => ({ section: 'Music', title: r.title, author: r.author, authorColorPreference: r.author_color_preference ?? null, createdAt: r.created_at, href: `/music/${r.id}` })),
         ...recentProjects.map((r) => ({ section: 'Project', title: r.title, author: r.author, authorColorPreference: r.author_color_preference ?? null, createdAt: r.created_at, href: `/projects/${r.id}` })),
@@ -157,6 +169,23 @@ export default async function HomePage({ searchParams }) {
         .filter((x) => x.createdAt)
         .sort((a, b) => Number(b.createdAt) - Number(a.createdAt))
         .slice(0, 6);
+      const moodStatusItems = recentMoodStatus
+        .filter((r) => r.created_at)
+        .map((r) => {
+          const isMood = r.action_type === 'mood_updated';
+          const value = (r.target_title || '').trim();
+          const author = r.username || 'Someone';
+          return {
+            section: isMood ? 'Mood' : 'Status',
+            title: value || 'Cleared',
+            author,
+            authorColorPreference: r.author_color_preference ?? null,
+            createdAt: r.created_at,
+            href: `/profile/${encodeURIComponent(author)}`,
+          };
+        });
+      const recentItems = [...postItems, ...moodStatusItems]
+        .sort((a, b) => Number(b.createdAt) - Number(a.createdAt));
       guestPreview = { memberCount, totalPostsCount, activeUsers, newestMember, recentItems };
     } catch {
       guestPreview = null;
@@ -1411,7 +1440,7 @@ export default async function HomePage({ searchParams }) {
                     Live inside the Errl Forum
                   </h3>
                   <p className="muted" style={{ margin: 0, fontSize: '13px' }}>
-                    Click any post below to peek inside, or sign in to join the conversation.
+                    Click any activity below to peek inside, or sign in to join the conversation.
                   </p>
                 </div>
                 <a href="#auth-panel" className="guest-pulse-pill">Sign in to jump in ↑</a>
@@ -1484,7 +1513,6 @@ export default async function HomePage({ searchParams }) {
                   >
                     <span className="list-item-watermark" aria-hidden="true">{item.section}</span>
                     <div className="guest-pulse-row">
-                      <span className="guest-pulse-badge">{item.section}</span>
                       <span className="guest-pulse-title">{item.title}</span>
                     </div>
                     <div className="muted guest-pulse-meta">

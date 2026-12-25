@@ -5526,11 +5526,11 @@ button.ghost:hover,
   line-height: 1.2;
 }
 
-/* Section watermark: angled faded text on the right, behind card content (feed only) */
+/* Section watermark: faded text centered behind card content (feed + guest pulse) */
 .list-item-watermark {
   position: absolute;
   right: 10px;
-  top: 38%;
+  top: 50%;
   transform: translateY(-50%) rotate(-5deg);
   font-size: 1.35rem;
   font-weight: 600;
@@ -5539,13 +5539,6 @@ button.ghost:hover,
   pointer-events: none;
   z-index: 0;
   white-space: nowrap;
-}
-
-/* On smallest viewports, lower watermark so it's not too high on short cards */
-@media (max-width: 480px) {
-  .list-item-watermark {
-    top: 48%;
-  }
 }
 
 /* On large viewports, center watermark so it isn't cut off; gentler angle */
@@ -11082,19 +11075,8 @@ main, .stack, .card, .list, .list-item, .list.list--tight, .post-body-scrollable
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-}
-
-.guest-pulse-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 7px;
-  border-radius: 999px;
-  font-size: 10.5px;
-  font-weight: 600;
-  color: #ffb8fb;
-  border: 1px solid rgba(255, 52, 245, 0.35);
-  background: rgba(255, 52, 245, 0.14);
-  flex-shrink: 0;
+  position: relative;
+  z-index: 1;
 }
 
 .guest-pulse-title {
@@ -13651,6 +13633,8 @@ a.guest-pulse-pill:hover {
 .guest-pulse-meta {
   font-size: 12px;
   margin-top: 4px;
+  position: relative;
+  z-index: 1;
 }
 
 .guest-pulse-vitals {
