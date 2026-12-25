@@ -1007,13 +1007,13 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                           <AvatarImage
                             avatarKey={user.avatar_key}
                             alt={`${user.username} avatar`}
-                            width={38}
-                            height={38}
+                            width={34}
+                            height={34}
                             style={{ width: '100%', height: '100%' }}
                             className="header-user-mini__avatar"
                           />
                         ) : (
-                          <ErrlFaceSvg size={34} />
+                          <ErrlFaceSvg size={30} />
                         )}
                       </Link>
                       <div className="header-user-mini__meta">
@@ -1046,118 +1046,128 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                       </div>
                     </div>
 
-                    <div className="header-user-mini__chips" role="group" aria-label="Quick actions">
-                      <Link
-                        href={`/profile/${encodeURIComponent(user.username)}`}
-                        prefetch={false}
-                        className="header-user-mini__chip header-user-mini__chip--primary"
-                        onClick={closeUserMiniMenu}
-                      >
-                        Profile
-                      </Link>
-                      <Link
-                        href="/messages"
-                        prefetch={false}
-                        className="header-user-mini__chip"
-                        onClick={closeUserMiniMenu}
-                      >
-                        Messages
-                        {dmUnreadCount > 0 ? (
-                          <span className="header-user-mini__badge" aria-label={`${dmUnreadCount} unread`}>
-                            {dmUnreadCount > 99 ? '99+' : dmUnreadCount}
-                          </span>
-                        ) : null}
-                      </Link>
-                      <Link
-                        href="/account?tab=profile&subtab=avatar"
-                        prefetch={false}
-                        className="header-user-mini__chip"
-                        onClick={closeUserMiniMenu}
-                      >
-                        Edit Avatar
-                      </Link>
-                      <a
-                        href="https://errl.wtf/errl-designer/"
-                        className="header-user-mini__chip"
-                        onClick={closeUserMiniMenu}
-                      >
-                        Edit Errl ↗
-                      </a>
-                    </div>
+                    <ul className="header-user-mini__list" aria-label="Account navigation">
+                      <li>
+                        <Link
+                          href={`/profile/${encodeURIComponent(user.username)}`}
+                          prefetch={false}
+                          className="header-user-mini__row"
+                          onClick={closeUserMiniMenu}
+                        >
+                          <span>View Profile</span>
+                        </Link>
+                      </li>
+                      <li>
+                        <Link
+                          href="/messages"
+                          prefetch={false}
+                          className="header-user-mini__row"
+                          onClick={closeUserMiniMenu}
+                        >
+                          <span>Messages</span>
+                          {dmUnreadCount > 0 ? (
+                            <span className="header-user-mini__badge" aria-label={`${dmUnreadCount} unread`}>
+                              {dmUnreadCount > 99 ? '99+' : dmUnreadCount}
+                            </span>
+                          ) : null}
+                        </Link>
+                      </li>
+                      <li>
+                        <Link
+                          href="/account?tab=profile"
+                          prefetch={false}
+                          className="header-user-mini__row"
+                          onClick={closeUserMiniMenu}
+                        >
+                          <span>Edit Profile</span>
+                        </Link>
+                      </li>
+                      <li>
+                        <Link
+                          href="/account?tab=profile&subtab=avatar"
+                          prefetch={false}
+                          className="header-user-mini__row"
+                          onClick={closeUserMiniMenu}
+                        >
+                          <span>Edit Avatar</span>
+                        </Link>
+                      </li>
+                      <li>
+                        <Link
+                          href="/account?tab=account"
+                          prefetch={false}
+                          className="header-user-mini__row"
+                          onClick={closeUserMiniMenu}
+                        >
+                          <span>Edit Account</span>
+                        </Link>
+                      </li>
+                    </ul>
 
-                    <div className="header-user-mini__list" role="group" aria-label="Quick options">
-                      <Link
-                        href="/account?tab=profile"
-                        prefetch={false}
-                        className="header-user-mini__row"
-                        onClick={closeUserMiniMenu}
-                      >
-                        <span>Edit Profile</span>
-                      </Link>
-                      <Link
-                        href="/account?tab=account"
-                        prefetch={false}
-                        className="header-user-mini__row"
-                        onClick={closeUserMiniMenu}
-                      >
-                        <span>Account</span>
-                      </Link>
-                      <Link
-                        href="/account?tab=settings"
-                        prefetch={false}
-                        className="header-user-mini__row"
-                        onClick={closeUserMiniMenu}
-                      >
-                        <span>FX &amp; Style</span>
-                        <span className="header-user-mini__row-meta">{styleSummaryLabel}</span>
-                      </Link>
-                      <button
-                        type="button"
-                        className="header-user-mini__row"
-                        onClick={() => {
-                          closeUserMiniMenu();
-                          openMobileDrawer();
-                        }}
-                      >
-                        <span>Browse Panel</span>
-                        <span className="header-user-mini__row-meta" aria-hidden="true">↗</span>
-                      </button>
-                    </div>
-
-                    {(isAdmin || user?.role === 'drip_nomad') ? (
+                    {isAdmin ? (
                       <div className="header-user-mini__admin">
-                        <span className="header-user-mini__admin-label">
-                          {isAdmin ? 'Admin & Vault' : 'Vault'}
-                        </span>
-                        <div className="header-user-mini__admin-links">
-                          {isAdmin ? (
-                            <>
+                        <details className="header-user-mini__admin-details">
+                          <summary className="header-user-mini__row header-user-mini__admin-trigger">
+                            <span>Admin &amp; Vault</span>
+                            <svg
+                              className="header-user-mini__chevron"
+                              width="12"
+                              height="12"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.4"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <polyline points="6 9 12 15 18 9" />
+                            </svg>
+                          </summary>
+                          <ul className="header-user-mini__sublist" aria-label="Admin and Vault options">
+                            <li>
                               <Link
                                 href="/admin"
                                 prefetch={false}
-                                className="header-user-mini__admin-chip"
+                                className="header-user-mini__subrow"
                                 onClick={closeUserMiniMenu}
                               >
-                                Admin Panel
+                                <span>Admin Panel</span>
                               </Link>
+                            </li>
+                            <li>
                               <Link
                                 href="/admin/moderation"
                                 prefetch={false}
-                                className="header-user-mini__admin-chip"
+                                className="header-user-mini__subrow"
                                 onClick={closeUserMiniMenu}
                               >
-                                Mod Queue
+                                <span>Mod Queue</span>
                               </Link>
-                            </>
-                          ) : null}
-                          <a
-                            href="https://errl.wtf/assets/"
-                            className="header-user-mini__admin-chip"
-                            onClick={closeUserMiniMenu}
-                          >
-                            Element Vault ↗
-                          </a>
-                        </div>
+                            </li>
+                            <li>
+                              <a
+                                href="https://errl.wtf/assets/"
+                                className="header-user-mini__subrow"
+                                onClick={closeUserMiniMenu}
+                              >
+                                <span>Element Vault</span>
+                                <span className="header-user-mini__row-meta" aria-hidden="true">↗</span>
+                              </a>
+                            </li>
+                          </ul>
+                        </details>
+                      </div>
+                    ) : user?.role === 'drip_nomad' ? (
+                      <div className="header-user-mini__admin">
+                        <a
+                          href="https://errl.wtf/assets/"
+                          className="header-user-mini__row header-user-mini__admin-trigger"
+                          onClick={closeUserMiniMenu}
+                        >
+                          <span>Element Vault</span>
+                          <span className="header-user-mini__row-meta" aria-hidden="true">↗</span>
+                        </a>
                       </div>
                     ) : null}
 
