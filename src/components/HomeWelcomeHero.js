@@ -1,13 +1,11 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import AvatarImage from './AvatarImage';
 import ErrlFaceSvg from './ErrlFaceSvg';
 import Username from './Username';
 import GlobalNewPostButton from './GlobalNewPostButton';
-
-const RECENT_POST_OPEN_KEY = 'errl_home_recent_post_open';
 
 const GREETING_VARIANTS = [
   'Welcome back,',
@@ -60,10 +58,11 @@ export default function HomeWelcomeHero({
   canViewNomads = false,
   canCreate = true,
 }) {
-  // Default to expanded per user preference, persisted in localStorage
-  const [recentOpen, setRecentOpen] = useState(true);
-  const [statsMode, setStatsMode] = useState('core'); // 'core' | 'vibes'
-  const [moodMenuOpen, setMoodMenuOpen] = useState(false);
+  const [activeSlide, setActiveSlide] = useState(0); // 0 = Welcome, 1 = Stats
+  const [slideAnnouncement, setSlideAnnouncement] = useState('');
+
+  const [moodEditing, setMoodEditing] = useState(false);
+  const [songFieldOpen, setSongFieldOpen] = useState(false);
   const [moodEmojiDraft, setMoodEmojiDraft] = useState(stats?.profileMoodEmoji || user.profile_mood_emoji || '');
   const [moodTextDraft, setMoodTextDraft] = useState(stats?.profileMoodText || user.profile_mood_text || '');
   const [headlineDraft, setHeadlineDraft] = useState(stats?.profileHeadline || '');
@@ -71,14 +70,46 @@ export default function HomeWelcomeHero({
   const [moodSaving, setMoodSaving] = useState(false);
   const [moodFeedback, setMoodFeedback] = useState('');
   const [savedMood, setSavedMood] = useState(null);
+
   const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
-  const moodPopoverId = useId();
+  const actionsMenuOpenRef = useRef(false);
+
+  const moodEditorId = useId();
   const actionsMenuId = useId();
-  const vibeEditBtnRef = useRef(null);
+
+  const vibeTriggerRef = useRef(null);
+  const moodInputRef = useRef(null);
+  const moodSaveTimerRef = useRef(null);
+
   const actionsTriggerRef = useRef(null);
   const actionsPopoverRef = useRef(null);
 
-  const positionActionsPopover = () => {
+  const trackRef = useRef(null);
+  const slideRefs = useRef([]);
+  const prevBtnRef = useRef(null);
+  const nextBtnRef = useRef(null);
+  const pendingTargetRef = useRef(null);
+  const settledSlideRef = useRef(0);
+  const rafIdRef = useRef(null);
+  const settleTimerRef = useRef(null);
+
+  useEffect(() => {
+    actionsMenuOpenRef.current = actionsMenuOpen;
+  }, [actionsMenuOpen]);
+
+  useEffect(() => {
+    if (moodEditing) {
+      moodInputRef.current?.focus();
+    }
+  }, [moodEditing]);
+
+  useEffect(() => {
+    return () => {
+      if (moodSaveTimerRef.current) clearTimeout(moodSaveTimerRef.current);
+    };
+  }, []);
+
+  const positionActionsPopover = useCallback(() => {
     if (typeof window === 'undefined') return;
     const supportsAnchor =
       typeof CSS !== 'undefined' &&
@@ -90,13 +121,26 @@ export default function HomeWelcomeHero({
     if (!trigger || !popover) return;
     const rect = trigger.getBoundingClientRect();
     const popWidth = popover.offsetWidth || 196;
-    const popHeight = popover.offsetHeight || 200;
+    const popHeight = popover.offsetHeight || 160;
     const left = Math.max(10, Math.min(window.innerWidth - popWidth - 10, rect.right - popWidth));
     const fitsBelow = rect.bottom + 6 + popHeight <= window.innerHeight - 10;
     const top = fitsBelow ? rect.bottom + 6 : Math.max(10, rect.top - popHeight - 6);
     popover.style.left = `${left}px`;
     popover.style.top = `${top}px`;
-  };
+  }, []);
+
+  const closeActionsMenu = useCallback(() => {
+    const popover = actionsPopoverRef.current;
+    if (popover && typeof popover.hidePopover === 'function') {
+      try {
+        popover.hidePopover();
+        return;
+      } catch {
+        // ignore if already closed or unsupported
+      }
+    }
+    setActionsMenuOpen(false);
+  }, []);
 
   useEffect(() => {
     const popover = actionsPopoverRef.current;
@@ -115,7 +159,7 @@ export default function HomeWelcomeHero({
       popover.removeEventListener('beforetoggle', onBeforeToggle);
       popover.removeEventListener('toggle', onToggle);
     };
-  }, []);
+  }, [positionActionsPopover]);
 
   useEffect(() => {
     if (!actionsMenuOpen) return undefined;
@@ -159,20 +203,7 @@ export default function HomeWelcomeHero({
         window.removeEventListener('keydown', onKeyDown);
       }
     };
-  }, [actionsMenuOpen]);
-
-  const closeActionsMenu = () => {
-    const popover = actionsPopoverRef.current;
-    if (popover && typeof popover.hidePopover === 'function') {
-      try {
-        popover.hidePopover();
-        return;
-      } catch {
-        // ignore if already closed or unsupported
-      }
-    }
-    setActionsMenuOpen(false);
-  };
+  }, [actionsMenuOpen, positionActionsPopover]);
 
   const handleActionsTriggerClick = () => {
     const supportsPopover =
@@ -185,20 +216,178 @@ export default function HomeWelcomeHero({
     });
   };
 
+  const getNearestSlideIndex = useCallback((track) => {
+    const slides = slideRefs.current;
+    let nearestIdx = 0;
+    let nearestDist = Infinity;
+    for (let i = 0; i < 2; i += 1) {
+      const el = slides[i];
+      if (!el) continue;
+      const dist = Math.abs(track.scrollLeft - el.offsetLeft);
+      if (dist < nearestDist) {
+        nearestDist = dist;
+        nearestIdx = i;
+      }
+    }
+    return nearestIdx;
+  }, []);
+
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track) return undefined;
+
+    const supportsScrollEnd = typeof window !== 'undefined' && 'onscrollend' in window;
+
+    const handleSettle = () => {
+      const nearest = getNearestSlideIndex(track);
+      const pending = pendingTargetRef.current;
+      if (pending !== null && nearest !== pending && nearest === settledSlideRef.current) {
+        return;
+      }
+      pendingTargetRef.current = null;
+      setActiveSlide((prev) => (prev === nearest ? prev : nearest));
+      if (nearest !== settledSlideRef.current) {
+        settledSlideRef.current = nearest;
+        setSlideAnnouncement(
+          nearest === 0 ? 'Showing Welcome (1 of 2)' : 'Showing Your Stats (2 of 2)'
+        );
+      }
+    };
+
+    const handleScroll = () => {
+      if (actionsMenuOpenRef.current) {
+        closeActionsMenu();
+      }
+      if (pendingTargetRef.current === null && rafIdRef.current === null) {
+        rafIdRef.current = window.requestAnimationFrame(() => {
+          rafIdRef.current = null;
+          const nearest = getNearestSlideIndex(track);
+          setActiveSlide((prev) => (prev === nearest ? prev : nearest));
+        });
+      }
+      if (!supportsScrollEnd) {
+        if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+        settleTimerRef.current = window.setTimeout(handleSettle, 120);
+      }
+    };
+
+    track.addEventListener('scroll', handleScroll, { passive: true });
+    if (supportsScrollEnd) {
+      track.addEventListener('scrollend', handleSettle, { passive: true });
+    }
+
+    return () => {
+      track.removeEventListener('scroll', handleScroll);
+      if (supportsScrollEnd) {
+        track.removeEventListener('scrollend', handleSettle);
+      }
+      if (rafIdRef.current !== null) {
+        window.cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
+      if (settleTimerRef.current) {
+        clearTimeout(settleTimerRef.current);
+        settleTimerRef.current = null;
+      }
+    };
+  }, [closeActionsMenu, getNearestSlideIndex]);
+
+  const goToSlide = (targetIdx) => {
+    const clamped = Math.max(0, Math.min(1, targetIdx));
+    if (actionsMenuOpenRef.current) {
+      closeActionsMenu();
+    }
+    if (typeof document !== 'undefined') {
+      if (clamped === 0 && document.activeElement === prevBtnRef.current) {
+        nextBtnRef.current?.focus();
+      } else if (clamped === 1 && document.activeElement === nextBtnRef.current) {
+        prevBtnRef.current?.focus();
+      }
+    }
+    const track = trackRef.current;
+    const slideEl = slideRefs.current[clamped];
+    setActiveSlide(clamped);
+    if (!track || !slideEl) {
+      settledSlideRef.current = clamped;
+      return;
+    }
+    const targetLeft = slideEl.offsetLeft;
+    if (Math.abs(track.scrollLeft - targetLeft) <= 1) {
+      pendingTargetRef.current = null;
+      if (clamped !== settledSlideRef.current) {
+        settledSlideRef.current = clamped;
+        setSlideAnnouncement(
+          clamped === 0 ? 'Showing Welcome (1 of 2)' : 'Showing Your Stats (2 of 2)'
+        );
+      }
+      return;
+    }
+    pendingTargetRef.current = clamped;
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    track.scrollTo({
+      left: targetLeft,
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+    });
+  };
+
+  const moodEmoji = savedMood ? savedMood.emoji : (stats?.profileMoodEmoji || user.profile_mood_emoji || '');
+  const moodText = savedMood ? savedMood.text : (stats?.profileMoodText || user.profile_mood_text || '');
+  const headline = savedMood ? savedMood.headline : (stats?.profileHeadline || '');
+  const currentSongUrl = savedMood ? savedMood.songUrl : (stats?.profileSongUrl || '');
+
+  const openMoodEditor = () => {
+    if (moodSaveTimerRef.current) {
+      clearTimeout(moodSaveTimerRef.current);
+      moodSaveTimerRef.current = null;
+    }
+    setMoodEmojiDraft(moodEmoji);
+    setMoodTextDraft(moodText);
+    setHeadlineDraft(headline);
+    setSongUrlDraft(currentSongUrl);
+    setMoodFeedback('');
+    setSongFieldOpen(false);
+    setMoodEditing(true);
+  };
+
+  const closeMoodEditor = () => {
+    if (moodSaveTimerRef.current) {
+      clearTimeout(moodSaveTimerRef.current);
+      moodSaveTimerRef.current = null;
+    }
+    setMoodEmojiDraft(moodEmoji);
+    setMoodTextDraft(moodText);
+    setHeadlineDraft(headline);
+    setSongUrlDraft(currentSongUrl);
+    setMoodFeedback('');
+    setSongFieldOpen(false);
+    setMoodEditing(false);
+    requestAnimationFrame(() => vibeTriggerRef.current?.focus());
+  };
+
   const handleSaveQuickMood = async (e) => {
     e.preventDefault();
     setMoodSaving(true);
     setMoodFeedback('');
     try {
+      const nextSongUrl = songUrlDraft.trim();
+      const origSongUrl = String(stats?.profileSongUrl || '').trim();
+      const payload = {
+        profile_mood_emoji: moodEmojiDraft,
+        profile_mood_text: moodTextDraft,
+        profile_headline: headlineDraft,
+        profile_song_url: songUrlDraft,
+        profile_song_autoplay_enabled: Boolean(stats?.profileSongAutoplayEnabled),
+      };
+      if (nextSongUrl && nextSongUrl === origSongUrl && stats?.profileSongProvider) {
+        payload.profile_song_provider = stats.profileSongProvider;
+      }
       const res = await fetch('/api/account/profile-extras', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          profile_mood_emoji: moodEmojiDraft,
-          profile_mood_text: moodTextDraft,
-          profile_headline: headlineDraft,
-          profile_song_url: songUrlDraft,
-        }),
+        body: JSON.stringify(payload),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
@@ -209,13 +398,16 @@ export default function HomeWelcomeHero({
         emoji: moodEmojiDraft.trim(),
         text: moodTextDraft.trim(),
         headline: headlineDraft.trim(),
-        songUrl: songUrlDraft.trim(),
+        songUrl: nextSongUrl,
       });
       setMoodFeedback('Saved!');
-      setTimeout(() => {
-        setMoodMenuOpen(false);
+      moodSaveTimerRef.current = setTimeout(() => {
+        moodSaveTimerRef.current = null;
+        setMoodEditing(false);
+        setSongFieldOpen(false);
         setMoodFeedback('');
-      }, 650);
+        requestAnimationFrame(() => vibeTriggerRef.current?.focus());
+      }, 550);
     } catch {
       setMoodFeedback('Network error');
     } finally {
@@ -223,32 +415,8 @@ export default function HomeWelcomeHero({
     }
   };
 
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(RECENT_POST_OPEN_KEY);
-      if (saved === '0') setRecentOpen(false);
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
-
-  const toggleRecent = () => {
-    setRecentOpen((prev) => {
-      const next = !prev;
-      try {
-        window.localStorage.setItem(RECENT_POST_OPEN_KEY, next ? '1' : '0');
-      } catch {
-        // ignore storage errors
-      }
-      return next;
-    });
-  };
-
   const profileHref = `/profile/${encodeURIComponent(user.username)}`;
   const roleLabel = getRoleLabel(user.role);
-  const moodEmoji = savedMood ? savedMood.emoji : (stats?.profileMoodEmoji || user.profile_mood_emoji || '');
-  const moodText = savedMood ? savedMood.text : (stats?.profileMoodText || user.profile_mood_text || '');
-  const headline = savedMood ? savedMood.headline : (stats?.profileHeadline || '');
   const greetingPrefix = pickDeterministic(GREETING_VARIANTS, `${user.username}-${stats?.threadCount || 0}`);
   const jumpInCopy = pickDeterministic(JUMP_IN_PROMPTS, `${user.username}-${stats?.replyCount || 0}`);
   const posts =
@@ -259,12 +427,15 @@ export default function HomeWelcomeHero({
         : [];
   const primaryPost = posts[0] || null;
   const isMulti = posts.length > 1;
+  const moodStatDisplay = `${moodEmoji || '🫧'} ${
+    moodText ? (moodText.length > 14 ? `${moodText.slice(0, 13)}…` : moodText) : 'Chill'
+  }`;
 
   const renderPostMeta = (post) => {
     const isActivityBump = post.activityType === 'reply' || post.activityType === 'comment';
     const activityVerb = post.activityType === 'comment' ? 'new comment' : 'new reply';
     return (
-      <div className="home-recent-preview__meta">
+      <div className="home-latest-feed__meta">
         <span>
           by{' '}
           <Username
@@ -276,7 +447,7 @@ export default function HomeWelcomeHero({
         {isActivityBump && post.activityAuthor ? (
           <>
             <span aria-hidden="true">·</span>
-            <span className="home-recent-preview__activity-note">
+            <span className="home-latest-feed__activity-note">
               {activityVerb} by{' '}
               <Username
                 name={post.activityAuthor}
@@ -293,388 +464,434 @@ export default function HomeWelcomeHero({
   };
 
   return (
-    <section className="card home-welcome-hero" aria-label="Welcome back">
-      <div className="home-welcome-hero__top">
-        <Link
-          href={profileHref}
-          prefetch={false}
-          className="home-welcome-hero__avatar-link"
-          title={`View @${user.username}'s profile`}
+    <div className={`home-hero-row${primaryPost ? '' : ' home-hero-row--single'}`}>
+      <section
+        className="card home-welcome-hero"
+        aria-roledescription="carousel"
+        aria-label="Welcome back and stats"
+      >
+        <div
+          ref={trackRef}
+          className="home-welcome-carousel__track"
+          tabIndex={0}
+          role="group"
+          aria-label="Welcome and stats slides"
         >
-          {user.avatar_key ? (
-            <AvatarImage
-              avatarKey={user.avatar_key}
-              alt={`${user.username} avatar`}
-              width={48}
-              height={48}
-              style={{ width: '100%', height: '100%' }}
-              className="home-welcome-hero__avatar-img"
-            />
-          ) : (
-            <span className="home-welcome-hero__avatar-fallback" aria-hidden="true">
-              <ErrlFaceSvg className="home-welcome-hero__avatar-svg" strokeWidth={1.4} />
-            </span>
-          )}
-        </Link>
-
-        <div className="home-welcome-hero__identity">
-          <div className="home-welcome-hero__greeting-row">
-            <h2 className="home-welcome-hero__title">
-              {greetingPrefix}{' '}
-              <Username
-                name={user.username}
-                colorIndex={usernameColorIndex}
-                preferredColorIndex={user.preferred_username_color_index}
-              />
-            </h2>
-            <span className={`home-welcome-hero__role home-welcome-hero__role--${user.role || 'member'}`}>
-              {roleLabel}
-            </span>
-          </div>
-
-          <div className="home-welcome-hero__vibe-row">
-            {(moodEmoji || moodText || headline) ? (
-              <div className="home-welcome-hero__vibe-text">
-                {(moodEmoji || moodText) ? (
-                  <span className="home-welcome-hero__vibe-item">
-                    <span className="home-welcome-hero__vibe-label">Feeling</span>{' '}
-                    <span className="home-welcome-hero__mood">
-                      {moodEmoji ? <span aria-hidden="true">{moodEmoji}</span> : null}
-                      {moodEmoji && moodText ? ' ' : ''}
-                      {moodText}
-                    </span>
-                  </span>
-                ) : null}
-                {(moodEmoji || moodText) && headline ? (
-                  <span className="home-welcome-hero__vibe-sep" aria-hidden="true">·</span>
-                ) : null}
-                {headline ? (
-                  <span className="home-welcome-hero__vibe-item">
-                    <span className="home-welcome-hero__vibe-label">Status:</span>{' '}
-                    <span className="home-welcome-hero__headline">{headline}</span>
-                  </span>
-                ) : null}
-              </div>
-            ) : (
-              <span className="home-welcome-hero__vibe-empty muted">No mood or status set</span>
-            )}
-            <button
-              ref={vibeEditBtnRef}
-              type="button"
-              onClick={() => setMoodMenuOpen((v) => !v)}
-              className={`home-vibe-edit-btn${moodMenuOpen ? ' is-active' : ''}`}
-              aria-expanded={moodMenuOpen}
-              aria-controls={moodPopoverId}
-            >
-              Edit mood/status
-            </button>
-          </div>
-        </div>
-
-        <div className="home-welcome-hero__actions">
-          <Link href={profileHref} prefetch={false} className="home-quick-link">Profile</Link>
-          <div className={`home-actions-menu${actionsMenuOpen ? ' is-open' : ''}`}>
-            <button
-              ref={actionsTriggerRef}
-              type="button"
-              className={`home-quick-link home-actions-menu__trigger${actionsMenuOpen ? ' is-active' : ''}`}
-              popovertarget={actionsMenuId}
-              aria-expanded={actionsMenuOpen}
-              aria-controls={actionsMenuId}
-              onClick={handleActionsTriggerClick}
-            >
-              More
-              <span className="home-actions-menu__caret" aria-hidden="true">
-                {actionsMenuOpen ? '▴' : '▾'}
-              </span>
-            </button>
-            <div
-              id={actionsMenuId}
-              ref={actionsPopoverRef}
-              popover="auto"
-              className={`home-actions-menu__popover${actionsMenuOpen ? ' is-open' : ''}`}
-              aria-label="Profile and forum shortcuts"
-            >
+          {/* Slide 1: Welcome Back + Clickable Mood Box + Jump In */}
+          <div
+            ref={(el) => {
+              slideRefs.current[0] = el;
+            }}
+            className="home-welcome-carousel__slide"
+            role="group"
+            aria-roledescription="slide"
+            aria-label="1 of 2: Welcome"
+          >
+            <div className="home-welcome-hero__top">
               <Link
-                href="/account?tab=profile&subtab=avatar&edit=1"
+                href={profileHref}
                 prefetch={false}
-                className="home-actions-menu__item"
-                onClick={closeActionsMenu}
+                className="home-welcome-hero__avatar-link"
+                title={`View @${user.username}'s profile`}
               >
-                Customize Avatar
-              </Link>
-              <Link
-                href="/account?tab=profile&subtab=mood&edit=1"
-                prefetch={false}
-                className="home-actions-menu__item"
-                onClick={closeActionsMenu}
-              >
-                Full Profile &amp; Mood
-              </Link>
-              <Link
-                href="/account"
-                prefetch={false}
-                className="home-actions-menu__item"
-                onClick={closeActionsMenu}
-              >
-                Account Settings
-              </Link>
-              {isAdmin ? (
-                <>
-                  <hr className="home-actions-menu__sep" aria-hidden="true" />
-                  <span className="home-actions-menu__group-label">Admin</span>
-                  <Link
-                    href="/admin"
-                    prefetch={false}
-                    className="home-actions-menu__item home-actions-menu__item--admin"
-                    onClick={closeActionsMenu}
-                  >
-                    Admin Panel
-                  </Link>
-                  <Link
-                    href="/admin/moderation"
-                    prefetch={false}
-                    className="home-actions-menu__item home-actions-menu__item--admin"
-                    onClick={closeActionsMenu}
-                  >
-                    Mod Queue
-                  </Link>
-                  <a
-                    href="https://errl.wtf/assets/"
-                    className="home-actions-menu__item home-actions-menu__item--admin"
-                    onClick={closeActionsMenu}
-                  >
-                    Errl Vault ↗
-                  </a>
-                </>
-              ) : null}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {moodMenuOpen ? (
-        <form
-          id={moodPopoverId}
-          className="home-mood-popover"
-          onSubmit={handleSaveQuickMood}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') {
-              setMoodMenuOpen(false);
-              vibeEditBtnRef.current?.focus();
-            }
-          }}
-        >
-          <div className="home-mood-popover__head">
-            <strong>Edit Mood &amp; Status</strong>
-            <Link href="/account?tab=profile&subtab=mood&edit=1" prefetch={false} className="home-mood-popover__full">
-              Full profile edit ↗
-            </Link>
-          </div>
-          <div className="home-mood-popover__emojis" role="group" aria-label="Quick mood emoji">
-            {QUICK_MOOD_EMOJIS.map((em) => (
-              <button
-                key={em}
-                type="button"
-                className={`home-mood-emoji-btn${moodEmojiDraft === em ? ' is-active' : ''}`}
-                onClick={() => setMoodEmojiDraft(moodEmojiDraft === em ? '' : em)}
-              >
-                {em}
-              </button>
-            ))}
-          </div>
-          <div className="home-mood-popover__grid">
-            <input
-              type="text"
-              value={moodTextDraft}
-              onChange={(e) => setMoodTextDraft(e.target.value)}
-              placeholder="Mood (e.g. Dreamy, Vibing...)"
-              maxLength={80}
-              aria-label="Mood text"
-            />
-            <input
-              type="text"
-              value={headlineDraft}
-              onChange={(e) => setHeadlineDraft(e.target.value)}
-              placeholder="Status (what you're up to)"
-              maxLength={140}
-              aria-label="Status line"
-            />
-            <input
-              type="url"
-              value={songUrlDraft}
-              onChange={(e) => setSongUrlDraft(e.target.value)}
-              placeholder="Song URL (optional: SoundCloud / Spotify / YouTube)"
-              aria-label="Song link"
-              className="home-mood-popover__song-input"
-            />
-          </div>
-          <div className="home-mood-popover__foot">
-            {moodFeedback ? <span className="home-mood-popover__status">{moodFeedback}</span> : <span />}
-            <div style={{ display: 'flex', gap: '6px' }}>
-              <button type="button" className="home-quick-link" onClick={() => setMoodMenuOpen(false)}>Close</button>
-              <button type="submit" className="home-quick-link is-active" disabled={moodSaving}>
-                {moodSaving ? 'Saving…' : 'Save'}
-              </button>
-            </div>
-          </div>
-        </form>
-      ) : null}
-
-      <div className="home-welcome-hero__middle">
-        <div className="home-welcome-prompt">
-          <div className="home-welcome-prompt__copy">
-            <span className="home-welcome-prompt__eyebrow">Jump in</span>
-            <span className="home-welcome-prompt__text">
-              {jumpInCopy}
-            </span>
-          </div>
-          <div className="home-welcome-prompt__cta">
-            <GlobalNewPostButton
-              label="Start a Post"
-              isAdmin={isAdmin}
-              canViewNomads={canViewNomads}
-              disabled={!canCreate}
-              className="home-welcome-prompt__btn"
-            />
-          </div>
-        </div>
-
-        <div className="home-stats-strip">
-          {statsMode === 'core' ? (
-            <div className="home-stats-strip__items" aria-label="Your forum stats">
-              <span className="home-stat-inline" title="Posts">
-                <strong className="home-stat-inline__value">{Number(stats?.threadCount || 0)}</strong>
-                <span className="home-stat-inline__label">Posts</span>
-              </span>
-              <span className="home-stat-inline" title="Replies">
-                <strong className="home-stat-inline__value">{Number(stats?.replyCount || 0)}</strong>
-                <span className="home-stat-inline__label">Replies</span>
-              </span>
-              <span className="home-stat-inline" title="Profile views">
-                <strong className="home-stat-inline__value">{Number(stats?.profileViews || 0)}</strong>
-                <span className="home-stat-inline__label">Views</span>
-              </span>
-              <span className="home-stat-inline" title="Active time">
-                <strong className="home-stat-inline__value">{formatActiveTime(stats?.timeSpentMinutes)}</strong>
-                <span className="home-stat-inline__label">Active</span>
-              </span>
-            </div>
-          ) : (
-            <div className="home-stats-strip__items" aria-label="Your vibe stats">
-              <span className="home-stat-inline" title="Total posts and replies">
-                <strong className="home-stat-inline__value">{Number(stats?.threadCount || 0) + Number(stats?.replyCount || 0)}</strong>
-                <span className="home-stat-inline__label">Drops</span>
-              </span>
-              <span className="home-stat-inline" title="Current mood">
-                <strong className="home-stat-inline__value">{moodEmoji || '🫧'} {moodText ? (moodText.length > 14 ? `${moodText.slice(0, 13)}…` : moodText) : 'Chill'}</strong>
-                <span className="home-stat-inline__label">Mood</span>
-              </span>
-              <span className="home-stat-inline" title="Fresh posts in 24h">
-                <strong className="home-stat-inline__value">{posts.length}</strong>
-                <span className="home-stat-inline__label">in 24h</span>
-              </span>
-              <span className="home-stat-inline" title="Drip rank">
-                <strong className="home-stat-inline__value">{roleLabel}</strong>
-                <span className="home-stat-inline__label">Rank</span>
-              </span>
-            </div>
-          )}
-          <div className="home-stats-mode-bar" role="tablist" aria-label="Stats pack">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={statsMode === 'core'}
-              className={`home-stats-mode-pill${statsMode === 'core' ? ' is-active' : ''}`}
-              onClick={() => setStatsMode('core')}
-            >
-              Core
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={statsMode === 'vibes'}
-              className={`home-stats-mode-pill${statsMode === 'vibes' ? ' is-active' : ''}`}
-              onClick={() => setStatsMode('vibes')}
-            >
-              Vibes
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {primaryPost ? (
-        <div className={`home-recent-preview${recentOpen ? ' is-open' : ''}`}>
-          <div className="home-recent-preview__bar">
-            <button
-              type="button"
-              onClick={toggleRecent}
-              className="home-recent-preview__toggle"
-              aria-expanded={recentOpen}
-              aria-controls="home-recent-preview-body"
-            >
-              <span className="home-recent-preview__row1">
-                <span className="home-recent-preview__eyebrow">
-                  {isMulti ? 'Latest Posts' : 'Latest Post'}
-                </span>
-                {isMulti ? (
-                  <span className="home-recent-preview__count-badge">{posts.length} in 24h</span>
+                {user.avatar_key ? (
+                  <AvatarImage
+                    avatarKey={user.avatar_key}
+                    alt={`${user.username} avatar`}
+                    width={48}
+                    height={48}
+                    style={{ width: '100%', height: '100%' }}
+                    className="home-welcome-hero__avatar-img"
+                  />
                 ) : (
-                  <span className="home-recent-preview__section-badge">{primaryPost.section}</span>
+                  <span className="home-welcome-hero__avatar-fallback" aria-hidden="true">
+                    <ErrlFaceSvg className="home-welcome-hero__avatar-svg" strokeWidth={1.4} />
+                  </span>
                 )}
-                <span className="home-recent-preview__time">{primaryPost.timeAgo}</span>
-                <span className="home-recent-preview__chevron" aria-hidden="true">
-                  {recentOpen ? '▾' : '▸'}
-                </span>
-              </span>
-              {!recentOpen ? (
-                <span className="home-recent-preview__row2">
-                  <span className="home-recent-preview__collapsed-title">{primaryPost.title}</span>
-                  {isMulti ? (
-                    <span className="home-recent-preview__more-count">+{posts.length - 1} more</span>
-                  ) : null}
-                </span>
-              ) : null}
-            </button>
-          </div>
+              </Link>
 
-          {recentOpen ? (
-            isMulti ? (
-              <div
-                id="home-recent-preview-body"
-                className="home-recent-preview__body home-recent-preview__body--list"
-              >
-                {posts.map((post) => (
-                  <Link key={post.href} href={post.href} prefetch={false} className="home-recent-preview__item home-recent-preview__item--link">
-                    <div className="home-recent-preview__main">
-                      <div className="home-recent-preview__item-head">
-                        <span className="home-recent-preview__section-badge">{post.section}</span>
-                        <span className="home-recent-preview__title">{post.title}</span>
-                      </div>
-                      {renderPostMeta(post)}
-                      {post.excerpt ? (
-                        <p className="home-recent-preview__excerpt">{post.excerpt}</p>
+              <div className="home-welcome-hero__identity">
+                <div className="home-welcome-hero__greeting-row">
+                  <h2 className="home-welcome-hero__title">
+                    {greetingPrefix}{' '}
+                    <Username
+                      name={user.username}
+                      colorIndex={usernameColorIndex}
+                      preferredColorIndex={user.preferred_username_color_index}
+                    />
+                  </h2>
+                  <span className={`home-welcome-hero__role home-welcome-hero__role--${user.role || 'member'}`}>
+                    {roleLabel}
+                  </span>
+                </div>
+              </div>
+
+              <div className="home-welcome-hero__actions">
+                <Link href={profileHref} prefetch={false} className="home-quick-link">Profile</Link>
+                <div className={`home-actions-menu${actionsMenuOpen ? ' is-open' : ''}`}>
+                  <button
+                    ref={actionsTriggerRef}
+                    type="button"
+                    className={`home-quick-link home-actions-menu__trigger${actionsMenuOpen ? ' is-active' : ''}`}
+                    popovertarget={actionsMenuId}
+                    aria-expanded={actionsMenuOpen}
+                    aria-controls={actionsMenuId}
+                    onClick={handleActionsTriggerClick}
+                  >
+                    More
+                    <span className="home-actions-menu__caret" aria-hidden="true">
+                      {actionsMenuOpen ? '▴' : '▾'}
+                    </span>
+                  </button>
+                  <div
+                    id={actionsMenuId}
+                    ref={actionsPopoverRef}
+                    popover="auto"
+                    className={`home-actions-menu__popover${actionsMenuOpen ? ' is-open' : ''}`}
+                    aria-label="Profile shortcuts"
+                  >
+                    <Link
+                      href="/account?tab=profile&subtab=avatar&edit=1"
+                      prefetch={false}
+                      className="home-actions-menu__item"
+                      onClick={closeActionsMenu}
+                    >
+                      Customize Avatar
+                    </Link>
+                    <Link
+                      href="/account?tab=profile&subtab=mood&edit=1"
+                      prefetch={false}
+                      className="home-actions-menu__item"
+                      onClick={closeActionsMenu}
+                    >
+                      Full Profile &amp; Mood
+                    </Link>
+                    <Link
+                      href="/account"
+                      prefetch={false}
+                      className="home-actions-menu__item"
+                      onClick={closeActionsMenu}
+                    >
+                      Account Settings
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className={`home-vibe-box${moodEditing ? ' is-editing' : ''}`}>
+              {!moodEditing ? (
+                <button
+                  ref={vibeTriggerRef}
+                  type="button"
+                  className="home-vibe-box__trigger"
+                  aria-expanded={false}
+                  aria-controls={moodEditorId}
+                  onClick={openMoodEditor}
+                  title="Click to edit mood & status"
+                >
+                  {(moodEmoji || moodText || headline) ? (
+                    <span className="home-welcome-hero__vibe-text">
+                      {(moodEmoji || moodText) ? (
+                        <span className="home-welcome-hero__vibe-item">
+                          <span className="home-welcome-hero__vibe-label">Feeling</span>{' '}
+                          <span className="home-welcome-hero__mood">
+                            {moodEmoji ? <span aria-hidden="true">{moodEmoji}</span> : null}
+                            {moodEmoji && moodText ? ' ' : ''}
+                            {moodText}
+                          </span>
+                        </span>
+                      ) : null}
+                      {(moodEmoji || moodText) && headline ? (
+                        <span className="home-welcome-hero__vibe-sep" aria-hidden="true">·</span>
+                      ) : null}
+                      {headline ? (
+                        <span className="home-welcome-hero__vibe-item">
+                          <span className="home-welcome-hero__vibe-label">Status:</span>{' '}
+                          <span className="home-welcome-hero__headline">{headline}</span>
+                        </span>
+                      ) : null}
+                    </span>
+                  ) : (
+                    <span className="home-welcome-hero__vibe-empty muted">Set your mood or status…</span>
+                  )}
+                  <span className="home-vibe-box__edit-hint" aria-hidden="true">✎</span>
+                </button>
+              ) : (
+                <form
+                  id={moodEditorId}
+                  className="home-vibe-editor"
+                  onSubmit={handleSaveQuickMood}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      e.preventDefault();
+                      closeMoodEditor();
+                    }
+                  }}
+                >
+                  <div className="home-vibe-editor__top">
+                    <div className="home-vibe-editor__emojis" role="group" aria-label="Quick mood emoji">
+                      {QUICK_MOOD_EMOJIS.map((em) => (
+                        <button
+                          key={em}
+                          type="button"
+                          className={`home-vibe-editor__emoji-btn${moodEmojiDraft === em ? ' is-active' : ''}`}
+                          onClick={() => setMoodEmojiDraft(moodEmojiDraft === em ? '' : em)}
+                          aria-label={`Set mood emoji ${em}`}
+                          aria-pressed={moodEmojiDraft === em}
+                        >
+                          {em}
+                        </button>
+                      ))}
+                    </div>
+                    <Link
+                      href="/account?tab=profile&subtab=mood&edit=1"
+                      prefetch={false}
+                      className="home-vibe-editor__full"
+                    >
+                      Full ↗
+                    </Link>
+                  </div>
+
+                  <div className="home-vibe-editor__inputs">
+                    <input
+                      ref={moodInputRef}
+                      type="text"
+                      value={moodTextDraft}
+                      onChange={(e) => setMoodTextDraft(e.target.value)}
+                      placeholder="Mood (e.g. Dreamy)"
+                      maxLength={80}
+                      aria-label="Mood text"
+                    />
+                    <input
+                      type="text"
+                      value={headlineDraft}
+                      onChange={(e) => setHeadlineDraft(e.target.value)}
+                      placeholder="Status..."
+                      maxLength={140}
+                      aria-label="Status line"
+                    />
+                  </div>
+
+                  {songFieldOpen ? (
+                    <input
+                      type="url"
+                      value={songUrlDraft}
+                      onChange={(e) => setSongUrlDraft(e.target.value)}
+                      placeholder="Song URL (SoundCloud / Spotify / YouTube)"
+                      aria-label="Song link"
+                      className="home-vibe-editor__song-input"
+                    />
+                  ) : null}
+
+                  <div className="home-vibe-editor__foot">
+                    <div className="home-vibe-editor__foot-left">
+                      <button
+                        type="button"
+                        className={`home-vibe-editor__song-btn${songFieldOpen || songUrlDraft.trim() ? ' is-active' : ''}`}
+                        onClick={() => setSongFieldOpen((v) => !v)}
+                        aria-expanded={songFieldOpen}
+                      >
+                        ♫ Song
+                      </button>
+                      {moodFeedback ? (
+                        <span className="home-vibe-editor__status">{moodFeedback}</span>
                       ) : null}
                     </div>
-                    <span className="home-recent-preview__arrow" aria-hidden="true">→</span>
-                  </Link>
-                ))}
+                    <div className="home-vibe-editor__foot-right">
+                      <button
+                        type="button"
+                        className="home-vibe-editor__action-btn"
+                        onClick={closeMoodEditor}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        className="home-vibe-editor__action-btn is-active"
+                        disabled={moodSaving}
+                      >
+                        {moodSaving ? 'Saving…' : 'Save'}
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              )}
+            </div>
+
+            <div className="home-welcome-prompt">
+              <div className="home-welcome-prompt__copy">
+                <span className="home-welcome-prompt__eyebrow">Jump in</span>
+                <span className="home-welcome-prompt__text">{jumpInCopy}</span>
               </div>
-            ) : (
-              <Link id="home-recent-preview-body" href={primaryPost.href} prefetch={false} className="home-recent-preview__body home-recent-preview__item--link">
-                <div className="home-recent-preview__main">
-                  <span className="home-recent-preview__title">{primaryPost.title}</span>
-                  {renderPostMeta(primaryPost)}
-                  {primaryPost.excerpt ? (
-                    <p className="home-recent-preview__excerpt">{primaryPost.excerpt}</p>
+              <div className="home-welcome-prompt__cta">
+                <GlobalNewPostButton
+                  label="Start a Post"
+                  isAdmin={isAdmin}
+                  canViewNomads={canViewNomads}
+                  disabled={!canCreate}
+                  className="home-welcome-prompt__btn"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Slide 2: All Stats */}
+          <div
+            ref={(el) => {
+              slideRefs.current[1] = el;
+            }}
+            className="home-welcome-carousel__slide"
+            role="group"
+            aria-roledescription="slide"
+            aria-label="2 of 2: Your stats"
+          >
+            <div className="home-stats-panel__head">
+              <div className="home-stats-panel__title-group">
+                <span className="home-stats-panel__eyebrow">Your Stats</span>
+                <span className={`home-welcome-hero__role home-welcome-hero__role--${user.role || 'member'}`}>
+                  {roleLabel}
+                </span>
+              </div>
+              <Link href={profileHref} prefetch={false} className="home-stats-panel__link">
+                Profile ↗
+              </Link>
+            </div>
+            <div className="home-stats-panel__grid" aria-label="All your forum stats">
+              <div className="home-stat-tile" title="Posts">
+                <span className="home-stat-tile__value">{Number(stats?.threadCount || 0)}</span>
+                <span className="home-stat-tile__label">Posts</span>
+              </div>
+              <div className="home-stat-tile" title="Replies">
+                <span className="home-stat-tile__value">{Number(stats?.replyCount || 0)}</span>
+                <span className="home-stat-tile__label">Replies</span>
+              </div>
+              <div className="home-stat-tile" title="Profile views">
+                <span className="home-stat-tile__value">{Number(stats?.profileViews || 0)}</span>
+                <span className="home-stat-tile__label">Views</span>
+              </div>
+              <div className="home-stat-tile" title="Active time">
+                <span className="home-stat-tile__value">{formatActiveTime(stats?.timeSpentMinutes)}</span>
+                <span className="home-stat-tile__label">Active</span>
+              </div>
+              <div className="home-stat-tile" title="Total posts and replies">
+                <span className="home-stat-tile__value">
+                  {Number(stats?.threadCount || 0) + Number(stats?.replyCount || 0)}
+                </span>
+                <span className="home-stat-tile__label">Drops</span>
+              </div>
+              <div className="home-stat-tile" title="Current mood">
+                <span className="home-stat-tile__value">{moodStatDisplay}</span>
+                <span className="home-stat-tile__label">Mood</span>
+              </div>
+              <div className="home-stat-tile" title="Fresh posts in 24h">
+                <span className="home-stat-tile__value">{posts.length}</span>
+                <span className="home-stat-tile__label">24h Feed</span>
+              </div>
+              <div className="home-stat-tile" title="Drip rank">
+                <span className="home-stat-tile__value">{roleLabel}</span>
+                <span className="home-stat-tile__label">Rank</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="home-welcome-carousel__bar">
+          <nav className="home-welcome-carousel__markers" aria-label="Switch welcome panel">
+            <button
+              type="button"
+              className="home-welcome-carousel__marker"
+              aria-current={activeSlide === 0 ? 'true' : undefined}
+              onClick={() => goToSlide(0)}
+            >
+              Welcome
+            </button>
+            <button
+              type="button"
+              className="home-welcome-carousel__marker"
+              aria-current={activeSlide === 1 ? 'true' : undefined}
+              onClick={() => goToSlide(1)}
+            >
+              Stats
+            </button>
+          </nav>
+          <div className="home-welcome-carousel__arrows">
+            <button
+              ref={prevBtnRef}
+              type="button"
+              className="home-welcome-carousel__arrow"
+              aria-label="Previous panel: Welcome"
+              disabled={activeSlide === 0}
+              onClick={() => goToSlide(0)}
+            >
+              ‹
+            </button>
+            <button
+              ref={nextBtnRef}
+              type="button"
+              className="home-welcome-carousel__arrow"
+              aria-label="Next panel: Stats"
+              disabled={activeSlide === 1}
+              onClick={() => goToSlide(1)}
+            >
+              ›
+            </button>
+          </div>
+          <p className="visually-hidden" role="status" aria-live="polite">
+            {slideAnnouncement}
+          </p>
+        </div>
+      </section>
+
+      {primaryPost ? (
+        <section
+          className="card home-latest-feed"
+          aria-label={isMulti ? 'Latest posts' : 'Latest post'}
+        >
+          <div className="home-latest-feed__head">
+            <div className="home-latest-feed__head-left">
+              <span className="home-latest-feed__eyebrow">
+                {isMulti ? 'Latest Posts' : 'Latest Post'}
+              </span>
+              {isMulti ? (
+                <span className="home-latest-feed__count-badge">{posts.length} in 24h</span>
+              ) : (
+                <span className="home-latest-feed__section-badge">{primaryPost.section}</span>
+              )}
+            </div>
+            <Link href="/feed" prefetch={false} className="home-latest-feed__all">
+              Feed →
+            </Link>
+          </div>
+
+          <div className="home-latest-feed__list">
+            {posts.map((post) => (
+              <Link
+                key={post.href}
+                href={post.href}
+                prefetch={false}
+                className="home-latest-feed__item"
+              >
+                <div className="home-latest-feed__main">
+                  {isMulti ? (
+                    <div className="home-latest-feed__item-head">
+                      <span className="home-latest-feed__section-badge">{post.section}</span>
+                      <span className="home-latest-feed__title">{post.title}</span>
+                    </div>
+                  ) : (
+                    <span className="home-latest-feed__title">{post.title}</span>
+                  )}
+                  {renderPostMeta(post)}
+                  {post.excerpt ? (
+                    <p className="home-latest-feed__excerpt">{post.excerpt}</p>
                   ) : null}
                 </div>
-                <span className="home-recent-preview__arrow" aria-hidden="true">→</span>
+                <span className="home-latest-feed__arrow" aria-hidden="true">→</span>
               </Link>
-            )
-          ) : null}
-        </div>
+            ))}
+          </div>
+        </section>
       ) : null}
-    </section>
+    </div>
   );
 }

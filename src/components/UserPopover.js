@@ -2,6 +2,7 @@ import { useRef, useEffect, useState } from 'react';
 import Link from 'next/link';
 import AvatarImage from './AvatarImage';
 import { getAvatarUrl } from '../lib/media';
+import { roleDisplayLabel, roleColorVar } from '../lib/roles';
 import { createPortal } from 'react-dom';
 
 export default function UserPopover({
@@ -120,7 +121,7 @@ export default function UserPopover({
     calculatePosition();
     window.addEventListener('resize', calculatePosition);
     return () => window.removeEventListener('resize', calculatePosition);
-  }, [username, anchorRef, viewportWidth, loading]); // Depend on relevant states/props
+  }, [username, anchorRef, viewportWidth, loading, userInfo]); // Depend on relevant states/props
 
 
   const avatarUrl = getAvatarUrl(userInfo?.avatar_key);
@@ -131,60 +132,29 @@ export default function UserPopover({
     ? Math.max(0, Math.min(7, Math.floor(preferredIndex)))
     : 0;
 
-  const safeName = String(username || '').trim();
-  const baseWidth = 180;
-  const overflowThreshold = 14;
-  const extraWidth = Math.max(0, safeName.length - overflowThreshold) * 8;
-
-  const minContentWidth = 140;
-  // Keep a compact, content-driven width. Do not force viewport-based stretching.
-  const computedWidth = Math.max(minContentWidth, baseWidth + extraWidth);
-
   const portalTarget = anchorRef?.current?.closest?.('dialog[open]') || document.body;
 
   return createPortal(
     <div
       ref={popoverRef}
       className="card neon-outline-card user-popover"
+      aria-label={`${username} quick profile`}
       style={{
         position: 'fixed',
-        zIndex: 9999,
         top: popoverPosition.top,
         left: popoverPosition.left,
-        width: `${computedWidth}px`,
-        maxWidth: 'none',
-        minWidth: `${minContentWidth}px`,
-        maxHeight: 'none',
-        overflow: 'visible',
-        padding: '6px 8px 2px',
-        background: 'var(--errl-panel)',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        gap: '2px',
-        backdropFilter: 'blur(10px)',
-        boxSizing: 'border-box',
-        animation: 'popoverIn 0.2s ease-out'
       }}
       onMouseEnter={onPopoverMouseEnter}
       onMouseLeave={onPopoverMouseLeave ?? onClose}
     >
-      <style>{`
-        @keyframes popoverIn {
-          from { opacity: 0; transform: translateY(-10px) scale(0.95); }
-          to { opacity: 1; transform: translateY(0) scale(1); }
-        }
-      `}</style>
-
       {loading ? (
-        <div style={{ width: '72px', height: '72px', borderRadius: '50%', background: 'rgba(255,255,255,0.05)', animate: 'pulse 1.5s infinite' }} />
+        <div className="user-popover__avatar-skeleton" />
       ) : (
-        <div style={{ position: 'relative', width: '72px', height: '72px', maxWidth: '100%', flexShrink: 1, minWidth: 0 }}>
+        <div className="user-popover__avatar-wrap">
           <AvatarImage
             src={avatarUrl}
             alt={`${username}'s avatar`}
             size={72}
-            
             style={{
               width: '72px',
               height: '72px',
@@ -195,63 +165,72 @@ export default function UserPopover({
         </div>
       )}
 
-      <div style={{ textAlign: 'center', wordBreak: 'break-word', maxWidth: '100%', flexShrink: 1, minWidth: 0 }}>
+      <div className="user-popover__body">
         <div
-          className={userInfo ? `username username--${colorIndex}` : ''}
-          style={{
-            fontSize: '15px',
-            fontWeight: '700',
-            lineHeight: 1.1,
-            color: userInfo ? undefined : 'var(--muted)',
-            whiteSpace: 'nowrap',
-            maxWidth: '100%',
-            flexShrink: 1,
-            minWidth: 0
-          }}
+          className={userInfo ? `user-popover__username username username--${colorIndex}` : 'user-popover__username'}
+          style={userInfo ? undefined : { color: 'var(--muted)' }}
         >
           {username}
         </div>
         {userInfo?.role && (
-          <div style={{ fontSize: '11px', color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginTop: '1px', marginBottom: 0, wordBreak: 'break-word', maxWidth: '100%', flexShrink: 1, minWidth: 0, lineHeight: 1.05 }}>
-            {userInfo.role === 'admin' ? 'Drip Warden' : userInfo.role === 'mod' ? 'Drip Guardian' : userInfo.role === 'drip_nomad' ? 'Drip Nomad' : 'Driplet'}
+          <div
+            className="user-popover__role"
+            style={{ '--popover-role-color': roleColorVar(userInfo.role) }}
+          >
+            {roleDisplayLabel(userInfo.role)}
           </div>
         )}
         {(userInfo?.profile_mood_text || userInfo?.profile_mood_emoji) && (
-          <div style={{ fontSize: '11px', color: 'var(--muted)', marginTop: '1px', textAlign: 'center', maxWidth: '100%', lineHeight: 1.05 }}>
-            <span>{userInfo.profile_mood_emoji || ''}</span>
-            {userInfo.profile_mood_emoji ? ' ' : ''}
-            <span>{userInfo.profile_mood_text || ''}</span>
+          <div className="user-popover__mood">
+            {userInfo.profile_mood_emoji ? <span aria-hidden="true">{userInfo.profile_mood_emoji}</span> : null}
+            {userInfo.profile_mood_text ? <span>{userInfo.profile_mood_text}</span> : null}
           </div>
         )}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', marginTop: '3px', flexWrap: 'wrap' }}>
+        <div className="user-popover__actions">
           <Link
             href={profileHref}
-            onClick={onClose} // Close popover when clicking link
-            style={{
-              fontSize: '11px',
-              color: 'var(--accent)',
-              textTransform: 'uppercase',
-              letterSpacing: '0.08em',
-              fontWeight: '700',
-              textShadow: '0 0 12px rgba(52, 225, 255, 0.45)',
-              lineHeight: 1.1
-            }}
+            onClick={onClose}
+            className="user-popover__action-btn"
+            aria-label={`View ${username}'s profile`}
+            title="View profile"
           >
-            Profile →
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <circle cx="12" cy="7" r="4" />
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+            </svg>
           </Link>
           <Link
             href={`/messages?to=${encodeURIComponent(username)}`}
             onClick={onClose}
-            style={{
-              fontSize: '11px',
-              color: 'var(--errl-accent-2, #ff34f5)',
-              textTransform: 'uppercase',
-              letterSpacing: '0.08em',
-              fontWeight: '700',
-              lineHeight: 1.1
-            }}
+            className="user-popover__action-btn user-popover__action-btn--message"
+            aria-label={`Message ${username}`}
+            title="Message"
           >
-            Message
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+            </svg>
           </Link>
         </div>
       </div>

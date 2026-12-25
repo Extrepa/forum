@@ -22,6 +22,13 @@ export function roleDisplayLabel(role) {
   return 'Driplet';
 }
 
+export function roleColorVar(role) {
+  if (role === ROLE_ADMIN) return 'var(--role-admin)';
+  if (role === ROLE_MOD) return 'var(--role-mod)';
+  if (role === ROLE_DRIP_NOMAD) return 'var(--role-drip-nomad)';
+  return 'var(--role-user)';
+}
+
 /** All signed-in members can message any other active member regardless of role. */
 export function canMessageByRole(senderRole, recipientRole) {
   const valid = new Set([ROLE_DRIPLET, ROLE_DRIP_NOMAD, ROLE_MOD, ROLE_ADMIN]);
