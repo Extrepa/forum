@@ -65,4 +65,5 @@ Overhauled `/account` into a compact, unified **Theme & UI Studio** that brings 
 - **Branches:**
   - `errl-portal-forum-docs`: `feat/account-ui-studio-overhaul`
   - `errl-portal`: `main` (untouched — full cookie/storage parity preserved)
-- **Verification:** `npm run lint` (`eslint .`) and `npm run build` (`57/57` static pages generated) pass cleanly. Live browser visual spot-check is still pending.
+- **Verification:** `npm run lint` (`eslint .`) and `npm run build` (`57/57` static pages generated) pass cleanly.
+- **Preview CORS fix:** Added `https://errl-portal-forum-preview.extrepatho.workers.dev` and `https://errl-portal-forum.extrepatho.workers.dev` to `ALLOWED_ORIGINS` in `src/lib/cors.js` so login, signup, `ui-prefs`, and cookie-authenticated POST routes work on the preview Worker origin (fixing `403 Origin not allowed.`).
