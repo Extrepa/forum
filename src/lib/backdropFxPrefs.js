@@ -117,22 +117,6 @@ export const THEME_STUDIO_PRESETS = [
     rbDensity: 1.0,
     rbSpeed: 0.9,
   },
-  {
-    id: 'inverted',
-    label: 'Inverted Light',
-    colorMode: 0,
-    borderColor: '#34e1ff',
-    invertColors: true,
-    hueEnabled: false,
-    hueDeg: 0,
-    satPct: 100,
-    stars: true,
-    vignette: false,
-    rbEnabled: true,
-    rbMode: 'ambient',
-    rbDensity: 0.9,
-    rbSpeed: 1.0,
-  },
 ];
 
 function readCookie(name) {

@@ -55,6 +55,7 @@ import {
   AvatarFramePicker,
   BoomboxEqIcon,
   BorderFxChips,
+  FxTierPicker,
   PaletteChips,
   SegmentedPills,
   StudioAccordion,
@@ -1088,12 +1089,6 @@ export default function AccountSettings({ user: initialUser }) {
     setHeaderSnakeEnabled(tier.headerSnake);
   };
 
-  const handleFxTierStep = (index) => {
-    const clamped = Math.max(0, Math.min(FX_INTENSITY_TIERS.length - 1, Math.round(index)));
-    const tier = FX_INTENSITY_TIERS[clamped];
-    if (tier) handleFxTier(tier);
-  };
-
   const handleColorTheme = (mode) => {
     const payload = { colorTheme: mode };
     if (mode === 2 && !(uiBorderColor && /^#[0-9A-Fa-f]{6}$/.test(uiBorderColor))) {
@@ -1206,10 +1201,6 @@ export default function AccountSettings({ user: initialUser }) {
             ? 'overdrive'
             : 'custom';
 
-  const activeTierIndex = Math.max(
-    0,
-    FX_INTENSITY_TIERS.findIndex((t) => t.id === (activeTier === 'custom' ? 'ambient' : activeTier)),
-  );
   const activeTierObj = FX_INTENSITY_TIERS.find((t) => t.id === activeTier) || null;
   const activePresetId = detectThemeStudioPreset(siteUi, backdropFx);
   const colorModeLabel = siteUi.colorTheme === 1 ? 'Mono' : siteUi.colorTheme === 2 ? 'Neon' : 'Rainbow';
@@ -1448,7 +1439,7 @@ export default function AccountSettings({ user: initialUser }) {
                     />
                   </div>
                   <div className="errl-studio-stack">
-                    <div className="errl-studio-field">
+                    <div className="errl-studio-field errl-studio-field--inline">
                       <span>Style</span>
                       <PaletteChips
                         options={[
@@ -1463,7 +1454,7 @@ export default function AccountSettings({ user: initialUser }) {
                         ariaLabel="Wave border style"
                       />
                     </div>
-                    <div className="errl-studio-field">
+                    <div className="errl-studio-field errl-studio-field--inline">
                       <span>Shape</span>
                       <SegmentedPills
                         options={WAVE_SHAPE_OPTIONS}
@@ -1473,7 +1464,7 @@ export default function AccountSettings({ user: initialUser }) {
                         ariaLabel="Wave border shape"
                       />
                     </div>
-                    <div className="errl-studio-field">
+                    <div className="errl-studio-field errl-studio-field--inline">
                       <span>Band</span>
                       <SegmentedPills
                         options={WAVE_BAND_OPTIONS}
@@ -1652,28 +1643,15 @@ export default function AccountSettings({ user: initialUser }) {
                 </div>
               </div>
 
-              <StudioStepSlider
-                id="studio-intensity-slider"
-                label="Visual intensity"
-                min={0}
-                max={3}
-                step={1}
-                value={activeTierIndex}
-                valueText={activeTierObj ? `${activeTierObj.label} (${activeTierObj.speedTag})` : 'Custom'}
-                formatValue={() => (activeTierObj ? `${activeTierObj.label} · ${activeTierObj.speedTag}` : 'Custom')}
-                accentColor={studioAccent}
-                steps={FX_INTENSITY_TIERS.map((tier, idx) => ({
-                  value: idx,
-                  label: tier.label,
-                  badge: tier.speedTag,
-                }))}
-                onChange={handleFxTierStep}
-              />
-              <p className="errl-studio-caption">
-                {activeTierObj
-                  ? activeTierObj.desc
-                  : 'Custom mix tuned below. Slide to a stop to reset backdrop, border FX, and header orbit together.'}
-              </p>
+              <div className="errl-studio-field errl-studio-tier-picker">
+                <span>Visual intensity</span>
+                <FxTierPicker
+                  tiers={FX_INTENSITY_TIERS}
+                  activeId={activeTier === 'custom' ? null : activeTier}
+                  ariaLabel="Visual intensity packages"
+                  onSelect={handleFxTier}
+                />
+              </div>
 
               <div className="errl-studio-field">
                 <span>Theme preset</span>
@@ -1722,7 +1700,7 @@ export default function AccountSettings({ user: initialUser }) {
                 />
               </div>
 
-              <div className="errl-studio-check-grid errl-studio-check-grid--3">
+              <div className="errl-studio-check-grid">
                 <StudioCheckbox
                   id="studio-invert-colors"
                   label="Invert colors (Light)"
@@ -1735,12 +1713,6 @@ export default function AccountSettings({ user: initialUser }) {
                   checked={portalFxEnabled}
                   onChange={handlePortalFx}
                 />
-                <StudioCheckbox
-                  id="studio-header-orbit"
-                  label="Header Errl / Avatar"
-                  checked={headerSnakeEnabled}
-                  onChange={handleHeaderSnake}
-                />
               </div>
 
               <div className="errl-studio-field">
@@ -1752,16 +1724,6 @@ export default function AccountSettings({ user: initialUser }) {
                   ariaLabel="Default landing page"
                 />
               </div>
-
-              <div className="errl-studio-field">
-                <span>Header orbit head</span>
-                <SegmentedPills
-                  options={ORBIT_HEAD_OPTIONS}
-                  value={borderFxOpts.snakeHead || 'auto'}
-                  onSelect={handleHeaderHeadSelect}
-                  ariaLabel="Header orbit head"
-                />
-              </div>
             </div>
 
             <Divider />
@@ -1770,96 +1732,94 @@ export default function AccountSettings({ user: initialUser }) {
             <div className="errl-studio-accordions">
               <h4 className="errl-settings-label" style={{ margin: '0 0 2px' }}>Advanced Controls</h4>
 
-              {/* ACCORDION A: Backdrop & Bubbles Studio */}
-              <StudioAccordion summary="Backdrop & Bubbles Studio" badge={backdropStatusBadge}>
+              {/* ACCORDION A: Header Orbit & Bubble Snake */}
+              <StudioAccordion summary="Header Orbit & Bubble Snake" badge={orbitStatusBadge}>
                 <div className="errl-studio-stack">
-                  <div className="errl-studio-check-grid">
-                    <StudioCheckbox
-                      id="studio-bg-hue-enabled"
-                      label="Hue filter"
-                      checked={backdropFx.hueEnabled}
-                      onChange={(checked) => patchBackdropFx({ hueEnabled: checked })}
-                    />
-                    <StudioCheckbox
-                      id="studio-bg-stars"
-                      label="Starfield"
-                      checked={backdropFx.stars}
-                      onChange={(checked) => patchBackdropFx({ stars: checked })}
-                    />
-                    <StudioCheckbox
-                      id="studio-bg-vignette"
-                      label="Cosmic vignette"
-                      checked={backdropFx.vignette}
-                      onChange={(checked) => patchBackdropFx({ vignette: checked })}
-                    />
-                    <StudioCheckbox
-                      id="studio-bg-bubbles"
-                      label="Rising bubbles"
-                      checked={backdropFx.rbEnabled}
-                      onChange={(checked) => patchBackdropFx({ rbEnabled: checked })}
-                    />
+                  <div className="errl-studio-bar errl-studio-bar--spread">
+                    <div className="errl-studio-orbit-toggle">
+                      <StudioCheckbox
+                        id="studio-header-orbit"
+                        label="Header Errl / Avatar"
+                        checked={headerSnakeEnabled}
+                        onChange={handleHeaderSnake}
+                      />
+                    </div>
+                    {headerSnakeEnabled ? (
+                      <button
+                        type="button"
+                        className={`errl-fx-play-btn${borderFxOpts.snakePaused ? ' is-paused' : ' is-playing'}`}
+                        aria-pressed={Boolean(borderFxOpts.snakePaused)}
+                        onClick={() => patchBorderFxOpts({ snakePaused: !borderFxOpts.snakePaused })}
+                      >
+                        <span aria-hidden="true">{borderFxOpts.snakePaused ? '▶' : '⏸'}</span>
+                        <span>{borderFxOpts.snakePaused ? 'Play' : 'Pause'}</span>
+                      </button>
+                    ) : null}
                   </div>
 
                   <div className="errl-studio-field">
-                    <span>Bubble interaction</span>
+                    <span>Orbit head</span>
                     <SegmentedPills
-                      options={BUBBLE_MODE_OPTIONS}
-                      value={backdropFx.rbMode}
-                      disabled={!backdropFx.rbEnabled}
-                      onSelect={(v) => patchBackdropFx({ rbMode: v })}
-                      ariaLabel="Bubble interaction"
+                      options={ORBIT_HEAD_OPTIONS}
+                      value={borderFxOpts.snakeHead || 'auto'}
+                      onSelect={handleHeaderHeadSelect}
+                      ariaLabel="Header orbit head"
                     />
                   </div>
 
-                  <div className="errl-studio-slider-grid">
+                  <div className="errl-studio-slider-grid errl-studio-slider-grid--3">
                     <StudioStepSlider
-                      id="studio-bg-hue"
-                      label="Hue"
-                      value={backdropFx.hueDeg}
+                      id="studio-snake-trail"
+                      label="Trail"
+                      value={borderFxOpts.snakeCount}
                       min={0}
-                      max={360}
-                      step={5}
-                      formatValue={(v) => `${Math.round(v)}°`}
+                      max={100}
+                      step={1}
+                      formatValue={(v) => (v === 0 ? 'Solo' : String(v))}
                       accentColor={studioAccent}
-                      onChange={(v) => patchBackdropFx({ hueDeg: v, hueEnabled: true })}
+                      disabled={!headerSnakeEnabled}
+                      onChange={(v) => patchBorderFxOpts({ snakeCount: v })}
                     />
                     <StudioStepSlider
-                      id="studio-bg-sat"
-                      label="Saturation"
-                      value={backdropFx.satPct}
-                      min={0}
-                      max={200}
-                      step={5}
-                      formatValue={(v) => `${Math.round(v)}%`}
-                      accentColor="#e879f9"
-                      onChange={(v) => patchBackdropFx({ satPct: v, hueEnabled: true })}
-                    />
-                  </div>
-
-                  <div className="errl-studio-slider-grid">
-                    <StudioStepSlider
-                      id="studio-bg-density"
-                      label="Bubble density"
-                      min={0.3}
-                      max={2.0}
+                      id="studio-snake-speed"
+                      label="Speed"
+                      value={borderFxOpts.snakeSpeed}
+                      min={0.2}
+                      max={5.0}
                       step={0.1}
-                      value={backdropFx.rbDensity}
-                      disabled={!backdropFx.rbEnabled}
                       formatValue={(v) => `${v.toFixed(1)}×`}
-                      accentColor={studioAccent}
-                      onChange={(v) => patchBackdropFx({ rbDensity: v })}
+                      accentColor="#e879f9"
+                      disabled={!headerSnakeEnabled}
+                      onChange={(v) => patchBorderFxOpts({ snakeSpeed: v })}
                     />
                     <StudioStepSlider
-                      id="studio-bg-speed"
-                      label="Rise speed"
-                      min={0.25}
-                      max={2.5}
-                      step={0.05}
-                      value={backdropFx.rbSpeed}
-                      disabled={!backdropFx.rbEnabled}
-                      formatValue={(v) => `${v.toFixed(2)}×`}
-                      accentColor={studioAccent}
-                      onChange={(v) => patchBackdropFx({ rbSpeed: v })}
+                      id="studio-snake-rail"
+                      label="Rail"
+                      value={borderFxOpts.snakeRailWidth}
+                      min={0}
+                      max={8}
+                      step={1}
+                      formatValue={(v) => (v === 0 ? 'Off' : `${v}px`)}
+                      accentColor="#00f5a0"
+                      disabled={!headerSnakeEnabled}
+                      onChange={(v) => patchBorderFxOpts({ snakeRailWidth: v })}
+                    />
+                  </div>
+
+                  <div className="errl-studio-check-grid">
+                    <StudioCheckbox
+                      id="studio-snake-autogrow"
+                      label="Auto Grow"
+                      checked={Boolean(borderFxOpts.snakeAutoGrow)}
+                      disabled={!headerSnakeEnabled}
+                      onChange={(checked) => patchBorderFxOpts({ snakeAutoGrow: checked })}
+                    />
+                    <StudioCheckbox
+                      id="studio-snake-hyper"
+                      label="Hyper Cycle (60s)"
+                      checked={Boolean(borderFxOpts.snakeHyperCycle)}
+                      disabled={!headerSnakeEnabled}
+                      onChange={(checked) => patchBorderFxOpts({ snakeHyperCycle: checked })}
                     />
                   </div>
                 </div>
@@ -1976,17 +1936,19 @@ export default function AccountSettings({ user: initialUser }) {
                         <StudioCheckbox id="studio-jump-rev" label="Reverse" checked={Boolean(borderFxOpts.jumpReverse)} onChange={(c) => patchBorderFxOpts({ jumpReverse: c })} />
                       </div>
                       {borderFxOpts.jumpEnabled ? (
-                        <StudioStepSlider
-                          id="studio-jump-timer"
-                          label="Jump timer"
-                          min={1}
-                          max={20}
-                          step={0.5}
-                          value={borderFxOpts.jumpIntervalSec}
-                          formatValue={(v) => `${v}s`}
-                          accentColor={studioAccent}
-                          onChange={(v) => patchBorderFxOpts({ jumpIntervalSec: v })}
-                        />
+                        <div className="errl-studio-slider-grid">
+                          <StudioStepSlider
+                            id="studio-jump-timer"
+                            label="Jump timer"
+                            min={1}
+                            max={20}
+                            step={0.5}
+                            value={borderFxOpts.jumpIntervalSec}
+                            formatValue={(v) => `${v}s`}
+                            accentColor={studioAccent}
+                            onChange={(v) => patchBorderFxOpts({ jumpIntervalSec: v })}
+                          />
+                        </div>
                       ) : null}
                     </div>
                   ) : null}
@@ -2052,17 +2014,19 @@ export default function AccountSettings({ user: initialUser }) {
                         ) : null}
                       </div>
                       {borderFxOpts.staticAnimated ? (
-                        <StudioStepSlider
-                          id="studio-static-speed"
-                          label="Anim speed"
-                          min={0}
-                          max={100}
-                          step={5}
-                          value={borderFxOpts.staticAnimSpeed}
-                          formatValue={(v) => `${v}`}
-                          accentColor={studioAccent}
-                          onChange={(v) => patchBorderFxOpts({ staticAnimSpeed: v })}
-                        />
+                        <div className="errl-studio-slider-grid">
+                          <StudioStepSlider
+                            id="studio-static-speed"
+                            label="Anim speed"
+                            min={0}
+                            max={100}
+                            step={5}
+                            value={borderFxOpts.staticAnimSpeed}
+                            formatValue={(v) => `${v}`}
+                            accentColor={studioAccent}
+                            onChange={(v) => patchBorderFxOpts({ staticAnimSpeed: v })}
+                          />
+                        </div>
                       ) : null}
                     </div>
                   ) : null}
@@ -2099,88 +2063,96 @@ export default function AccountSettings({ user: initialUser }) {
                 </div>
               </StudioAccordion>
 
-              {/* ACCORDION C: Header Orbit & Bubble Snake */}
-              <StudioAccordion summary="Header Orbit & Bubble Snake" badge={orbitStatusBadge}>
+              {/* ACCORDION C: Backdrop & Bubbles Studio */}
+              <StudioAccordion summary="Backdrop & Bubbles Studio" badge={backdropStatusBadge}>
                 <div className="errl-studio-stack">
-                  <div className="errl-studio-bar errl-studio-bar--spread">
-                    <span className="errl-studio-bar__hint">
-                      Orbit head: {orbitHeadLabelMap[borderFxOpts.snakeHead || 'auto'] || 'Auto'}
-                    </span>
-                    {headerSnakeEnabled ? (
-                      <button
-                        type="button"
-                        className={`errl-fx-play-btn${borderFxOpts.snakePaused ? ' is-paused' : ' is-playing'}`}
-                        aria-pressed={Boolean(borderFxOpts.snakePaused)}
-                        onClick={() => patchBorderFxOpts({ snakePaused: !borderFxOpts.snakePaused })}
-                      >
-                        <span aria-hidden="true">{borderFxOpts.snakePaused ? '▶' : '⏸'}</span>
-                        <span>{borderFxOpts.snakePaused ? 'Play' : 'Pause'}</span>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="errl-fx-play-btn is-paused"
-                        onClick={() => handleHeaderSnake(true)}
-                      >
-                        <span aria-hidden="true">▶</span>
-                        <span>Enable</span>
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="errl-studio-slider-grid errl-studio-slider-grid--3">
-                    <StudioStepSlider
-                      id="studio-snake-trail"
-                      label="Trail"
-                      value={borderFxOpts.snakeCount}
-                      min={0}
-                      max={100}
-                      step={1}
-                      formatValue={(v) => (v === 0 ? 'Solo' : String(v))}
-                      accentColor={studioAccent}
-                      disabled={!headerSnakeEnabled}
-                      onChange={(v) => patchBorderFxOpts({ snakeCount: v })}
-                    />
-                    <StudioStepSlider
-                      id="studio-snake-speed"
-                      label="Speed"
-                      value={borderFxOpts.snakeSpeed}
-                      min={0.2}
-                      max={5.0}
-                      step={0.1}
-                      formatValue={(v) => `${v.toFixed(1)}×`}
-                      accentColor="#e879f9"
-                      disabled={!headerSnakeEnabled}
-                      onChange={(v) => patchBorderFxOpts({ snakeSpeed: v })}
-                    />
-                    <StudioStepSlider
-                      id="studio-snake-rail"
-                      label="Rail"
-                      value={borderFxOpts.snakeRailWidth}
-                      min={0}
-                      max={8}
-                      step={1}
-                      formatValue={(v) => (v === 0 ? 'Off' : `${v}px`)}
-                      accentColor="#00f5a0"
-                      disabled={!headerSnakeEnabled}
-                      onChange={(v) => patchBorderFxOpts({ snakeRailWidth: v })}
-                    />
-                  </div>
-
                   <div className="errl-studio-check-grid">
                     <StudioCheckbox
-                      id="studio-snake-autogrow"
-                      label="Auto Grow"
-                      checked={Boolean(borderFxOpts.snakeAutoGrow)}
-                      disabled={!headerSnakeEnabled}
-                      onChange={(checked) => patchBorderFxOpts({ snakeAutoGrow: checked })}
+                      id="studio-bg-hue-enabled"
+                      label="Hue filter"
+                      checked={backdropFx.hueEnabled}
+                      onChange={(checked) => patchBackdropFx({ hueEnabled: checked })}
                     />
                     <StudioCheckbox
-                      id="studio-snake-hyper"
-                      label="Hyper Cycle (60s)"
-                      checked={Boolean(borderFxOpts.snakeHyperCycle)}
-                      disabled={!headerSnakeEnabled}
-                      onChange={(checked) => patchBorderFxOpts({ snakeHyperCycle: checked })}
+                      id="studio-bg-stars"
+                      label="Starfield"
+                      checked={backdropFx.stars}
+                      onChange={(checked) => patchBackdropFx({ stars: checked })}
+                    />
+                    <StudioCheckbox
+                      id="studio-bg-vignette"
+                      label="Cosmic vignette"
+                      checked={backdropFx.vignette}
+                      onChange={(checked) => patchBackdropFx({ vignette: checked })}
+                    />
+                    <StudioCheckbox
+                      id="studio-bg-bubbles"
+                      label="Rising bubbles"
+                      checked={backdropFx.rbEnabled}
+                      onChange={(checked) => patchBackdropFx({ rbEnabled: checked })}
+                    />
+                  </div>
+
+                  <div className="errl-studio-field">
+                    <span>Bubble interaction</span>
+                    <SegmentedPills
+                      options={BUBBLE_MODE_OPTIONS}
+                      value={backdropFx.rbMode}
+                      disabled={!backdropFx.rbEnabled}
+                      onSelect={(v) => patchBackdropFx({ rbMode: v })}
+                      ariaLabel="Bubble interaction"
+                    />
+                  </div>
+
+                  <div className="errl-studio-slider-grid">
+                    <StudioStepSlider
+                      id="studio-bg-hue"
+                      label="Hue"
+                      value={backdropFx.hueDeg}
+                      min={0}
+                      max={360}
+                      step={5}
+                      formatValue={(v) => `${Math.round(v)}°`}
+                      accentColor={studioAccent}
+                      onChange={(v) => patchBackdropFx({ hueDeg: v, hueEnabled: true })}
+                    />
+                    <StudioStepSlider
+                      id="studio-bg-sat"
+                      label="Saturation"
+                      value={backdropFx.satPct}
+                      min={0}
+                      max={200}
+                      step={5}
+                      formatValue={(v) => `${Math.round(v)}%`}
+                      accentColor="#e879f9"
+                      onChange={(v) => patchBackdropFx({ satPct: v, hueEnabled: true })}
+                    />
+                  </div>
+
+                  <div className="errl-studio-slider-grid">
+                    <StudioStepSlider
+                      id="studio-bg-density"
+                      label="Bubble density"
+                      min={0.3}
+                      max={2.0}
+                      step={0.1}
+                      value={backdropFx.rbDensity}
+                      disabled={!backdropFx.rbEnabled}
+                      formatValue={(v) => `${v.toFixed(1)}×`}
+                      accentColor={studioAccent}
+                      onChange={(v) => patchBackdropFx({ rbDensity: v })}
+                    />
+                    <StudioStepSlider
+                      id="studio-bg-speed"
+                      label="Rise speed"
+                      min={0.25}
+                      max={2.5}
+                      step={0.05}
+                      value={backdropFx.rbSpeed}
+                      disabled={!backdropFx.rbEnabled}
+                      formatValue={(v) => `${v.toFixed(2)}×`}
+                      accentColor={studioAccent}
+                      onChange={(v) => patchBackdropFx({ rbSpeed: v })}
                     />
                   </div>
                 </div>

@@ -128,6 +128,7 @@ export function AvatarFramePicker({
             data-avatar-style={option.value}
             role="radio"
             aria-checked={value === option.value}
+            title={option.sublabel}
             onClick={() => onSelect(option.value)}
           >
             <span className={`errl-avatar-preview ${option.preview}`} aria-hidden="true">
@@ -135,8 +136,8 @@ export function AvatarFramePicker({
                 <AvatarImage
                   src={avatarSrc}
                   alt=""
-                  width={36}
-                  height={36}
+                  width={28}
+                  height={28}
                   className="errl-avatar-preview__img"
                 />
               ) : (
@@ -145,7 +146,6 @@ export function AvatarFramePicker({
             </span>
             <span className="errl-avatar-opt__text">
               <strong>{option.label}</strong>
-              <span>{option.sublabel}</span>
               {username ? (
                 <span className="errl-avatar-opt__user">
                   <Username
@@ -293,9 +293,11 @@ export function BorderFxChips({ value, options, onSelect, ariaLabel = 'Border FX
             data-border={option.value}
             role="radio"
             aria-checked={value === option.value}
+            title={`${option.label} border`}
             onClick={() => onSelect(option.value)}
           >
-            {option.label}
+            <span className="errl-border-chip__preview" aria-hidden="true" />
+            <span className="errl-border-chip__label">{option.label}</span>
           </button>
         ))}
       </div>
@@ -472,11 +474,9 @@ export function StudioStepSlider({
   max,
   step = 1,
   formatValue,
-  steps = null,
   onChange,
   disabled = false,
   accentColor,
-  valueText,
 }) {
   const numMin = Number(min);
   const numMax = Number(max);
@@ -505,30 +505,10 @@ export function StudioStepSlider({
         step={step}
         value={clamped}
         disabled={disabled}
-        aria-valuetext={valueText || display}
+        aria-valuetext={display}
         style={sliderStyle}
         onChange={(e) => onChange(Number(e.target.value))}
       />
-      {Array.isArray(steps) && steps.length > 0 ? (
-        <div className="errl-studio-slider__stops" role="group" aria-label={`${label} quick stops`}>
-          {steps.map((s) => {
-            const isActive = Math.abs(clamped - s.value) < (Number(step) / 2 + 1e-6);
-            return (
-              <button
-                key={s.value}
-                type="button"
-                disabled={disabled}
-                className={`errl-studio-slider__stop${isActive ? ' is-active' : ''}`}
-                aria-pressed={isActive}
-                onClick={() => onChange(s.value)}
-              >
-                <span className="errl-studio-slider__stop-label">{s.label}</span>
-                {s.badge ? <span className="errl-studio-slider__stop-badge">{s.badge}</span> : null}
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
     </div>
   );
 }
