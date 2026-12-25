@@ -83,7 +83,7 @@ export const DEFAULT_BORDER_FX_OPTS = {
   cssSnakeReverse: false,
   cssSnakePaused: false,
   // Header SVG Bubble Snake
-  snakeHead: 'errl', // 'errl' | 'avatar' | 'both' | 'bubbles'
+  snakeHead: 'auto', // 'auto' | 'errl' | 'avatar' | 'both' | 'bubbles'
   snakeCount: 12,
   snakeSpeed: 0.7,
   snakeRailWidth: 1,
@@ -121,12 +121,18 @@ function readBorderFx() {
   }
 }
 
-function readHeaderSnake() {
+export function readHeaderSnakeEnabled() {
   try {
-    return window.localStorage.getItem(FORUM_HEADER_SNAKE_KEY) === '1';
+    const raw = window.localStorage.getItem(FORUM_HEADER_SNAKE_KEY);
+    if (raw === '0') return false;
+    return true;
   } catch {
-    return false;
+    return true;
   }
+}
+
+function readHeaderSnake() {
+  return readHeaderSnakeEnabled();
 }
 
 function prefersReducedMotion() {
@@ -250,8 +256,8 @@ function createForumErrlHeadBadge(defsEl, radiusPx = 10) {
   return g;
 }
 
-function createForumAvatarHeadBadge(defsEl, clipId, radiusPx = 10) {
-  const src = getHeaderAvatarSrc();
+function createForumAvatarHeadBadge(defsEl, clipId, radiusPx = 10, explicitSrc = null) {
+  const src = explicitSrc || getHeaderAvatarSrc();
   if (!src) return createForumErrlHeadBadge(defsEl, radiusPx);
 
   const g = document.createElementNS(SVG_NS, 'g');
@@ -287,12 +293,20 @@ function createForumAvatarHeadBadge(defsEl, clipId, radiusPx = 10) {
   return g;
 }
 
-export default function ForumBorderFxHost() {
+export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null }) {
   const [mode, setMode] = useState('off');
-  const [headerSnake, setHeaderSnake] = useState(false);
+  const [headerSnake, setHeaderSnake] = useState(true);
   const [opts, setOpts] = useState(DEFAULT_BORDER_FX_OPTS);
   const snakeOptsRef = useRef(DEFAULT_BORDER_FX_OPTS);
+  const identityRef = useRef({ isSignedIn, avatarUrl });
   const syncSnakeRuntimeRef = useRef(null);
+
+  useEffect(() => {
+    identityRef.current = { isSignedIn, avatarUrl };
+    if (syncSnakeRuntimeRef.current) {
+      syncSnakeRuntimeRef.current();
+    }
+  }, [isSignedIn, avatarUrl]);
 
   useEffect(() => {
     const sync = () => {
@@ -456,8 +470,9 @@ export default function ForumBorderFxHost() {
     const path = document.createElementNS(SVG_NS, 'path');
     path.setAttribute('fill', 'none');
     path.setAttribute('stroke', '#8b5cf6');
-    path.setAttribute('stroke-width', String(snakeOptsRef.current.snakeRailWidth || 1));
-    path.setAttribute('opacity', '0.45');
+    const initialRailWidth = Number(snakeOptsRef.current.snakeRailWidth ?? 1);
+    path.setAttribute('stroke-width', String(Math.max(0, initialRailWidth)));
+    path.setAttribute('opacity', initialRailWidth <= 0 ? '0' : '0.45');
     path.setAttribute('filter', 'url(#errl-hdr-snake-glow)');
     svg.appendChild(path);
 
@@ -467,15 +482,33 @@ export default function ForumBorderFxHost() {
     const headsGroup = document.createElementNS(SVG_NS, 'g');
     svg.appendChild(headsGroup);
 
-    let headMode = snakeOptsRef.current.snakeHead || 'errl';
+    let headMode = snakeOptsRef.current.snakeHead || 'auto';
+    let resolvedHeadKey = '';
     let trailCount = headMode === 'both' ? 2 : 1;
-    let currentCount = Math.max(1, Math.min(100, Math.round(snakeOptsRef.current.snakeCount || 12)));
+    let currentCount = Math.max(0, Math.min(100, Math.round(Number(snakeOptsRef.current.snakeCount ?? 12))));
     let circles = [];
     let heads = [];
+
+    const resolveEffectiveHeadState = (rawMode) => {
+      const m = rawMode || 'auto';
+      const idState = identityRef.current || { isSignedIn: false, avatarUrl: null };
+      const resolvedAvatarSrc = idState.avatarUrl || getHeaderAvatarSrc() || null;
+      let effectiveMode = m;
+      if (m === 'auto') {
+        effectiveMode = idState.isSignedIn && resolvedAvatarSrc ? 'avatar' : 'errl';
+      }
+      return {
+        rawMode: m,
+        effectiveMode,
+        avatarSrc: resolvedAvatarSrc,
+        key: `${m}|${effectiveMode}|${idState.isSignedIn ? 1 : 0}|${resolvedAvatarSrc || ''}`,
+      };
+    };
 
     const buildCircles = (n) => {
       group.innerHTML = '';
       circles = [];
+      if (n <= 0) return;
       for (let headIdx = 0; headIdx < trailCount; headIdx += 1) {
         const trailLen =
           trailCount === 2
@@ -494,21 +527,24 @@ export default function ForumBorderFxHost() {
     };
 
     const buildHeads = (nextHeadMode) => {
-      headMode = nextHeadMode || 'errl';
-      trailCount = headMode === 'both' ? 2 : 1;
+      const resolved = resolveEffectiveHeadState(nextHeadMode);
+      headMode = resolved.rawMode;
+      resolvedHeadKey = resolved.key;
+      trailCount = resolved.effectiveMode === 'both' ? 2 : 1;
       headsGroup.innerHTML = '';
       heads = [];
-      if (headMode === 'errl') {
+      defs.querySelectorAll('clipPath').forEach((node) => node.remove());
+      if (resolved.effectiveMode === 'errl') {
         const el = createForumErrlHeadBadge(defs, 9.5);
         headsGroup.appendChild(el);
         heads.push({ el, offsetFrac: 0 });
-      } else if (headMode === 'avatar') {
-        const el = createForumAvatarHeadBadge(defs, 'errl-hdr-av-clip', 9.5);
+      } else if (resolved.effectiveMode === 'avatar') {
+        const el = createForumAvatarHeadBadge(defs, 'errl-hdr-av-clip', 9.5, resolved.avatarSrc);
         headsGroup.appendChild(el);
         heads.push({ el, offsetFrac: 0 });
-      } else if (headMode === 'both') {
+      } else if (resolved.effectiveMode === 'both') {
         const errlEl = createForumErrlHeadBadge(defs, 9.5);
-        const avEl = createForumAvatarHeadBadge(defs, 'errl-hdr-av-clip-both', 9.5);
+        const avEl = createForumAvatarHeadBadge(defs, 'errl-hdr-av-clip-both', 9.5, resolved.avatarSrc);
         headsGroup.appendChild(errlEl);
         headsGroup.appendChild(avEl);
         heads.push({ el: errlEl, offsetFrac: 0 });
@@ -672,10 +708,13 @@ export default function ForumBorderFxHost() {
 
     const syncRuntime = () => {
       const nextOpts = snakeOptsRef.current;
-      path.setAttribute('stroke-width', String(nextOpts.snakeRailWidth || 1));
+      const railW = Number(nextOpts.snakeRailWidth ?? 1);
+      path.setAttribute('stroke-width', String(Math.max(0, railW)));
+      path.setAttribute('opacity', railW <= 0 ? '0' : '0.45');
 
-      const nextHeadMode = nextOpts.snakeHead || 'errl';
-      const nextCount = Math.max(1, Math.min(100, Math.round(nextOpts.snakeCount || 12)));
+      const nextHeadMode = nextOpts.snakeHead || 'auto';
+      const nextResolved = resolveEffectiveHeadState(nextHeadMode);
+      const nextCount = Math.max(0, Math.min(100, Math.round(Number(nextOpts.snakeCount ?? 12))));
       const nextHyper = Boolean(nextOpts.snakeHyperCycle);
       let needsRender = false;
 
@@ -684,7 +723,7 @@ export default function ForumBorderFxHost() {
         hyperStart = null;
       }
 
-      if (nextHeadMode !== headMode) {
+      if (nextResolved.key !== resolvedHeadKey) {
         buildHeads(nextHeadMode);
         buildCircles(currentCount);
         needsRender = true;

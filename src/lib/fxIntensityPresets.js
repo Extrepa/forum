@@ -2,6 +2,7 @@ import {
   BORDER_FX_EVENT,
   FORUM_BORDER_FX_KEY,
   FORUM_HEADER_SNAKE_KEY,
+  readHeaderSnakeEnabled,
 } from '../components/ForumBorderFxHost';
 
 export const FX_INTENSITY_KEY = 'errl_fx_intensity_v1';
@@ -9,14 +10,14 @@ export const FORUM_PORTAL_FX_KEY = 'errl_forum_portal_fx';
 
 /**
  * Curated Visual Intensity / Performance tiers (ordered fastest -> richest).
- * Each tier coordinates Portal Backdrop/Bubbles, Experimental Border FX, and Header Snake.
+ * Each tier coordinates Portal Backdrop/Bubbles, Experimental Border FX, and Header Orbit.
  */
 export const FX_INTENSITY_TIERS = [
   {
     id: 'still',
     label: 'Still',
     speedTag: 'Fastest',
-    desc: 'Calm static borders, backdrop bubbles off. Lowest GPU & battery use.',
+    desc: 'Calm static borders, backdrop bubbles & header orbit off. Lowest GPU & battery use.',
     portalBackdrop: false,
     borderFx: 'off',
     headerSnake: false,
@@ -25,25 +26,25 @@ export const FX_INTENSITY_TIERS = [
     id: 'ambient',
     label: 'Ambient',
     speedTag: 'Balanced',
-    desc: 'Cosmic backdrop + gentle rising bubbles with default site borders.',
+    desc: 'Cosmic backdrop, rising bubbles, and orbiting header Errl/Avatar with clean borders.',
     portalBackdrop: true,
     borderFx: 'off',
-    headerSnake: false,
+    headerSnake: true,
   },
   {
     id: 'pulse',
     label: 'Pulse',
     speedTag: 'Lively',
-    desc: 'Cosmic backdrop + animated Diffraction rainbow borders on main cards.',
+    desc: 'Backdrop + orbiting header + animated Diffraction rainbow borders.',
     portalBackdrop: true,
     borderFx: 'diffraction',
-    headerSnake: false,
+    headerSnake: true,
   },
   {
     id: 'overdrive',
     label: 'Overdrive',
     speedTag: 'Max FX',
-    desc: 'Full backdrop + Neon Snake borders + animated Header Bubble Snake.',
+    desc: 'Full backdrop + Neon Snake card borders + header bubble orbit.',
     portalBackdrop: true,
     borderFx: 'snake-css',
     headerSnake: true,
@@ -55,11 +56,11 @@ export function detectCurrentIntensityTier() {
   try {
     const portalFx = window.localStorage.getItem(FORUM_PORTAL_FX_KEY) !== '0';
     const borderFx = window.localStorage.getItem(FORUM_BORDER_FX_KEY) || 'off';
-    const headerSnake = window.localStorage.getItem(FORUM_HEADER_SNAKE_KEY) === '1';
+    const headerSnake = readHeaderSnakeEnabled();
 
     if (!portalFx && borderFx === 'off' && !headerSnake) return 'still';
-    if (portalFx && borderFx === 'off' && !headerSnake) return 'ambient';
-    if (portalFx && borderFx === 'diffraction' && !headerSnake) return 'pulse';
+    if (portalFx && borderFx === 'off' && headerSnake) return 'ambient';
+    if (portalFx && borderFx === 'diffraction' && headerSnake) return 'pulse';
     if (portalFx && borderFx === 'snake-css' && headerSnake) return 'overdrive';
     return 'custom';
   } catch {

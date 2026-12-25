@@ -1750,16 +1750,13 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                           />
                         </div>
                         <div className="mobile-nav-style__links">
-                          <a href="https://errl.wtf/fx/hue-examples.html" className="mobile-nav-style__lab-link">
-                            Open Theme Lab ↗
-                          </a>
                           <Link
                             href="/account?tab=settings"
                             prefetch={false}
                             className="mobile-nav-style__lab-link"
                             onClick={() => closeMobileDrawer()}
                           >
-                            All FX Settings
+                            Theme &amp; UI Studio →
                           </Link>
                         </div>
                       </div>

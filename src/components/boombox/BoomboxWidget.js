@@ -3,7 +3,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { detectProviderFromUrl, safeEmbedFromUrl } from '../../lib/embeds';
 import { getSongProviderMeta } from '../../lib/songProviders';
-import { loadBoomboxState, saveBoomboxState } from './storage';
+import {
+  BOOMBOX_WAVE_EVENT,
+  BOOMBOX_WAVE_KEY,
+  BOOMBOX_WAVE_OPTS_KEY,
+  DEFAULT_WAVE_OPTS,
+  loadBoomboxState,
+  readBoomboxWavePrefs,
+  saveBoomboxState,
+} from './storage';
 import './BoomboxWidget.css';
 
 const DEFAULT_STATE = {
@@ -11,20 +19,6 @@ const DEFAULT_STATE = {
   minimized: false,
   queue: [],
   activeIndex: 0,
-};
-
-const BOOMBOX_WAVE_KEY = 'errl_boombox_wave_border';
-const BOOMBOX_WAVE_OPTS_KEY = 'errl_boombox_wave_opts_v2';
-
-const DEFAULT_WAVE_OPTS = {
-  shape: 'sine',
-  band: 'mid',
-  style: 'neon', // 'neon' | 'rainbow' | 'heat' | 'color'
-  color: '#ec4899',
-  gain: 0.5,
-  freq: 0.8,
-  thickness: 1.5,
-  pulseCorners: false,
 };
 
 function getWaveY(type, val, amp) {
@@ -90,24 +84,27 @@ export default function BoomboxWidget() {
   }, [waveOpts]);
 
   useEffect(() => {
-    try {
-      setWaveEnabled(window.localStorage.getItem(BOOMBOX_WAVE_KEY) === '1');
-      const raw = window.localStorage.getItem(BOOMBOX_WAVE_OPTS_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') {
-          setWaveOpts({ ...DEFAULT_WAVE_OPTS, ...parsed });
-        }
-      }
-    } catch {
-      // ignore
-    }
+    const syncWave = () => {
+      const next = readBoomboxWavePrefs();
+      setWaveEnabled(next.enabled);
+      setWaveOpts(next.opts);
+    };
+    syncWave();
+    window.addEventListener(BOOMBOX_WAVE_EVENT, syncWave);
+    window.addEventListener('storage', syncWave);
+    return () => {
+      window.removeEventListener(BOOMBOX_WAVE_EVENT, syncWave);
+      window.removeEventListener('storage', syncWave);
+    };
   }, []);
 
   const patchWaveOpts = (patch) => {
     setWaveOpts((prev) => {
       const next = { ...prev, ...patch };
-      try { window.localStorage.setItem(BOOMBOX_WAVE_OPTS_KEY, JSON.stringify(next)); } catch {}
+      try {
+        window.localStorage.setItem(BOOMBOX_WAVE_OPTS_KEY, JSON.stringify(next));
+        window.dispatchEvent(new Event(BOOMBOX_WAVE_EVENT));
+      } catch {}
       return next;
     });
   };
@@ -131,7 +128,10 @@ export default function BoomboxWidget() {
   const toggleWave = () => {
     setWaveEnabled((prev) => {
       const next = !prev;
-      try { window.localStorage.setItem(BOOMBOX_WAVE_KEY, next ? '1' : '0'); } catch {}
+      try {
+        window.localStorage.setItem(BOOMBOX_WAVE_KEY, next ? '1' : '0');
+        window.dispatchEvent(new Event(BOOMBOX_WAVE_EVENT));
+      } catch {}
       if (!next) stopMic();
       return next;
     });

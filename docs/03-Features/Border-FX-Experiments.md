@@ -5,32 +5,43 @@
 
 ## Architecture & Placement
 
-To keep long Forum feeds smooth and avoid breaking existing theme modes (`ui_color_mode`), the border experiments are split by rendering weight and placed in **Account Settings → Visual Intensity & FX Packages** (rendered via shared components in `src/components/CompactFxControls.js`):
+To keep long Forum feeds smooth and avoid breaking existing theme modes (`ui_color_mode`), the border experiments, backdrop controls, and header orbit now live together in **Account Settings → Theme & UI Studio** (replacing the old "Visual Intensity & FX Packages" card and external Theme Lab link), while **Errl Boombox** lives in its own separate left-column card matching the same studio style (shared presentation components in `src/components/CompactFxControls.js`):
 
-1. **Experimental Border FX (Site-wide, CSS-only)**
+1. **Backdrop & Bubbles Studio (Built-in Theme Lab parity)**
+   - **Module:** `src/lib/backdropFxPrefs.js`
+   - **Storage / Cookie sync:** Mirrors `errl_fx_v1` cookie (`h, s, b, he, vg, st, rb, rbm, rbs, rbd, rba, rbw, rbat, rbrip, pr`) and `localStorage.errl_portal_settings_v1` (clearing `sessionStorage.errl_portal_fx_cache_v1` and dispatching `errl:fx-changed`) so changes stay 100% compatible with `errl.wtf` subpages (`portal-subpage-backdrop.mjs`).
+   - **Theme Studio presets:** `Errl Rainbow`, `Calm Mono`, `Cyber Cyan`, `Ultraviolet`, `Acid Lime`, `Sunset Ember`, and `Inverted Light` apply both Forum UI prefs (`POST /api/auth/ui-prefs`) and matching Backdrop FX together.
+   - **Controls:** `Hue filter`, `Starfield`, `Cosmic vignette`, and `Rising bubbles` checkboxes; `Bubble interaction` dropdown (`Ambient Drift`, `Drag & Fling`, `Pop Bubbles`); `Hue` (`0–360°`) & `Saturation` (`0–200%`) rotary knobs (`StudioKnob`); and `Bubble density` / `Rise speed` stepped sliders (`StudioStepSlider`).
+
+2. **Experimental Border FX (Site-wide, CSS-only)**
    - **Storage key:** `errl_forum_border_fx` (`'off' | 'diffraction' | 'jumper' | 'static' | 'snake-css'`)
    - **How it works:** `ForumBorderFxHost` sets `data-border-fx="<mode>"`, gradient color stops (`--border-fx-stops`), and animation play state (`--border-fx-play-state`) on `<html>` (keeping `conic-gradient(from var(--errl-border-angle), ...)` directly on the animated `::before` rules so angles animate smoothly in CSS), and listens for `errl:border-fx-changed` for instant live preview without page reload.
    - **Targeted surfaces:** `header::before`, `.card::before`, `.profile-card::before`, `.account-edit-card::before`, `.tabs-pill::before`, `.modal-content::before`, `.post-action-menu__popover::before`.
    - **Performance guardrail:** `.list-item` feed rows are intentionally excluded so scrolling long feeds stays fast. `static` generates a lightweight Safari-safe 48×48 canvas PNG noise tile (zero `<feTurbulence>`), and `jumper` updates `--border-fx-cx` / `--border-fx-cy` on `:root` on the configured Jump Timer instead of running per-card JS.
-   - **Play/Pause & attached accordions:** Each effect card (`FxAccordionItem`) includes inline **Play/Pause** and chevron controls attached directly to the activating button. Clicking an effect activates it and expands its attached tuning panel; clicking an already-active effect toggles its panel open/closed.
+   - **Studio accordion UI:** Lives inside **Theme & UI Studio → Advanced Controls → Experimental Border FX** with a mode dropdown, inline **Play / Pause** button, palette/target selects, rotary knobs (`StudioKnob`), checkboxes (`StudioCheckbox`), and stepped sliders (`StudioStepSlider`).
 
-2. **Header Bubble Snake (Single-element SVG)**
-   - **Storage keys:** `errl_forum_header_snake` (`'1'` or `'0'`) and `errl_forum_border_fx_opts_v2`
-   - **How it works:** Attaches a single `pointer-events: none` SVG overlay (with a 16px expanded `viewBox` so heads & bubbles never clip) to `header.site-header` synced via `ResizeObserver` + `requestAnimationFrame` with orbiting rainbow bubbles and a **Snake Head** featuring the inline **Errl SVG** (`.forum-logo-face-wrapper svg`), the signed-in user's **Avatar** (`.header-avatar img`), **Errl + Avatar** (opposite sides of the loop with dual split trails), or bubbles only. Trail bubbles use tight spacing (`<= 5.8px`), emit world-anchored from `5.5px` behind the moving head center with smooth emergence/tail fade, and suppress pre-start dots so nothing appears behind the starting position before the head passes. Cached positions invalidate on slot, header geometry (`geomVersion`), and spacing changes (`lastSpacing`). Option changes and Play/Pause update the live SVG runtime in place without resetting the trail position.
-   - **Attached tuning panel:** Expands directly under the **Header Bubble Snake (SVG)** toggle card in Account Settings → Visual Intensity & FX Packages with inline **Play/Pause**, `Snake Head`, `Length 1–100`, `Speed 0.2–5`, `Rail Thickness`, `Auto Grow`, and `Hyper Cycle (60s)`.
+3. **Header Orbit & Bubble Snake (Single-element SVG — ON by default)**
+   - **Storage keys:** `errl_forum_header_snake` (unset = **ON by default**; `'0'` turns off) and `errl_forum_border_fx_opts_v2`
+   - **Default head mode (`snakeHead: 'auto'`):** `layout.js` passes `isSignedIn` and `avatarUrl` to `<ForumBorderFxHost />`. In `'auto'` mode, signed-in users with a custom avatar orbit their **Avatar**; guests or users without a custom avatar orbit the **Errl SVG**. Explicit modes (`avatar`, `errl`, `both`, `bubbles`) can be chosen anytime from Basic or Advanced controls.
+   - **How it works:** Attaches a single `pointer-events: none` SVG overlay (with a 16px expanded `viewBox` so heads & bubbles never clip in Safari) to `header.site-header` synced via `ResizeObserver` + `requestAnimationFrame` with orbiting rainbow bubbles. Supports `snakeCount: 0` (solo orbiting head with no bubble tail) and `snakeRailWidth: 0` (hidden stroke while preserving the SVG path for `getPointAtLength()`). Trail bubbles use tight spacing (`<= 5.8px`), emit world-anchored from `5.5px` behind the moving head center with smooth emergence/tail fade, and suppress pre-start dots so nothing appears behind the starting position before the head passes. Option changes, identity updates, and Play/Pause update the live SVG runtime in place without resetting the trail position.
+   - **Studio controls:** Quick toggle checkbox (`Header Errl / Avatar`) and orbit head dropdown sit in Basic controls; **Advanced Controls → Header Orbit & Bubble Snake** exposes Play/Pause, `Trail` (`0–100`, `0` = Solo), `Speed` (`0.2–5.0×`), `Rail` (`0–8px`, `0` = Off) rotary knobs, `Auto Grow`, and `Hyper Cycle (60s)`.
 
-3. **Boombox Audio Wave Border (Single-element SVG)**
-   - **Storage keys:** `errl_boombox_wave_border` (`'1'` or `'0'`) and `errl_boombox_wave_opts_v1`
-   - **UI Location:** **Wave**, **Tune**, and optional **Mic** buttons in the floating Errl Boombox dragbar (`BoomboxWidget.js`).
-   - **How it works:** Draws a live perimeter waveform around `.errl-boombox__panel` using `ResizeObserver` + `requestAnimationFrame`. Clicking **Tune** opens a compact inline panel with `Shape`, `Band`, `Style` + custom `Color`, `Gain`, `Freq Density`, `Thickness`, and `Pulse Corners`. Mic capture (`AnalyserNode`) is strictly opt-in per session and never auto-persisted.
+4. **Boombox Audio Wave Border (Separate Errl Boombox Card + Floating Widget)**
+   - **Storage keys:** `errl_boombox_enabled`, `errl_boombox_wave_border` (`'1'` or `'0'`), and `errl_boombox_wave_opts_v2` (shared via `src/components/boombox/storage.js` + `errl:boombox-wave-changed` event for bidirectional live sync)
+   - **UI Location:** Separate **Errl Boombox** card in Account Settings left column (enable checkbox + collapsible **Audio Wave Border** accordion with Style/Shape/Band dropdowns, `Gain`/`Freq`/`Width` rotary knobs, and `Pulse corners` checkbox) **and** **Wave / Tune / Mic** buttons in the floating `BoomboxWidget.js` dragbar.
+   - **How it works:** Draws a live perimeter waveform around `.errl-boombox__panel` using `ResizeObserver` + `requestAnimationFrame`. Mic capture (`AnalyserNode`) is strictly opt-in per session and never auto-persisted.
 
 ## Files Touched
-- `src/components/ForumBorderFxHost.js` — global opt-in host, shared static filter, jumper timer, and header bubble snake
-- `src/app/layout.js` — mounts `<ForumBorderFxHost />`
-- `src/app/globals.css` — `@property --errl-border-angle`, `[data-border-fx="..."]` rules, `.errl-header-snake-svg`, and `prefers-reduced-motion` guards
-- `src/app/account/AccountSettings.js` — opt-in controls under **Visual Intensity & FX Packages**
-- `src/components/CompactFxControls.js` — shared chip/card/swatch presentation for Account Settings and the Browse drawer Style section (presentation only; no state or storage here)
-- `src/components/boombox/BoomboxWidget.js` & `src/components/boombox/BoomboxWidget.css` — Boombox Audio Wave border & optional Mic toggle
+- `src/components/ForumBorderFxHost.js` — global FX host, `readHeaderSnakeEnabled()`, default-ON `'auto'` header orbit, solo/hidden-rail support, live identity ref, and static/jumper hosts
+- `src/lib/fxIntensityPresets.js` — `Still` / `Ambient` / `Pulse` / `Overdrive` tiers updated for default-ON header orbit
+- `src/lib/backdropFxPrefs.js` — 7 Theme Studio presets and `errl_fx_v1` / `errl_portal_settings_v1` sync helpers
+- `src/app/layout.js` — passes `isSignedIn` and `avatarUrl` to `<ForumBorderFxHost />`
+- `src/app/account/page.js` — maps `?tab=settings` cleanly to the Account tab
+- `src/app/account/AccountSettings.js` — unified **Theme & UI Studio** (with live identity/theme preview strip) + separate **Errl Boombox** card
+- `src/components/CompactFxControls.js` — real avatar/username `AvatarFramePicker` + `StudioCheckbox`, `StudioStepSlider`, `StudioKnob`, and `StudioAccordion` primitives
+- `src/components/SiteHeader.js` — Browse drawer Style link updated to `Theme & UI Studio →` (`/account?tab=settings`)
+- `src/app/globals.css` — `@property --errl-border-angle`, `[data-border-fx="..."]`, `.errl-header-snake-svg`, Errl Portal-aligned `.errl-studio-*` / `.errl-boombox-card*` / `.errl-signout-card` styles, Mode 2 Custom Neon overrides, and `prefers-reduced-motion` guards
+- `src/components/boombox/storage.js` & `src/components/boombox/BoomboxWidget.js` — shared wave border constants, bidirectional live sync event (`errl:boombox-wave-changed`), and optional Mic toggle
 
 ## Companion Portal Implementation (`errl-portal`)
 All 5 effects (Diffraction, Gradient Jumper, Static Noise, Bubble Snake SVG, Audio Wave SVG) are also wired as an opt-in **Border FX (Experiment)** accordion inside the Errl Phone's **HUD** tab (`src/apps/landing/scripts/phone-border-fx.mjs`).
