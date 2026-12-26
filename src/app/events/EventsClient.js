@@ -4,7 +4,8 @@ import Image from 'next/image';
 import { getUsernameColorIndex, assignUniqueColorsForPage } from '../../lib/usernameColor';
 import { useUiPrefs } from '../../components/UiPrefsProvider';
 import { getForumStrings } from '../../lib/forum-texts';
-import { formatEventDate, formatEventTime, formatRelativeEventDate, isEventUpcoming, formatDateTime, getEventDayCompletionTimestamp } from '../../lib/dates';
+import { formatRelativeEventDate, isEventUpcoming, getEventDayCompletionTimestamp } from '../../lib/dates';
+import FormattedDate from '../../components/FormattedDate';
 import PostMetaBar from '../../components/PostMetaBar';
 import SectionNotifyBell from '../../components/SectionNotifyBell';
 
@@ -52,20 +53,6 @@ export default function EventsClient({ events, notice , headerActions}) {
               const renderItem = (row, { condensed }) => {
                 const preferredColor = row.author_color_preference !== null && row.author_color_preference !== undefined ? Number(row.author_color_preference) : null;
                 const colorIndex = usernameColorMap.get(row.author_name) ?? getUsernameColorIndex(row.author_name, { preferredColorIndex: preferredColor });
-
-                const formatTimeAgo = (timestamp) => {
-                  const now = Date.now();
-                  const diff = now - timestamp;
-                  const seconds = Math.floor(diff / 1000);
-                  const minutes = Math.floor(seconds / 60);
-                  const hours = Math.floor(minutes / 60);
-                  const days = Math.floor(hours / 24);
-
-                  if (days > 0) return `${days} ${days === 1 ? 'day' : 'days'} ago`;
-                  if (hours > 0) return `${hours} ${hours === 1 ? 'hour' : 'hours'} ago`;
-                  if (minutes > 0) return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'} ago`;
-                  return 'just now';
-                };
 
                 const statusIcons = [];
                 if (row.is_pinned) statusIcons.push('📌');
@@ -140,7 +127,7 @@ export default function EventsClient({ events, notice , headerActions}) {
                           }}
                           suppressHydrationWarning
                         >
-                          {formatEventDate(row.starts_at)} {formatEventTime(row.starts_at)}
+                          <FormattedDate timestamp={row.starts_at} mode="event" />
                           {!hasPassed && isEventUpcoming(row.starts_at) ? (
                             <span className="muted" style={{ marginLeft: '4px' }}>
                               ({formatRelativeEventDate(row.starts_at)})
@@ -164,8 +151,8 @@ export default function EventsClient({ events, notice , headerActions}) {
                         </span>
                       ) : null}
                       {!condensed && (row.last_activity_at || row.created_at) && (row.comment_count || 0) > 0 ? (
-                        <span className="muted" style={{ marginLeft: 'auto', whiteSpace: 'nowrap', fontSize: '12px' }} suppressHydrationWarning>
-                          Last activity at {formatDateTime(row.last_activity_at || row.created_at)}
+                        <span className="muted" style={{ marginLeft: 'auto', whiteSpace: 'nowrap', fontSize: '12px' }}>
+                          Last activity on <FormattedDate timestamp={row.last_activity_at || row.created_at} />
                         </span>
                       ) : null}
                     </div>

@@ -9,7 +9,7 @@ import { USERNAME_COLOR_PALETTE, getUsernameColorIndex } from '../../lib/usernam
 import AccountSettings from './AccountSettings';
 import ClaimUsernameForm from '../../components/ClaimUsernameForm';
 import AvatarCustomizer from '../../components/AvatarCustomizer';
-import { formatDateTime, formatDate } from '../../lib/dates';
+import FormattedDate from '../../components/FormattedDate';
 import { getAvatarUrl } from '../../lib/media';
 import AvatarImage from '../../components/AvatarImage';
 import { getMoodChipStyle, MOOD_OPTIONS } from '../../lib/moodThemes';
@@ -976,13 +976,14 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
       const replyType = item.replyType || item.reply_type;
       const section = getSectionLabel(postType, replyType);
       const title = item.type === 'thread' ? item.title : item.thread_title;
-      const timeStr = formatDateTime(item.created_at);
+      const timeStr = '';
       return {
         key: `${item.type}-${item.id}`,
         type: item.type,
         href,
         section,
         title,
+        createdAt: item.created_at,
         timeStr,
       };
     });
@@ -2456,7 +2457,7 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                           </button>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', minWidth: 0 }}>
                             <span style={{ fontWeight: '600', fontSize: '14px' }}>{entry.author_username}</span>
-                            <span className="muted" style={{ fontSize: '12px' }} suppressHydrationWarning>{formatDateTime(entry.created_at)}</span>
+                            <FormattedDate timestamp={entry.created_at} className="muted" style={{ fontSize: '12px' }} />
                           </div>
                           <p style={{ margin: 0, fontSize: '14px', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{entry.content}</p>
                         </div>
@@ -2482,8 +2483,7 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                       <div className="profile-stats-grid">
                         <span className="profile-stat">
                           <span className="profile-stat-label">Portal entry</span>
-                          <span className="profile-stat-value date-only-mobile">{formatDate(stats.joinDate)}</span>
-                          <span className="profile-stat-value date-with-time-desktop">{formatDateTime(stats.joinDate)}</span>
+                          <FormattedDate timestamp={stats.joinDate} mode="joinDate" className="profile-stat-value" />
                         </span>
                         <span className="profile-stat"><span className="profile-stat-value" style={{ color: getRarityColor(stats.threadCount ?? 0), fontWeight: '600' }}>{stats.threadCount ?? 0}</span><span className="profile-stat-label">threads started</span></span>
                         <span className="profile-stat"><span className="profile-stat-value" style={{ color: getRarityColor(stats.replyCount ?? 0), fontWeight: '600' }}>{stats.replyCount ?? 0}</span><span className="profile-stat-label">replies contributed</span></span>
@@ -2518,8 +2518,8 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                               <span className="activity-title" title={item.title}>{item.title}</span>
                               <span className="activity-label">in</span>
                               <span className="activity-section">{item.section}</span>
-                              <span className="activity-label">at</span>
-                              <span className="activity-meta">{item.timeStr}</span>
+                              <span className="activity-label">on</span>
+                              <FormattedDate timestamp={item.createdAt} className="activity-meta" />
                             </>
                           ) : (
                             <>
@@ -2531,8 +2531,8 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                                   <span className="activity-section">{item.section}</span>
                                 </>
                               ) : null}
-                              <span className="activity-label">at</span>
-                              <span className="activity-meta">{item.timeStr}</span>
+                              <span className="activity-label">on</span>
+                              <FormattedDate timestamp={item.createdAt} className="activity-meta" />
                             </>
                           )}
                         </a>

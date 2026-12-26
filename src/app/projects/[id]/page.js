@@ -19,7 +19,7 @@ import ViewTracker from '../../../components/ViewTracker';
 import ProjectRepliesSection from '../../../components/ProjectRepliesSection';
 import ProjectUpdateForm from '../../../components/ProjectUpdateForm';
 import { isImageUploadsEnabled } from '../../../lib/settings';
-import { formatDate } from '../../../lib/dates';
+import FormattedDate from '../../../components/FormattedDate';
 
 export const dynamic = 'force-dynamic';
 
@@ -619,7 +619,7 @@ export default async function ProjectDetailPage({ params, searchParams }) {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '8px' }}>
                     <h4 style={{ margin: 0 }}>{update.title}</h4>
                     <span className="muted" style={{ fontSize: '12px' }}>
-                      {formatDate(update.created_at)}
+                      <FormattedDate timestamp={update.created_at} mode="date" />
                     </span>
                   </div>
                   {update.image_key && (

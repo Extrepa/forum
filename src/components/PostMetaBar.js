@@ -2,7 +2,7 @@
 
 import Username from './Username';
 import MarqueeText from './MarqueeText';
-import { formatDateTimeShort } from '../lib/dates';
+import FormattedDate from './FormattedDate';
 
 /**
  * PostMetaBar - Standardized metadata bar for section pages (Latest & More)
@@ -10,7 +10,7 @@ import { formatDateTimeShort } from '../lib/dates';
  * DOM order: Row 1 = title; Row 2 = by user or custom (e.g. events); Row 3 = stats; Row 4 = last activity.
  * Wide: 2 rows (title+stats, by+last activity or event details+last activity).
  * Condensed: 3–4 stacked rows as needed, rows 3–4 right-aligned.
- * Uses formatDateTimeShort for compact date/time.
+ * Uses FormattedDate for full-text responsive date/time.
  */
 export default function PostMetaBar({
   title,
@@ -59,7 +59,7 @@ export default function PostMetaBar({
         colorIndex={authorColorIndex}
         preferredColorIndex={authorPreferredColorIndex}
       />
-      {createdAt ? <> at <span className="post-meta-inline-date" style={{ fontSize: '12px' }} suppressHydrationWarning>{formatDateTimeShort(createdAt)}</span></> : null}
+      {createdAt ? <> on <FormattedDate timestamp={createdAt} className="post-meta-inline-date" style={{ fontSize: '12px' }} /></> : null}
     </span>
   );
 
@@ -75,7 +75,7 @@ export default function PostMetaBar({
       {lastActivityBy ? (
         <> by <Username name={lastActivityBy} colorIndex={lastActivityByColorIndex} preferredColorIndex={lastActivityByPreferredColorIndex} /></>
       ) : null}{' '}
-      at <span suppressHydrationWarning>{formatDateTimeShort(lastActivity)}</span>
+      on <FormattedDate timestamp={lastActivity} />
       {adminDeletedNote ? (
         <span style={{ color: '#ff9b9b', marginLeft: '6px' }}>· {adminDeletedNote}</span>
       ) : null}

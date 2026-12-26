@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import AdminStatCard from './AdminStatCard';
+import FormattedDate from './FormattedDate';
 import ErrlTabSwitcher from './ErrlTabSwitcher';
 import CreatePostModal from './CreatePostModal';
 import { roleDisplayLabel } from '../lib/roles';
@@ -81,11 +82,6 @@ const POST_SUBTYPE_PATHS = {
   nomads: '/nomads',
   about: '/about'
 };
-
-function formatTime(timestamp) {
-  if (!timestamp && timestamp !== 0) return '—';
-  return formatDateTime(timestamp);
-}
 
 function formatDateInput(timestamp) {
   return formatDateTimeLocalInputInForumTime(timestamp);
@@ -1291,7 +1287,7 @@ export default function AdminConsole({
                             <li key={action.id}>
                               <strong>{action.admin_username}</strong> {action.action_type.replace('_', ' ')} {action.target_type}
                               {action.target_id ? ` (${action.target_id})` : ''}
-                              <div className="muted" style={{ fontSize: '13px' }}>{formatTime(action.created_at)}</div>
+                              <div className="muted" style={{ fontSize: '13px' }}><FormattedDate timestamp={action.created_at} fallback="—" /></div>
                             </li>
                           ))}
                         </ul>
@@ -1306,7 +1302,7 @@ export default function AdminConsole({
                           <li key={postKey(post)}>
                             <strong>{post.title}</strong>
                             <div className="muted" style={{ fontSize: '12px' }}>
-                              {post.sectionLabel} · {post.authorName} · {formatTime(post.createdAt)}
+                              {post.sectionLabel} · {post.authorName} · <FormattedDate timestamp={post.createdAt} fallback="—" />
                             </div>
                           </li>
                         ))}
@@ -1497,7 +1493,7 @@ export default function AdminConsole({
                         </div>
                         <div className="muted" style={{ display: 'flex', gap: '10px' }}>
                           <span>{v.eventCount} {v.eventCount === 1 ? 'action' : 'actions'}</span>
-                          <span>{formatDateTimeShort(v.lastSeenAt)}</span>
+                          <FormattedDate timestamp={v.lastSeenAt} fallback="—" />
                         </div>
                       </div>
                     );
@@ -1640,7 +1636,7 @@ export default function AdminConsole({
                       </td>
                       <td>{post.authorName}</td>
                       <td>{post.sectionLabel}</td>
-                      <td style={{ whiteSpace: 'nowrap' }}>{formatTime(post.createdAt)}</td>
+                      <td style={{ whiteSpace: 'nowrap' }}><FormattedDate timestamp={post.createdAt} fallback="—" /></td>
                       <td>
                         <div className="admin-status-pills">
                           {post.isPinned && <span>{STATUS_PILLS.pinned}</span>}
@@ -1800,7 +1796,7 @@ export default function AdminConsole({
                             <td><strong>{post.title}</strong><div className="muted" style={{ fontSize: '12px' }}>{post.type === 'post' && post.subtype ? post.subtype : post.type}</div></td>
                             <td>{post.authorName}</td>
                             <td>{post.sectionLabel}</td>
-                            <td style={{ whiteSpace: 'nowrap' }}>{formatTime(post.createdAt)}</td>
+                            <td style={{ whiteSpace: 'nowrap' }}><FormattedDate timestamp={post.createdAt} fallback="—" /></td>
                             <td>
                               <button
                                 type="button"
@@ -1876,8 +1872,8 @@ export default function AdminConsole({
                         {member.isDeleted ? <div className="muted" style={{ fontSize: '12px' }}>Deleted</div> : null}
                       </td>
                       <td>{roleDisplayLabel(member.role)}</td>
-                      <td style={{ whiteSpace: 'nowrap' }}>{formatTime(member.createdAt)}</td>
-                      <td style={{ whiteSpace: 'nowrap' }}>{formatTime(member.lastSeen)}</td>
+                      <td style={{ whiteSpace: 'nowrap' }}><FormattedDate timestamp={member.createdAt} fallback="—" /></td>
+                      <td style={{ whiteSpace: 'nowrap' }}><FormattedDate timestamp={member.lastSeen} fallback="—" /></td>
                       <td>{member.postsCount ?? 0}</td>
                       <td>{member.commentsCount ?? 0}</td>
                       <td>
@@ -1986,8 +1982,8 @@ export default function AdminConsole({
                         <tr key={member.id} className="admin-row--deleted">
                           <td><strong>{member.username}</strong><div className="muted" style={{ fontSize: '12px' }}>Deleted</div></td>
                           <td>{roleDisplayLabel(member.role)}</td>
-                          <td style={{ whiteSpace: 'nowrap' }}>{formatTime(member.createdAt)}</td>
-                          <td style={{ whiteSpace: 'nowrap' }}>{formatTime(member.lastSeen)}</td>
+                          <td style={{ whiteSpace: 'nowrap' }}><FormattedDate timestamp={member.createdAt} fallback="—" /></td>
+                          <td style={{ whiteSpace: 'nowrap' }}><FormattedDate timestamp={member.lastSeen} fallback="—" /></td>
                           <td>
                             <button
                               type="button"
@@ -2040,7 +2036,7 @@ export default function AdminConsole({
                         <td>{report.targetType} · {report.targetId}</td>
                         <td>{report.reporter}</td>
                         <td>{report.reason || '—'}</td>
-                        <td style={{ whiteSpace: 'nowrap' }}>{formatTime(report.createdAt)}</td>
+                        <td style={{ whiteSpace: 'nowrap' }}><FormattedDate timestamp={report.createdAt} fallback="—" /></td>
                         <td>
                           {report.viewHref ? (
                             <a className="button mini ghost" href={report.viewHref} target="_blank" rel="noreferrer" title="View reported content">
@@ -2092,7 +2088,7 @@ export default function AdminConsole({
                       <div className="admin-media-card-body">
                         <strong>{item.title || item.label || 'Untitled media'}</strong>
                         <div className="muted" style={{ fontSize: '12px' }}>
-                          {item.label || item.type} · {item.authorName || 'unknown'} · {formatTime(item.createdAt)}
+                          {item.label || item.type} · {item.authorName || 'unknown'} · <FormattedDate timestamp={item.createdAt} fallback="—" />
                         </div>
                         <div className="admin-media-card-actions">
                           <a className="button mini ghost" href={mediaPreviewUrl(item.imageKey)} target="_blank" rel="noreferrer">
@@ -2501,11 +2497,11 @@ export default function AdminConsole({
             </div>
             <div>
               <div className="muted">Joined</div>
-              <strong>{formatTime(drawerUser.createdAt)}</strong>
+              <strong><FormattedDate timestamp={drawerUser.createdAt} fallback="—" /></strong>
             </div>
             <div>
               <div className="muted">Last seen</div>
-              <strong>{formatTime(drawerUser.lastSeen)}</strong>
+              <strong><FormattedDate timestamp={drawerUser.lastSeen} fallback="—" /></strong>
             </div>
             <div>
               <div className="muted">Posts</div>

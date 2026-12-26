@@ -8,7 +8,7 @@ import AvatarImage from './AvatarImage';
 import ErrlFaceSvg from './ErrlFaceSvg';
 import CreatePostModal from './CreatePostModal';
 import MentionableTextarea from './MentionableTextarea';
-import { formatTimeAgo, formatDateTimeShort } from '../lib/dates';
+import FormattedDate from './FormattedDate';
 import { renderMarkdown } from '../lib/markdown';
 import { roleDisplayLabel } from '../lib/roles';
 
@@ -138,7 +138,7 @@ function MemberPicker({
             <span className="messages-role-pill">{roleDisplayLabel(m.role)}</span>
             {m.profile_mood_emoji ? <span aria-hidden="true">{m.profile_mood_emoji}</span> : null}
             {m.last_seen ? (
-              <span className="muted">{active ? 'Active now' : formatTimeAgo(m.last_seen)}</span>
+              <span className="muted">{active ? 'Active now' : <FormattedDate timestamp={m.last_seen} mode="relative" />}</span>
             ) : null}
           </span>
         </span>
@@ -787,8 +787,8 @@ export default function MessagesClient({ user, isAdmin }) {
                           c.display_name || 'Conversation'
                         )}
                       </span>
-                      <span className="messages-thread-item__time" suppressHydrationWarning>
-                        {formatTimeAgo(c.last_message_at)}
+                      <span className="messages-thread-item__time">
+                        <FormattedDate timestamp={c.last_message_at} mode="relative" />
                       </span>
                     </span>
                     <span className="messages-thread-item__bottom">
@@ -920,8 +920,8 @@ export default function MessagesClient({ user, isAdmin }) {
                       <div className={`messages-bubble${isOwn ? ' is-own' : ''}`}>
                         <div className="messages-bubble__meta">
                           <Username name={m.author_username} preferredColorIndex={m.author_color_preference} />
-                          <span className="muted" suppressHydrationWarning>
-                            · {formatDateTimeShort(m.created_at)}
+                          <span className="muted">
+                            · <FormattedDate timestamp={m.created_at} />
                             {m.edited_at ? ' · edited' : ''}
                           </span>
                           {!isEditing && (isOwn || isAdmin) ? (

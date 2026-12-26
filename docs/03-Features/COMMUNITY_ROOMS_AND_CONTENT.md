@@ -33,7 +33,7 @@ Errl Forum organizes discussions, media, projects, and lore across 16 community 
 | **Drip Nomads** | `/nomads` | — | Role-gated room for Drip Nomads and Admins |
 
 ### Unified views
-- **Home (`/`)** — Welcome Hero, stats, recent feed, and section cards (each with a sibling `SectionNotifyBell`).
+- **Home (`/`)** — Side-by-side swipeable Welcome/Stats Hero (`HomeWelcomeHero.js`, with inline clickable Mood & Status editor and streamlined `More` menu) + dedicated Latest Posts mini-feed card (`src/lib/homeLatestPosts.js`), followed by Explore Sections cards.
 - **Feed (`/feed`)** — Unified cross-section activity feed with sorting (`FeedSortMenu.js`).
 - **Search (`/search`)** — Site-wide search backed by `/api/search`.
 
@@ -48,5 +48,6 @@ Errl Forum organizes discussions, media, projects, and lore across 16 community 
 - **Engagement:** Likes (`/api/likes`), threaded comments/replies (`ThreadedCommentsSection.js`), `@mentions` (`src/lib/mentions.js`), and view counts (`docs/VIEW-COUNT-SYSTEM.md`).
 - **30-day Trash retention:** Soft-deleted posts and DMs follow 30-day retention (`migrations/0083_trash_retention_and_dm_soft_delete.sql`, `src/lib/trash.js`) with Admin restore/purge support.
 - **Section alert bells:** Compact per-section bell toggles (`SectionNotifyBell.js`) notify subscribers when new content is posted (strictly gating `nomads` alerts to Drip Nomads and Admins).
+- **Responsive full-text dates:** Shared `<FormattedDate />` (`src/components/FormattedDate.js`, `src/lib/dates.js`) renders semantic `<time dateTime>` elements in `America/Los_Angeles` with full text on desktop (`December 25, 2026 at 3:56 PM`), compact on tablet (`Dec 25, 2026, 3:56 PM`), and short on mobile (`Dec 25, 3:56 PM`), plus container-query tightening in narrow drawers and full-text hover tooltips on relative timestamps (`3 days ago`).
 
 See also: [FORUM_MAP.md](../FORUM_MAP.md), [MESSAGING_NOTIFICATIONS_AND_HEADER_UPDATE.md](./MESSAGING_NOTIFICATIONS_AND_HEADER_UPDATE.md).

@@ -3803,6 +3803,49 @@ main {
   }
 }
 
+/* Responsive full-text dates: full on desktop (>900px), compact on tablet (641-900px), short on mobile (<=640px) */
+.responsive-time__full {
+  display: inline;
+}
+
+.responsive-time__compact,
+.responsive-time__short {
+  display: none;
+}
+
+@media (max-width: 900px) and (min-width: 641px) {
+  .responsive-time__full,
+  .responsive-time__short {
+    display: none;
+  }
+  .responsive-time__compact {
+    display: inline;
+  }
+}
+
+@media (max-width: 640px) {
+  .responsive-time__full,
+  .responsive-time__compact {
+    display: none;
+  }
+  .responsive-time__short {
+    display: inline;
+  }
+}
+
+.mobile-nav-pulse-list {
+  container-type: inline-size;
+}
+
+@container (max-width: 340px) {
+  .responsive-time__full {
+    display: none;
+  }
+  .responsive-time__short {
+    display: inline;
+  }
+}
+
 .account-col {
   display: grid;
   gap: 12px;

@@ -2,7 +2,7 @@
 
 import Username from './Username';
 import LikeButton from './LikeButton';
-import { formatDateTime } from '../lib/dates';
+import FormattedDate from './FormattedDate';
 
 /**
  * PostHeader - Standardized header for detail pages
@@ -51,14 +51,14 @@ export default function PostHeader({
             {createdAt && (
               <>
                 <span style={{ verticalAlign: 'middle' }}>·</span>
-                <span suppressHydrationWarning style={{ verticalAlign: 'middle' }}>{formatDateTime(createdAt)}</span>
+                <FormattedDate timestamp={createdAt} style={{ verticalAlign: 'middle' }} />
               </>
             )}
             {showUpdatedAt && updatedAt && updatedAt !== createdAt && (
               <>
                 <span style={{ verticalAlign: 'middle' }}>·</span>
                 <span style={{ verticalAlign: 'middle' }}>Updated</span>
-                <span suppressHydrationWarning style={{ verticalAlign: 'middle' }}>{formatDateTime(updatedAt)}</span>
+                <FormattedDate timestamp={updatedAt} style={{ verticalAlign: 'middle' }} />
               </>
             )}
           </div>

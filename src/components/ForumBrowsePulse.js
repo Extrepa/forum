@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import Username from './Username';
 import { getUsernameColorHex } from '../lib/usernameColor';
+import FormattedDate from './FormattedDate';
 
 function toForumRelativeUrl(raw, fallback = '/') {
   const value = String(raw || '').trim();
@@ -261,10 +262,7 @@ export default function ForumBrowsePulse({ pulse, onNavigate, onFoldToggle }) {
           <ul className="mobile-nav-pulse-list mobile-nav-fold__list">
             {events.map((ev, idx) => {
               const dateLabel = ev.startsAt
-                ? new Date(Number(ev.startsAt)).toLocaleDateString(undefined, {
-                    month: 'short',
-                    day: 'numeric',
-                  })
+                ? <FormattedDate timestamp={Number(ev.startsAt)} mode="eventDate" />
                 : 'Upcoming';
               const rsvpLabel = ev.attendeeCount ? ` · ${ev.attendeeCount} going` : '';
               return (

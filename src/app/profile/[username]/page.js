@@ -380,6 +380,7 @@ export default async function ProfilePage({ params }) {
       href,
       section,
       title,
+      createdAt: item.created_at,
       timeStr,
     };
   });
@@ -403,6 +404,7 @@ export default async function ProfilePage({ params }) {
   const statsForTabs = {
     threadCount: Number(stats.threadCount) || 0,
     replyCount: Number(stats.replyCount) || 0,
+    joinDate: profileUser.created_at,
     joinDateShort: formatDate(profileUser.created_at),
     joinDateLong: formatDateTime(profileUser.created_at),
     profileViews: Number(stats.profileViews) || 0,

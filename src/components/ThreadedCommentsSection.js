@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import Username from './Username';
 import { getUsernameColorIndex } from '../lib/usernameColor';
-import { formatDateTimeShort } from '../lib/dates';
+import FormattedDate from './FormattedDate';
 import MentionableTextarea from './MentionableTextarea';
 import ReplyButton from './ReplyButton';
 import DeleteCommentButton from './DeleteCommentButton';
@@ -126,7 +126,7 @@ export default function ThreadedCommentsSection({
                     <span className="reply-meta-inline">
                       <Username name={c.author_name} colorIndex={colorIndex} preferredColorIndex={preferredColor} />
                       {' · '}
-                      <span suppressHydrationWarning>{formatDateTimeShort(c.created_at)}</span>
+                      <FormattedDate timestamp={c.created_at} />
                     </span>
                     <div className="reply-actions-inline">
                       <ReplyButton

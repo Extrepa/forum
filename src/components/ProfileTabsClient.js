@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import ErrlTabSwitcher from './ErrlTabSwitcher';
 import CreatePostModal from './CreatePostModal';
-import { formatDateTime } from '../lib/dates';
+import FormattedDate from './FormattedDate';
 
 const GALLERY_MAX = 10;
 const GALLERY_COLS = 5;
@@ -28,13 +28,6 @@ function getRarityColor(value) {
   if (value < 100) return '#00f5a0';
   if (value < 1000) return '#5b8def';
   return '#b794f6';
-}
-
-function formatGuestbookDate(ts) {
-  if (ts == null) return '';
-  const timestamp = typeof ts === 'number' ? ts : parseInt(ts, 10);
-  if (!Number.isFinite(timestamp)) return '';
-  return formatDateTime(timestamp);
 }
 
 const VALID_TAB_IDS = ['stats', 'activity', 'socials', 'gallery', 'guestbook'];
@@ -160,8 +153,7 @@ export default function ProfileTabsClient({
               <div className="profile-stats-grid">
                 <span className="profile-stat">
                   <span className="profile-stat-label">Portal entry</span>
-                  <span className="profile-stat-value date-only-mobile">{stats.joinDateShort}</span>
-                  <span className="profile-stat-value date-with-time-desktop">{stats.joinDateLong}</span>
+                  <FormattedDate timestamp={stats.joinDate} mode="joinDate" className="profile-stat-value" />
                 </span>
                 <span className="profile-stat"><span className="profile-stat-value" style={{ color: getRarityColor(stats.threadCount), fontWeight: '600' }}>{stats.threadCount}</span><span className="profile-stat-label">threads started</span></span>
                 <span className="profile-stat"><span className="profile-stat-value" style={{ color: getRarityColor(stats.replyCount), fontWeight: '600' }}>{stats.replyCount}</span><span className="profile-stat-label">replies contributed</span></span>
@@ -193,8 +185,8 @@ export default function ProfileTabsClient({
                       <span className="activity-title" title={item.title}>{item.title}</span>
                       <span className="activity-label">in</span>
                       <span className="activity-section">{item.section}</span>
-                      <span className="activity-label">at</span>
-                      <span className="activity-meta">{item.timeStr}</span>
+                      <span className="activity-label">on</span>
+                      {item.createdAt ? <FormattedDate timestamp={item.createdAt} className="activity-meta" /> : <span className="activity-meta">{item.timeStr}</span>}
                     </>
                   ) : (
                     <>
@@ -206,8 +198,8 @@ export default function ProfileTabsClient({
                           <span className="activity-section">{item.section}</span>
                         </>
                       ) : null}
-                      <span className="activity-label">at</span>
-                      <span className="activity-meta">{item.timeStr}</span>
+                      <span className="activity-label">on</span>
+                      {item.createdAt ? <FormattedDate timestamp={item.createdAt} className="activity-meta" /> : <span className="activity-meta">{item.timeStr}</span>}
                     </>
                   )}
                 </a>
@@ -439,7 +431,7 @@ export default function ProfileTabsClient({
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                     <span style={{ fontWeight: '600', fontSize: '14px' }}>{entry.author_username}</span>
-                    <span className="muted" style={{ fontSize: '12px' }} suppressHydrationWarning>{formatGuestbookDate(entry.created_at)}</span>
+                    <FormattedDate timestamp={entry.created_at} className="muted" style={{ fontSize: '12px' }} />
                   </div>
                   <p style={{ margin: 0, fontSize: '14px', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{entry.content}</p>
                 </div>
