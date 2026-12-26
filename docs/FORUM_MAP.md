@@ -1,6 +1,6 @@
 # Errl Forum — Route & Component Map (`FORUM_MAP.md`)
 
-**Last updated:** 2026-12-25
+**Last updated:** 2026-12-26
 Jump directly to the exact page, component, API, and helper files for any Forum surface.
 
 ---
@@ -23,7 +23,7 @@ Jump directly to the exact page, component, API, and helper files for any Forum 
 | Surface | Routes (`src/app/...`) | Key Components / Lib |
 |---------|------------------------|----------------------|
 | **Home & Welcome Hero** | `src/app/page.js` | `HomeWelcomeHero.js` (swipeable Welcome/Stats carousel + inline Mood/Status editor + custom role badges), Latest Posts mini-feed (`src/lib/homeLatestPosts.js`, Feed-style section watermarks), `HomeSectionCard.js`, `HomeSectionsList.js`, `HomeRecentFeed.js`, `HomeStats.js` |
-| **Feed & Search** | `src/app/feed/page.js`, `src/app/search/page.js` | `FeedSortMenu.js`, `Pagination.js`, `src/app/api/search/route.js` |
+| **Feed & Search** | `src/app/feed/page.js`, `src/app/search/page.js` | `FeedLimitMenu.js`, `FeedSortMenu.js`, `Pagination.js`, `src/app/api/search/route.js` |
 | **Core Rooms** | `announcements/`, `timeline/`, `forum/`, `lobby/`, `events/`, `music/`, `projects/`, `devlog/` | `GenericPostForm.js`, `PostForm.js`, `ProjectForm.js`, `DevLogForm.js`, `MusicPostForm.js`, `EventRSVP.js`, `ThreadedCommentsSection.js` |
 | **Culture & Niche Rooms** | `art/`, `nostalgia/`, `art-nostalgia/`, `lore/`, `memories/`, `lore-memories/`, `bugs/`, `rant/`, `bugs-rant/`, `shitposts/`, `nomads/` | `NomadContentComposer.js`, `src/lib/contentTypes.js`, `src/lib/visibility.js` |
 | **Composer, Media & Trash** | `src/app/api/media/**`, `src/app/api/markdown/**` | `ComposerBody.js`, `MarkdownUploader.js`, `PostImageLightbox.js`, `src/lib/markdown.js`, `src/lib/inlineImages.js`, `src/lib/postDrafts.js`, `src/lib/uploads.js`, `src/lib/trash.js` |
@@ -55,6 +55,7 @@ Jump directly to the exact page, component, API, and helper files for any Forum 
 
 | Surface | Routes / Pages | Components / Lib |
 |---------|----------------|------------------|
+| **Post Admin Controls** | All 14 detail routes (`/[room]/[id]/page.js`) | `PageTopRow.js`, `PostActionMenu.js`, `HidePostButton.js`, `PinPostButton.js`, `LockPostButton.js`, `DeletePostButton.js` |
 | **Admin Console** | `src/app/admin/page.js`, `src/app/admin/moderation/page.js`, `src/app/admin/backups/page.js`, `src/app/api/admin/**` | `AdminConsole.js`, `AdminControlsBar.js`, `AdminStatCard.js`, `src/lib/admin.js`, `src/lib/adminNotifications.js`, `src/lib/audit.js` |
 | **Telemetry & Stats** | `src/app/api/telemetry/**`, `src/app/api/public/pulse/route.js` | `ActiveTimeTracker.js`, `ClickTracker.js`, `ViewTracker.js`, `ThreadViewTracker.js`, `src/lib/stats.js` |
 | **Portal Cloud Sync** | `src/app/api/account/portal-state/route.js`, `src/app/api/portal/presets/route.js` | `src/lib/cors.js`, `src/lib/session.js`, `src/lib/db.js` |

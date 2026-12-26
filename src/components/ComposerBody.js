@@ -60,6 +60,7 @@ export default function ComposerBody({
   const [blocks, setBlocks] = useState([]);
   const [colorsOpen, setColorsOpen] = useState(false);
   const [formatOpen, setFormatOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [textUploading, setTextUploading] = useState(0);
   const [arrangeUploading, setArrangeUploading] = useState(0);
   const [error, setError] = useState('');
@@ -434,34 +435,7 @@ export default function ComposerBody({
         </div>
       ) : null}
 
-      {coverSlot || allowMarkdownImport ? (
-        <div className="composer-file-row">
-          <div className="composer-file-row__left">{coverSlot}</div>
-          {allowMarkdownImport ? (
-            <div className="composer-file-row__right">
-              <MarkdownUploader
-                targetRef={taRef}
-                onBundleLoaded={applyMarkdownBundle}
-                compact
-              />
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
-      <div className="composer-body__header">
-        <div className="composer-body__header-left">
-          {label ? <span className="muted composer-body__label">{label}</span> : null}
-          {headerExtra && mode === 'write' ? headerExtra : null}
-          <button
-            type="button"
-            className="composer-mini-pill"
-            onClick={handleManualSaveDraft}
-            title="Save a local draft of this post so you can come back to it later"
-          >
-            {draftStatus || 'Save draft'}
-          </button>
-        </div>
+      <div className="composer-top-bar">
         <div className="composer-mode-toggle" role="tablist" aria-label="Body editor mode">
           <button
             type="button"
@@ -497,10 +471,42 @@ export default function ComposerBody({
             Preview
           </button>
         </div>
+
+        <div className="composer-top-bar__actions">
+          <button
+            type="button"
+            className={`composer-mini-pill${toolsOpen ? ' is-open' : ''}`}
+            onClick={() => setToolsOpen((v) => !v)}
+            aria-expanded={toolsOpen}
+            aria-controls="composer-tools-drawer"
+          >
+            {draftStatus || `Tools ${toolsOpen ? '▴' : '▾'}`}
+          </button>
+        </div>
+      </div>
+
+      <div id="composer-tools-drawer" className="composer-tools-drawer" hidden={!toolsOpen}>
+        {coverSlot ? <div className="composer-tools-drawer__slot">{coverSlot}</div> : null}
+        {allowMarkdownImport ? (
+          <MarkdownUploader
+            targetRef={taRef}
+            onBundleLoaded={applyMarkdownBundle}
+            compact
+          />
+        ) : null}
+        {headerExtra && mode === 'write' ? headerExtra : null}
+        <button
+          type="button"
+          className="composer-mini-pill"
+          onClick={handleManualSaveDraft}
+          title="Save a local draft of this post so you can come back to it later"
+        >
+          {draftStatus || 'Save draft'}
+        </button>
       </div>
 
       {mode === 'write' ? (
-        <div className="formatting-toolbar">
+        <div className="formatting-toolbar composer-format-bar">
           <button
             type="button"
             className={`composer-format-toggle${formatOpen ? ' is-open' : ''}`}
@@ -520,6 +526,14 @@ export default function ComposerBody({
               + Image
             </button>
           ) : null}
+          <button
+            type="button"
+            className="composer-mini-pill composer-format-bar__draft"
+            onClick={handleManualSaveDraft}
+            title="Save a local draft of this post"
+          >
+            {draftStatus || 'Save draft'}
+          </button>
           {formatOpen ? (
             <>
               <button type="button" title="Bold" onClick={() => apply('**', '**')}>B</button>

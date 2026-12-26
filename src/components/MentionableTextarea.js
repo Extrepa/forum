@@ -303,7 +303,8 @@ const MentionableTextarea = forwardRef(function MentionableTextarea({
   return (
     <div
       ref={containerRef}
-      style={{ position: 'relative', width: '100%' }}
+      className="mentionable-textarea-wrap"
+      style={{ position: 'relative', flex: '1 1 auto', minWidth: 0, width: '100%' }}
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}

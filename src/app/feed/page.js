@@ -5,6 +5,7 @@ import { getUsernameColorIndex, assignUniqueColorsForPage } from '../../lib/user
 import Link from 'next/link';
 import PostMetaBar from '../../components/PostMetaBar';
 import FeedSortMenu from '../../components/FeedSortMenu';
+import FeedLimitMenu from '../../components/FeedLimitMenu';
 import { redirect } from 'next/navigation';
 import { isEventUpcoming, formatRelativeEventDate, getEventDayCompletionTimestamp } from '../../lib/dates';
 import FormattedDate from '../../components/FormattedDate';
@@ -30,6 +31,10 @@ export default async function FeedPage({ searchParams }) {
   const resolvedSearchParams = await searchParams;
   const rawSort = String(resolvedSearchParams?.sort || 'recent').toLowerCase();
   const sortMode = rawSort === 'hot' || rawSort === 'top' ? rawSort : 'recent';
+  const rawLimit = String(resolvedSearchParams?.limit || '20').toLowerCase();
+  const allowedLimits = ['10', '20', '40', '60', 'all'];
+  const limitParam = allowedLimits.includes(rawLimit) ? rawLimit : '20';
+  const effectiveLimit = limitParam === 'all' ? 120 : Number(limitParam);
 
   const user = await getSessionUser();
   if (!user) {
@@ -39,7 +44,7 @@ export default async function FeedPage({ searchParams }) {
   const db = await getDb();
   const isSignedIn = true; // Always true after redirect check
   const canViewNomads = isDripNomad(user);
-  const limitPerType = 10;
+  const limitPerType = limitParam === 'all' ? 40 : Math.max(12, Math.min(40, effectiveLimit));
 
   const [announcements, threads, events, music, projects, posts, devlogs] = await Promise.all([
     safeAll(
@@ -312,7 +317,7 @@ export default async function FeedPage({ searchParams }) {
   };
   const scoreTop = (item) => (item.likes || 0) * 3 + (item.replies || 0) * 2 + (item.views || 0) * 0.05;
 
-  const items = [
+  const allSortedItems = [
     ...announcements.map((row) => ({
       type: 'Announcement',
       contentType: 'timeline_update',
@@ -434,8 +439,9 @@ export default async function FeedPage({ searchParams }) {
         if (diff !== 0) return diff;
       }
       return (b.lastActivity || b.createdAt) - (a.lastActivity || a.createdAt);
-    })
-    .slice(0, 20);
+    });
+  const totalAvailable = allSortedItems.length;
+  const items = allSortedItems.slice(0, effectiveLimit);
 
   // Add unread status for logged-in users
   if (user && items.length > 0) {
@@ -544,26 +550,30 @@ export default async function FeedPage({ searchParams }) {
   const usernameColorMap = assignUniqueColorsForPage(uniqueUsernames, preferredColors);
 
   return (
-    <div className="stack">
-      <section className="card">
-        <div className="feed-header-row section-intro">
-          <div className="section-intro__meta">
-            <h2 className="section-title section-intro__title">Feed</h2>
-            <p className="feed-header-desc section-intro__desc">
-              {sortMode === 'hot'
-                ? 'Active discussions gaining momentum across the portal.'
-                : sortMode === 'top'
-                ? 'Most liked and discussed posts across the portal.'
-                : 'Recent activity across the portal.'}
-            </p>
-          </div>
-          <div className="section-intro__actions">
-            <FeedSortMenu sortMode={sortMode} />
-          </div>
+    <div className="stack feed-page-stack">
+      <section className="card feed-intro-card">
+        <div className="feed-intro-card__row">
+          <h2 className="section-title feed-intro-card__title">Feed</h2>
+          <p className="feed-header-desc feed-intro-card__desc">
+            {sortMode === 'hot'
+              ? 'Active discussions gaining momentum.'
+              : sortMode === 'top'
+              ? 'Most liked and discussed posts.'
+              : 'Recent activity across the portal.'}
+          </p>
         </div>
       </section>
 
-      <section className="card">
+      <section className="card feed-list-card">
+        <div className="feed-list-toolbar">
+          <FeedLimitMenu
+            shownCount={items.length}
+            totalCount={totalAvailable}
+            limitParam={limitParam}
+            sortMode={sortMode}
+          />
+          <FeedSortMenu sortMode={sortMode} limitParam={limitParam} />
+        </div>
         <div className={`list list--tight${items.length === 1 ? ' list--single-post' : ''}`}>
           {items.length === 0 ? (
             <p className="muted">Nothing new… the goo is resting.</p>

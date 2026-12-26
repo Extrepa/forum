@@ -1,201 +1,183 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import EditPostButtonWithPanel from './EditPostButtonWithPanel';
 import EditPostModal from './EditPostModal';
 
 export default function PostActionMenu({
-  buttonLabel = 'Edit Post',
+  buttonLabel = 'Edit',
   editModal,
   children,
-  rightChildren = null
+  rightChildren = null,
 }) {
   const hasExtras = Boolean(children) || Boolean(rightChildren);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [hovering, setHovering] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [popoverStyle, setPopoverStyle] = useState({});
+  const [coords, setCoords] = useState({ top: 0, left: 0 });
   const [mounted, setMounted] = useState(false);
   const containerRef = useRef(null);
+  const moreBtnRef = useRef(null);
   const popoverRef = useRef(null);
-  const closeTimer = useRef(null);
 
   useEffect(() => {
     setMounted(true);
-    return () => {
-      if (closeTimer.current) {
-        window.clearTimeout(closeTimer.current);
-      }
-    };
   }, []);
 
-  const clearCloseTimer = () => {
-    if (closeTimer.current) {
-      window.clearTimeout(closeTimer.current);
-      closeTimer.current = null;
-    }
-  };
+  const updatePosition = useCallback(() => {
+    if (!moreBtnRef.current || typeof window === 'undefined') return;
+    const anchorRect = moreBtnRef.current.getBoundingClientRect();
+    const panelWidth = 212;
+    const edgePadding = 10;
+    const left = Math.max(
+      edgePadding,
+      Math.min(anchorRect.right - panelWidth, window.innerWidth - panelWidth - edgePadding)
+    );
+    const estHeight = popoverRef.current?.offsetHeight || 190;
+    const fitsBelow = anchorRect.bottom + 6 + estHeight <= window.innerHeight - edgePadding;
+    const top = fitsBelow
+      ? anchorRect.bottom + 6
+      : Math.max(edgePadding, anchorRect.top - estHeight - 6);
+    setCoords({ top, left });
+  }, []);
 
   useEffect(() => {
-    if (!hasExtras || !menuOpen) {
-      return undefined;
-    }
+    if (!hasExtras || !menuOpen) return undefined;
+    updatePosition();
 
     const handlePointerDown = (event) => {
-      if (containerRef.current && !containerRef.current.contains(event.target)) {
-        setMenuOpen(false);
-        setHovering(false);
-        clearCloseTimer();
-      }
+      if (containerRef.current?.contains(event.target)) return;
+      if (popoverRef.current?.contains(event.target)) return;
+      setMenuOpen(false);
     };
 
     const handleEscape = (event) => {
       if (event.key === 'Escape') {
-        event.preventDefault();
         setMenuOpen(false);
-        setHovering(false);
-        clearCloseTimer();
+        moreBtnRef.current?.focus();
       }
     };
+
+    const onScrollOrResize = () => updatePosition();
 
     document.addEventListener('pointerdown', handlePointerDown);
     document.addEventListener('keydown', handleEscape);
+    window.addEventListener('resize', onScrollOrResize, { passive: true });
+    window.addEventListener('scroll', onScrollOrResize, { passive: true, capture: true });
     return () => {
       document.removeEventListener('pointerdown', handlePointerDown);
       document.removeEventListener('keydown', handleEscape);
+      window.removeEventListener('resize', onScrollOrResize);
+      window.removeEventListener('scroll', onScrollOrResize, true);
     };
-  }, [hasExtras, menuOpen]);
+  }, [hasExtras, menuOpen, updatePosition]);
 
-  const showMenu = hasExtras && (menuOpen || hovering);
-
-  useEffect(() => {
-    if (!showMenu || typeof window === 'undefined') return undefined;
-
-    const updatePosition = () => {
-      if (!containerRef.current || !popoverRef.current) return;
-      const anchorRect = containerRef.current.getBoundingClientRect();
-      const panelRect = popoverRef.current.getBoundingClientRect();
-      const viewportWidth = window.innerWidth;
-      const viewportHeight = window.innerHeight;
-      const edgePadding = 12;
-      const gap = 10;
-
-      const panelWidth = Math.max(180, panelRect.width || 180);
-      const panelHeight = Math.max(40, panelRect.height || 40);
-
-      let left = anchorRect.left - panelWidth - gap;
-      if (left < edgePadding) {
-        left = anchorRect.right + gap;
-      }
-      left = Math.max(edgePadding, Math.min(left, viewportWidth - panelWidth - edgePadding));
-
-      let top = anchorRect.top + (anchorRect.height / 2) - (panelHeight / 2);
-      top = Math.max(edgePadding, Math.min(top, viewportHeight - panelHeight - edgePadding));
-
-      if (viewportWidth <= 640) {
-        left = Math.max(edgePadding, Math.min(anchorRect.right - panelWidth, viewportWidth - panelWidth - edgePadding));
-        top = Math.min(anchorRect.bottom + gap, viewportHeight - panelHeight - edgePadding);
-      }
-
-      setPopoverStyle({
-        position: 'fixed',
-        left: `${left}px`,
-        top: `${top}px`,
-        right: 'auto',
-        transform: 'none',
-        maxWidth: `${Math.max(160, viewportWidth - (edgePadding * 2))}px`,
-        zIndex: 4000,
-      });
-    };
-
-    const timerId = setTimeout(updatePosition, 0);
-    window.addEventListener('resize', updatePosition);
-    window.addEventListener('scroll', updatePosition, true);
-    return () => {
-      clearTimeout(timerId);
-      window.removeEventListener('resize', updatePosition);
-      window.removeEventListener('scroll', updatePosition, true);
-    };
-  }, [showMenu]);
-
-  const handlePointerEnter = () => {
-    if (!hasExtras) return;
-    clearCloseTimer();
-    setHovering(true);
+  const handleToggleMenu = (event) => {
+    event.stopPropagation();
+    setMenuOpen((prev) => !prev);
   };
 
-  const handlePointerLeave = () => {
-    if (!hasExtras) return;
-    clearCloseTimer();
-    closeTimer.current = window.setTimeout(() => {
-      setHovering(false);
-    }, 300);
+  const handleOpenEdit = (event) => {
+    event.stopPropagation();
+    setMenuOpen(false);
+    setIsEditModalOpen(true);
   };
 
-  const handleClick = () => {
-    if (!hasExtras) return;
-    setMenuOpen((prev) => {
-      const next = !prev;
-      if (next) {
-        clearCloseTimer();
-        setHovering(true);
-      }
-      return next;
-    });
-  };
-
-  const handleBlur = (event) => {
-    if (!hasExtras || !containerRef.current) {
-      return;
-    }
-    const relatedTarget = event.relatedTarget;
-    if (!relatedTarget || !containerRef.current.contains(relatedTarget)) {
-      setHovering(false);
+  // Close the dropdown visually on item click while keeping children mounted
+  // so nested confirmation modals (like DeleteConfirmModal) stay open.
+  const handleMenuBodyClick = (event) => {
+    const clickedInteractive = event.target?.closest?.('button, a');
+    if (clickedInteractive) {
+      window.setTimeout(() => setMenuOpen(false), 120);
     }
   };
 
-  const containerClass = showMenu ? 'post-action-menu post-action-menu--active' : 'post-action-menu';
-  const popover = showMenu ? (
-    <div
-      ref={popoverRef}
-      className="post-action-menu__popover"
-      style={popoverStyle}
-      onMouseEnter={handlePointerEnter}
-      onMouseLeave={handlePointerLeave}
-    >
-      <div className="post-action-menu__left">
-        {children}
-      </div>
-      {rightChildren ? (
-        <div className="post-action-menu__right">{rightChildren}</div>
-      ) : null}
-    </div>
-  ) : null;
+  const compactEditLabel = buttonLabel === 'Edit Post' ? 'Edit' : buttonLabel;
+
+  const menuPortal =
+    mounted && hasExtras
+      ? createPortal(
+          <div
+            ref={popoverRef}
+            className={`post-action-menu__dropdown${menuOpen ? ' is-open' : ''}`}
+            role="menu"
+            aria-label="Post actions"
+            aria-hidden={!menuOpen}
+            style={{
+              position: 'fixed',
+              top: `${coords.top}px`,
+              left: `${coords.left}px`,
+              width: '212px',
+              zIndex: 5000,
+              display: menuOpen ? 'flex' : 'none',
+            }}
+            onClick={handleMenuBodyClick}
+          >
+            {children ? (
+              <div className="post-action-menu__group">
+                {children}
+              </div>
+            ) : null}
+            {children && rightChildren ? <div className="post-action-menu__divider" role="separator" /> : null}
+            {rightChildren ? (
+              <div className="post-action-menu__group post-action-menu__group--danger">
+                {rightChildren}
+              </div>
+            ) : null}
+          </div>,
+          document.body
+        )
+      : null;
 
   return (
     <div
-      className={containerClass}
+      className={`post-action-menu${menuOpen ? ' post-action-menu--active' : ''}`}
       ref={containerRef}
-      onMouseEnter={handlePointerEnter}
-      onMouseLeave={handlePointerLeave}
-      onClick={handleClick}
-      onFocus={handlePointerEnter}
-      onBlur={handleBlur}
     >
-      <EditPostButtonWithPanel 
-        buttonLabel={buttonLabel} 
-        onOpen={() => setIsEditModalOpen(true)} 
-      />
-      {mounted && popover ? createPortal(popover, document.body) : null}
-      {editModal && (
+      {editModal ? (
+        <button
+          type="button"
+          className="post-action-menu__trigger"
+          onClick={handleOpenEdit}
+          title={buttonLabel}
+          aria-label={buttonLabel}
+        >
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 20h9" />
+            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+          </svg>
+          <span>{compactEditLabel}</span>
+        </button>
+      ) : null}
+
+      {hasExtras ? (
+        <button
+          ref={moreBtnRef}
+          type="button"
+          className={`post-action-menu__more${menuOpen ? ' is-open' : ''}`}
+          onClick={handleToggleMenu}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          aria-label="Manage post"
+          title="Manage post"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <circle cx="5" cy="12" r="2" />
+            <circle cx="12" cy="12" r="2" />
+            <circle cx="19" cy="12" r="2" />
+          </svg>
+        </button>
+      ) : null}
+
+      {menuPortal}
+
+      {editModal ? (
         <EditPostModal
           isOpen={isEditModalOpen}
           onClose={() => setIsEditModalOpen(false)}
         >
           {editModal}
         </EditPostModal>
-      )}
+      ) : null}
     </div>
   );
 }

@@ -9,6 +9,7 @@ import PostActionMenu from '../../../components/PostActionMenu';
 import DeletePostButton from '../../../components/DeletePostButton';
 import HidePostButton from '../../../components/HidePostButton';
 import PinPostButton from '../../../components/PinPostButton';
+import LockPostButton from '../../../components/LockPostButton';
 import PostForm from '../../../components/PostForm';
 import { assignUniqueColorsForPage } from '../../../lib/usernameColor';
 import { formatEventTime, formatRelativeEventDate, getEventDayCompletionTimestamp } from '../../../lib/dates';
@@ -437,32 +438,7 @@ export default async function EventDetailPage({ params, searchParams }) {
               {isAdmin ? <HidePostButton postId={id} postType="event" initialHidden={isHidden} /> : null}
               {isAdmin ? <PinPostButton postId={id} postType="event" initialPinned={isPinned} /> : null}
               {canToggleLock ? (
-                <form action={`/api/events/${id}/lock`} method="post" style={{ margin: 0 }}>
-                  <input type="hidden" name="locked" value={isLocked ? '0' : '1'} />
-                  <button
-                    type="submit"
-                    className="button"
-                    style={{
-                      fontSize: '12px',
-                      padding: '6px 10px',
-                      minWidth: '90px',
-                      minHeight: '44px',
-                      display: 'inline-flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      lineHeight: 1.2,
-                      whiteSpace: 'normal',
-                      wordBreak: 'break-word',
-                      boxSizing: 'border-box',
-                    }}
-                  >
-                    <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1.2 }}>
-                      <span>{isLocked ? 'Unlock' : 'Lock'}</span>
-                      <span style={{ whiteSpace: 'nowrap' }}>comments</span>
-                    </span>
-                  </button>
-                </form>
+                <LockPostButton action={`/api/events/${id}/lock`} initialLocked={isLocked} />
               ) : null}
               {isAdmin && eventHasPassed ? (
                 <form action={`/api/events/${id}/attendance`} method="post" style={{ margin: 0 }}>

@@ -14,6 +14,7 @@ import DeletePostButton from '../../../components/DeletePostButton';
 import PostEditForm from '../../../components/PostEditForm';
 import HidePostButton from '../../../components/HidePostButton';
 import PinPostButton from '../../../components/PinPostButton';
+import LockPostButton from '../../../components/LockPostButton';
 import Image from 'next/image';
 import { redirect } from 'next/navigation';
 
@@ -228,32 +229,7 @@ export default async function ArtDetailPage({ params, searchParams }) {
               {isAdmin ? <HidePostButton postId={post.id} postType="post" initialHidden={isHidden} /> : null}
               {isAdmin ? <PinPostButton postId={post.id} postType="post" initialPinned={isPinned} /> : null}
               {canToggleLock ? (
-                <form action={`/api/posts/${post.id}/lock`} method="post" style={{ margin: 0 }}>
-                  <input type="hidden" name="locked" value={isLocked ? '0' : '1'} />
-                  <button
-                    type="submit"
-                    className="button"
-                    style={{
-                      fontSize: '12px',
-                      padding: '6px 10px',
-                      minWidth: '90px',
-                      minHeight: '44px',
-                      display: 'inline-flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      lineHeight: 1.2,
-                      whiteSpace: 'normal',
-                      wordBreak: 'break-word',
-                      boxSizing: 'border-box',
-                    }}
-                  >
-                    <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1.2 }}>
-                      <span>{isLocked ? 'Unlock' : 'Lock'}</span>
-                      <span style={{ whiteSpace: 'nowrap' }}>comments</span>
-                    </span>
-                  </button>
-                </form>
+                <LockPostButton action={`/api/posts/${post.id}/lock`} initialLocked={isLocked} />
               ) : null}
             </PostActionMenu>
           ) : null

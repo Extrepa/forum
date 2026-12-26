@@ -14,6 +14,7 @@ import LikeButton from '../../../components/LikeButton';
 import DeletePostButton from '../../../components/DeletePostButton';
 import HidePostButton from '../../../components/HidePostButton';
 import PinPostButton from '../../../components/PinPostButton';
+import LockPostButton from '../../../components/LockPostButton';
 import PostHeader from '../../../components/PostHeader';
 import ViewTracker from '../../../components/ViewTracker';
 import ProjectRepliesSection from '../../../components/ProjectRepliesSection';
@@ -489,28 +490,7 @@ export default async function ProjectDetailPage({ params, searchParams }) {
               {isAdmin ? <HidePostButton postId={safeProjectId} postType="project" initialHidden={isHidden} /> : null}
               {isAdmin ? <PinPostButton postId={safeProjectId} postType="project" initialPinned={isPinned} /> : null}
               {canToggleLock ? (
-                <form action={`/api/projects/${safeProjectId}/lock`} method="post" style={{ margin: 0 }}>
-                  <input type="hidden" name="locked" value={isLocked ? '0' : '1'} />
-                  <button
-                    type="submit"
-                    className={`button button--icon-only ${isLocked ? 'is-active' : ''}`}
-                    title={isLocked ? 'Unlock comments' : 'Lock comments'}
-                    aria-label={isLocked ? 'Unlock comments' : 'Lock comments'}
-                  >
-                    {isLocked ? (
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                        <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                      </svg>
-                    ) : (
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                        <path d="M7 11V7a5 5 0 0 1 9.9-1" />
-                      </svg>
-                    )}
-                    <span className="sr-only">{isLocked ? 'Unlock comments' : 'Lock comments'}</span>
-                  </button>
-                </form>
+                <LockPostButton action={`/api/projects/${safeProjectId}/lock`} initialLocked={isLocked} />
               ) : null}
             </PostActionMenu>
           ) : null

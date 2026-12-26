@@ -1,6 +1,6 @@
 # Errl Forum — Project Status
 
-**Last updated:** 2026-12-25
+**Last updated:** 2026-12-26
 **Purpose:** Single entry point for what is live on `forum.errl.wtf`, D1 migration status, cross-site contracts, and the documentation map.
 **Companion repo:** [Extrepa/errl-portal](https://github.com/Extrepa/errl-portal) (`https://errl.wtf/`) — interactive landing scene, Errl Phone, Errl Designer, Gallery, Element Vault, Studio toys, and Errl lore archive.
 
@@ -21,6 +21,21 @@ Deployed to [https://forum.errl.wtf/](https://forum.errl.wtf/) via OpenNext on C
 | **Admin** | `/admin`, `/admin/moderation`, `/admin/backups` | Admin console, moderation queue, backups, user delete/restore |
 
 API route groups live under `src/app/api/`: `account`, `admin`, `auth`, `claim`, `devlog`, `events`, `forum`, `likes`, `markdown`, `media`, `messages`, `music`, `notifications`, `portal`, `posts`, `projects`, `public`, `search`, `shitposts`, `status`, `telemetry`, `threads`, `timeline`, `user`.
+
+---
+
+## Recent updates (December 2026)
+
+### `fix/mobile-ui-and-admin-controls` (Dec 26 — ready for commit & preview/production deploy)
+
+- **Global mobile button reset:** Exempted Messages, Account Avatar swatches, Feed menus, Post action menus, and Composer buttons from `@media (max-width: 640px) { main button { width: 100%; } }` in `src/app/globals.css`.
+- **Messages overhaul (`/messages`):** Added `flex: 1 1 auto; min-width: 0` on the wrapper in `src/components/MentionableTextarea.js` so the DM composer textarea never collapses on mobile. Condensed the Inbox header/search/`All`/`Unread` filters, slimmed the conversation header (compact `←` back control, smaller mobile avatar, non-clipped participant names), kept inline `Edit`/`Delete` single-line, and pinned the composer cleanly inside safe-area bounds.
+- **Home Welcome Hero & Latest Post (`/`):** Kept `Profile` + `More ▾` anchored to the top-right on mobile, replaced bulky carousel pills/`‹ ›` arrows with minimal corner `Welcome / Stats` text tabs (`HomeWelcomeHero.js`), and constrained the mobile Latest Post watermark/head so titles never collide with the corner label.
+- **Account Avatar & Border Style (`/account`):** Removed interactive `<Username>` inside Border Style tiles (`CompactFxControls.js`) so tapping `Ring`/`Glow`/`Minimal` never opens the mini-profile popover or clips labels; fixed circular ring/glow swatch sizing on mobile; condensed `.account-avatar-summary`; contained horizontal scrolling inside `.tabs-pill-inner`.
+- **Feed layout (`/feed`):** Added `src/components/FeedLimitMenu.js` (`Latest · N ▾` picker for `10 / 20 / 40 / All`), updated `FeedSortMenu.js` to preserve `?limit=`, and slimmed the top intro card in `src/app/feed/page.js` with a single utility bar (`Latest · N ▾` left, `Recent ▾` right) directly above the first post.
+- **Modern-forum admin controls & condensed post editor:** Rendered post actions inline inside `PageTopRow.js` (stopping `HeaderActionSlot` from clipping `Errl Foru` in the sticky navbar). Rewrote `PostActionMenu.js` as a click-to-toggle `Edit` + `⋯` vertical dropdown (fixing the portaled `pointerdown` race and keeping children mounted so `DeleteConfirmModal` stays open). Upgraded `HidePostButton.js`, `PinPostButton.js`, and `DeletePostButton.js` with clean row styling, active badges, and redirect `?error=` handling; added `LockPostButton.js` and wired it into all 14 post detail routes (`announcements`, `art`, `bugs`, `devlog`, `events`, `lobby`, `lore`, `lore-memories`, `memories`, `music`, `nomads`, `nostalgia`, `projects`, `rant`). Condensed `ComposerBody.js` into 2 compact rows + a collapsible `Tools ▾` drawer kept mounted via `hidden={!toolsOpen}` so selected cover images always submit.
+- **Desktop typography lift:** Added `@media (min-width: 769px)` rules lifting sub-`11px` labels, meta, and toolbar text to comfortable desktop sizes without bloating mobile.
+- **Migrations:** Zero new D1 migrations (latest remains `0085_messaging_and_notification_overhaul.sql`).
 
 ---
 
