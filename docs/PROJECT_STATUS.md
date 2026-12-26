@@ -26,6 +26,13 @@ API route groups live under `src/app/api/`: `account`, `admin`, `auth`, `claim`,
 
 ## Recent updates (December 2026)
 
+### `feat/mobile-slider-scroll-lock` (Dec 26 — merged & deployed)
+
+- **Small-screen & touch scroll-safe slider guards:** Added SSR-safe `src/components/MobileSliderGuard.js` (`errl_forum_mobile_slider_lock_v1`, active on `(max-width: 640px), (pointer: coarse)`, defaults ON). Prevents accidental slider scrubs while scrolling by locking range inputs (`pointer-events: none`) with whole-group `Edit`/`Done` pills and clean-tap unlock (`<= 8px` move, `< 350ms`), single active unlocked group, and auto-relock on `Done`, enclosing `<details>` close, or scrolling away.
+- **Integrated across all 4 slider surfaces:** `ForumStyleControls.js` (`Border FX sliders`, `Snake sliders`, `Backdrop sliders`, plus mobile-only `Lock sliders while scrolling` toggle in full mode), `CompactFxControls.js` (`StudioStepSlider` lock context & activity ping), `AccountSettings.js` (Boombox `Wave sliders`), `BoomboxWidget.js` (compact `Wave sliders`), and `AvatarCustomizer.js` (compact `STATIC ROUGHNESS` & `THICKNESS` sliders with `.errl-avatar-slider-row`).
+- **Mobile CSS safety:** Added `.errl-slider-guard` styles (Mono/Neon parity & `prefers-reduced-motion`) and explicit `width: auto !important` exemption for `main .errl-slider-guard__btn` against the mobile `main button { width: 100%; }` rule in `src/app/globals.css`.
+- **Migrations:** Zero new D1 migrations (latest remains `0085_messaging_and_notification_overhaul.sql`).
+
 ### `feat/slim-section-headers-and-bars` (Dec 26 — merged & deployed)
 
 - **Slim section intro headers (all 11 active rooms):** Added `src/components/SectionIntroCard.js` mirroring the compact `/feed` intro card height, with right-aligned in-post-style `[ + New ]` pill + `[ 🔔 ]` circular notification bell (matching `[ ✎ Edit ] [ ⋯ ]`). Extended `src/components/NewPostModalButton.js` with `shortLabel` so mobile renders `+ New` / `+ Event` while desktop preserves full labels (`New Post`, `Add Event`, `New Announcement`, etc.).

@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { gzipSync } from 'fflate';
 import AvatarImage from './AvatarImage';
+import { MobileSliderLockGroup } from './MobileSliderGuard';
 
 const INITIAL_PALETTE = [
   '#ffffff',
@@ -1673,7 +1674,8 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
                 )}
 
                 {selectedLayer.finish === 'static' && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <MobileSliderLockGroup label="Slider" compact>
+                  <div className="errl-avatar-slider-row" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <label style={{ fontSize: '9px', color: 'var(--muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>STATIC ROUGHNESS</label>
                       <span style={{ fontSize: '9.5px', color: 'var(--accent)', fontWeight: 'bold' }}>{selectedLayer.staticRoughness ?? 45}%</span>
@@ -1689,6 +1691,7 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
                       style={{ width: '100%', accentColor: 'var(--accent)', height: '10px', cursor: 'pointer', margin: 0 }}
                     />
                   </div>
+                  </MobileSliderLockGroup>
                 )}
 
                 {selectedLayer.finish === 'gradient' && getGradientId(selectedLayer) === 'chrome' && (
@@ -1953,7 +1956,8 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
                   )}
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '6px' }}>
+                <MobileSliderLockGroup label="Slider" compact>
+                <div className="errl-avatar-slider-row" style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '6px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <label style={{ fontSize: '9px', color: 'var(--muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0 }}>THICKNESS</label>
                     <span style={{ fontSize: '9.5px', color: 'var(--accent)', fontWeight: 'bold' }}>{selectedLayer.strokeWidth || 4}px</span>
@@ -1969,6 +1973,7 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
                     style={{ width: '100%', accentColor: 'var(--accent)', height: '10px', cursor: 'pointer', margin: 0 }}
                   />
                 </div>
+                </MobileSliderLockGroup>
               </>
             )}
           </div>

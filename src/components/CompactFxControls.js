@@ -3,6 +3,7 @@
 import AvatarImage from './AvatarImage';
 import ErrlFaceSvg from './ErrlFaceSvg';
 import { USERNAME_COLOR_PALETTE } from '../lib/usernameColor';
+import { useSliderGroupLocked } from './MobileSliderGuard';
 
 // Presentational controls for the Account "Theme & UI Studio" / "Errl Boombox"
 // cards and the Browse (mobile-nav drawer) Style section. These components
@@ -618,6 +619,7 @@ export function StudioStepSlider({
   const clamped = Math.max(numMin, Math.min(numMax, numVal));
   const pct = numMax > numMin ? ((clamped - numMin) / (numMax - numMin)) * 100 : 0;
   const display = formatValue ? formatValue(clamped) : String(clamped);
+  const { locked: scrollLocked, notifySliderActivity } = useSliderGroupLocked();
 
   const sliderStyle = {
     '--slider-progress': `${pct.toFixed(2)}%`,
@@ -625,7 +627,10 @@ export function StudioStepSlider({
   };
 
   return (
-    <div className={`errl-studio-slider${disabled ? ' is-disabled' : ''}`}>
+    <div
+      className={`errl-studio-slider${disabled ? ' is-disabled' : ''}${scrollLocked ? ' is-scroll-locked' : ''}`}
+      data-scroll-locked={scrollLocked ? '1' : undefined}
+    >
       <div className="errl-studio-slider__head">
         <label htmlFor={id} className="errl-studio-slider__label">{label}</label>
         <span className="errl-studio-slider__val">{display}</span>
@@ -641,7 +646,10 @@ export function StudioStepSlider({
         disabled={disabled}
         aria-valuetext={display}
         style={sliderStyle}
-        onChange={(e) => onChange(Number(e.target.value))}
+        onChange={(e) => {
+          notifySliderActivity();
+          onChange(Number(e.target.value));
+        }}
       />
     </div>
   );

@@ -12,7 +12,7 @@ Jump directly to the exact page, component, API, and helper files for any Forum 
 | **Root Layout & Providers** | `src/app/layout.js`, `src/components/UiPrefsProvider.js`, `src/components/BoomboxPrefsProvider.js` | `src/app/globals.css`, `src/lib/stylePreviewBus.js` |
 | **Site Header, Browse & User Mini-Menu** | `src/components/SiteHeader.js`, `src/components/NavLinks.js`, `src/components/ForumBrowsePulse.js`, `src/components/HeaderAccountButton.js` | `src/lib/anchoredPopover.js` |
 | **Backdrop & Rising Bubbles** | `src/components/PortalBackdrop.js` | `src/lib/backdropFxPrefs.js`, `src/lib/moodThemes.js` |
-| **Border FX & Header Bubble Snake** | `src/components/ForumBorderFxHost.js`, `src/components/CompactFxControls.js` | `src/lib/fxIntensityPresets.js` |
+| **Border FX & Header Bubble Snake** | `src/components/ForumBorderFxHost.js`, `src/components/CompactFxControls.js`, `src/components/MobileSliderGuard.js` | `src/lib/fxIntensityPresets.js` |
 | **Errl Boombox** | `src/components/boombox/*` | `src/components/boombox/storage.js` |
 | **Shared Dates & Formatting** | `src/components/FormattedDate.js`, `src/components/PostHeader.js`, `src/components/PostMetaBar.js` | `src/lib/dates.js` (responsive full-text `<time>` ladder + relative hover tooltips) |
 

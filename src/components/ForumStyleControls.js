@@ -43,6 +43,7 @@ import {
   StudioToggleRow,
   ThemeSwatches,
 } from './CompactFxControls';
+import { MobileSliderLockGroup, useMobileSliderLockPref } from './MobileSliderGuard';
 
 const STUDIO_PREVIEW_KEYS = [
   'uiColorMode',
@@ -605,6 +606,7 @@ export default function ForumStyleControls({
     borderFxOpts: draftBorderFxOpts,
     backdropFx: draftBackdropFx,
   } = draft;
+  const { enabled: mobileSliderLockEnabled, setEnabled: setMobileSliderLockEnabled } = useMobileSliderLockPref();
 
   const activeBorderPaused =
     draftBorderFxMode === 'diffraction'
@@ -882,6 +884,7 @@ export default function ForumStyleControls({
 
         {isFull && draftBorderFxMode !== 'off' ? (
           <StudioAccordion summary={`Customize ${activeBorderLabel}`} badge={activeBorderPaused ? 'Paused' : 'Playing'}>
+            <MobileSliderLockGroup label="Border FX sliders">
             <div className="errl-studio-stack">
               {draftBorderFxMode === 'diffraction' ? (
                 <>
@@ -1094,6 +1097,7 @@ export default function ForumStyleControls({
                 </>
               ) : null}
             </div>
+            </MobileSliderLockGroup>
           </StudioAccordion>
         ) : null}
 
@@ -1118,6 +1122,16 @@ export default function ForumStyleControls({
             checked={draftHeaderSnakeEnabled}
             onChange={handleHeaderSnake}
           />
+          {isFull ? (
+            <div className="errl-mobile-only-pref">
+              <StudioToggleRow
+                id={`${idPrefix}-mobile-slider-lock`}
+                label="Lock sliders while scrolling"
+                checked={mobileSliderLockEnabled}
+                onChange={setMobileSliderLockEnabled}
+              />
+            </div>
+          ) : null}
         </div>
 
         {/* SAVED STYLES BAR (quick mode bottom) */}
@@ -1173,6 +1187,7 @@ export default function ForumStyleControls({
                   />
                 </div>
 
+                <MobileSliderLockGroup label="Snake sliders">
                 <div className="errl-studio-slider-grid errl-studio-slider-grid--3">
                   <StudioStepSlider
                     id={`${idPrefix}-snake-speed`}
@@ -1211,6 +1226,7 @@ export default function ForumStyleControls({
                     onChange={(v) => patchBorderFxOpts({ snakeCount: v })}
                   />
                 </div>
+                </MobileSliderLockGroup>
               </div>
             </StudioAccordion>
 
@@ -1265,6 +1281,7 @@ export default function ForumStyleControls({
                   </select>
                 </label>
 
+                <MobileSliderLockGroup label="Backdrop sliders">
                 <div className="errl-studio-slider-grid">
                   <StudioStepSlider
                     id={`${idPrefix}-bg-hue`}
@@ -1316,6 +1333,7 @@ export default function ForumStyleControls({
                     onChange={(v) => patchBackdropFx({ rbSpeed: v })}
                   />
                 </div>
+                </MobileSliderLockGroup>
               </div>
             </StudioAccordion>
           </div>

@@ -35,6 +35,7 @@ import {
   StudioCheckbox,
   StudioStepSlider,
 } from '../../components/CompactFxControls';
+import { MobileSliderLockGroup } from '../../components/MobileSliderGuard';
 
 /* ---------------------------------------------
    BOOMBOX OPTION SETS
@@ -1456,6 +1457,7 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
                       />
                     </label>
                   ) : null}
+                  <MobileSliderLockGroup label="Wave sliders">
                   <div className="errl-studio-slider-grid errl-studio-slider-grid--3">
                     <StudioStepSlider
                       id="studio-wave-gain"
@@ -1494,6 +1496,7 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
                       onChange={(v) => patchWaveOpts({ thickness: v })}
                     />
                   </div>
+                  </MobileSliderLockGroup>
                 </div>
               </StudioAccordion>
             ) : (

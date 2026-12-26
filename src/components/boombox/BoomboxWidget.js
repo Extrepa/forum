@@ -13,6 +13,7 @@ import {
   saveBoomboxState,
 } from './storage';
 import { STYLE_PREVIEW_EVENT, getStylePreview } from '../../lib/stylePreviewBus';
+import { MobileSliderLockGroup } from '../MobileSliderGuard';
 import './BoomboxWidget.css';
 
 const DEFAULT_STATE = {
@@ -601,6 +602,7 @@ export default function BoomboxWidget() {
                   <span>Corners</span>
                 </label>
               </div>
+              <MobileSliderLockGroup label="Wave sliders" compact>
               <label className="errl-boombox__wave-row">
                 <span>Gain ({waveOpts.gain})</span>
                 <input type="range" min="0.1" max="3" step="0.1" value={waveOpts.gain} onChange={(e) => patchWaveOpts({ gain: Number(e.target.value) })} />
@@ -613,6 +615,7 @@ export default function BoomboxWidget() {
                 <span>Thick ({waveOpts.thickness}px)</span>
                 <input type="range" min="1" max="8" step="0.5" value={waveOpts.thickness} onChange={(e) => patchWaveOpts({ thickness: Number(e.target.value) })} />
               </label>
+              </MobileSliderLockGroup>
             </div>
           )}
           <div className="errl-boombox__add">
