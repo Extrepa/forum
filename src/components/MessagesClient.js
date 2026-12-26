@@ -10,7 +10,7 @@ import CreatePostModal from './CreatePostModal';
 import MentionableTextarea from './MentionableTextarea';
 import FormattedDate from './FormattedDate';
 import { renderMarkdown } from '../lib/markdown';
-import { roleDisplayLabel } from '../lib/roles';
+import { roleDisplayLabel, roleDisplayPluralLabel } from '../lib/roles';
 
 const MOBILE_BREAKPOINT = 720;
 const ONLINE_WINDOW_MS = 10 * 60 * 1000;
@@ -1056,10 +1056,10 @@ export default function MessagesClient({ user, isAdmin }) {
               >
                 <option value="">-- Select specific members below --</option>
                 <option value="all">All active members</option>
-                <option value="user">Driplets (members)</option>
-                <option value="drip_nomad">Drip Nomads</option>
-                <option value="mod">Moderators</option>
-                <option value="admin">Admins</option>
+                <option value="user">{roleDisplayPluralLabel('user')}</option>
+                <option value="drip_nomad">{roleDisplayPluralLabel('drip_nomad')}</option>
+                <option value="mod">{roleDisplayPluralLabel('mod')}</option>
+                <option value="admin">{roleDisplayPluralLabel('admin')}</option>
               </select>
             </label>
           )}

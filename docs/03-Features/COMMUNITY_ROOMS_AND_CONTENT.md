@@ -33,7 +33,7 @@ Errl Forum organizes discussions, media, projects, and lore across 16 community 
 | **Drip Nomads** | `/nomads` | — | Role-gated room for Drip Nomads and Admins |
 
 ### Unified views
-- **Home (`/`)** — Side-by-side swipeable Welcome/Stats Hero (`HomeWelcomeHero.js`, with inline clickable Mood & Status editor and streamlined `More` menu) + dedicated Latest Posts mini-feed card (`src/lib/homeLatestPosts.js`), followed by Explore Sections cards.
+- **Home (`/`)** — Side-by-side swipeable Welcome/Stats Hero (`HomeWelcomeHero.js`, with canonical custom role badges from `src/lib/roles.js`, inline clickable Mood & Status editor, and streamlined `More` menu) + dedicated Latest Posts mini-feed card (`src/lib/homeLatestPosts.js`) featuring Feed-style faded section watermarks (`.list-item-watermark` / `.home-latest-feed__watermark`) behind each item, followed by Explore Sections cards.
 - **Feed (`/feed`)** — Unified cross-section activity feed with sorting (`FeedSortMenu.js`).
 - **Search (`/search`)** — Site-wide search backed by `/api/search`.
 

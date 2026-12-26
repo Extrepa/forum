@@ -28,9 +28,12 @@ Errl Forum owns identity, sessions, and cloud persistence for both `forum.errl.w
 
 Managed via `src/lib/roles.js` and `src/lib/visibility.js`:
 - **Guest** — read public surfaces; prompted to sign in for posting/messaging.
-- **Member** — post, reply, customize avatar/themes, use direct & group messaging.
-- **Drip Nomad** — access to the `/nomads` room and its notifications.
-- **Admin** — full moderation console, user management, trash restore/purge, and site settings.
+- **Driplet** (`user`) — post, reply, customize avatar/themes, use direct & group messaging.
+- **Drip Nomad** (`drip_nomad`) — access to the `/nomads` room and its notifications.
+- **Drip Guardian** (`mod`) — moderator role with elevated community permissions.
+- **Drip Warden** (`admin`) — full moderation console, user management, trash restore/purge, and site settings.
+
+All role badges, pills, headers, popovers, and role pickers pull display labels and colors from `roleDisplayLabel`, `roleDisplayPluralLabel`, and `roleColorVar` in `src/lib/roles.js`.
 
 ---
 

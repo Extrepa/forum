@@ -22,7 +22,7 @@ Jump directly to the exact page, component, API, and helper files for any Forum 
 
 | Surface | Routes (`src/app/...`) | Key Components / Lib |
 |---------|------------------------|----------------------|
-| **Home & Welcome Hero** | `src/app/page.js` | `HomeWelcomeHero.js` (swipeable Welcome/Stats carousel + inline Mood/Status editor), Latest Posts mini-feed (`src/lib/homeLatestPosts.js`), `HomeSectionCard.js`, `HomeSectionsList.js`, `HomeRecentFeed.js`, `HomeStats.js` |
+| **Home & Welcome Hero** | `src/app/page.js` | `HomeWelcomeHero.js` (swipeable Welcome/Stats carousel + inline Mood/Status editor + custom role badges), Latest Posts mini-feed (`src/lib/homeLatestPosts.js`, Feed-style section watermarks), `HomeSectionCard.js`, `HomeSectionsList.js`, `HomeRecentFeed.js`, `HomeStats.js` |
 | **Feed & Search** | `src/app/feed/page.js`, `src/app/search/page.js` | `FeedSortMenu.js`, `Pagination.js`, `src/app/api/search/route.js` |
 | **Core Rooms** | `announcements/`, `timeline/`, `forum/`, `lobby/`, `events/`, `music/`, `projects/`, `devlog/` | `GenericPostForm.js`, `PostForm.js`, `ProjectForm.js`, `DevLogForm.js`, `MusicPostForm.js`, `EventRSVP.js`, `ThreadedCommentsSection.js` |
 | **Culture & Niche Rooms** | `art/`, `nostalgia/`, `art-nostalgia/`, `lore/`, `memories/`, `lore-memories/`, `bugs/`, `rant/`, `bugs-rant/`, `shitposts/`, `nomads/` | `NomadContentComposer.js`, `src/lib/contentTypes.js`, `src/lib/visibility.js` |
@@ -44,7 +44,7 @@ Jump directly to the exact page, component, API, and helper files for any Forum 
 
 | Surface | Routes / Pages | Components / Lib |
 |---------|----------------|------------------|
-| **Auth, OAuth & Reset** | `src/app/api/auth/**`, `src/app/api/claim/**` | `ClaimUsernameForm.js`, `src/lib/auth.js`, `src/lib/session.js`, `src/lib/passwords.js`, `src/lib/authTokens.js`, `src/lib/cors.js`, `src/lib/roles.js` |
+| **Auth, OAuth & Reset** | `src/app/api/auth/**`, `src/app/api/claim/**` | `ClaimUsernameForm.js`, `src/lib/auth.js`, `src/lib/session.js`, `src/lib/passwords.js`, `src/lib/authTokens.js`, `src/lib/cors.js`, `src/lib/roles.js` (single source of truth for `Driplet`, `Drip Nomad`, `Drip Guardian`, `Drip Warden` labels and role colors) |
 | **Account Tabs & Settings** | `src/app/account/page.js`, `src/app/account/AccountTabsClient.js`, `src/app/account/AccountSettings.js` | `src/components/ForumStyleControls.js`, `src/lib/studioPresets.js`, `src/lib/stylePreviewBus.js` |
 | **Avatar Studio** | `src/app/account/page.js`, `src/app/api/account/avatar/route.js`, `src/app/api/media/**` | `AvatarCustomizer.js`, `AvatarImage.js`, `ErrlFaceSvg.js`, `ProfileAvatarHero.js`, `src/lib/media.js` |
 | **Public Profile** | `src/app/profile/[username]/page.js` | `ProfileTabsClient.js`, `ProfileMoodSongBlock.js`, `ProfileSongPlayer.js`, `Username.js`, `src/lib/usernameColor.js` |

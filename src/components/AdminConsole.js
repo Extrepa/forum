@@ -1935,10 +1935,10 @@ export default function AdminConsole({
                                     onChange={(e) => handleRoleChange(member, e.target.value)}
                                     title="Change user role"
                                   >
-                                    <option value="user">Driplet</option>
-                                    <option value="drip_nomad">Drip Nomad</option>
-                                    <option value="mod">Mod</option>
-                                    <option value="admin">Admin</option>
+                                    <option value="user">{roleDisplayLabel('user')}</option>
+                                    <option value="drip_nomad">{roleDisplayLabel('drip_nomad')}</option>
+                                    <option value="mod">{roleDisplayLabel('mod')}</option>
+                                    <option value="admin">{roleDisplayLabel('admin')}</option>
                                   </select>
                                 </label>
                                 <button

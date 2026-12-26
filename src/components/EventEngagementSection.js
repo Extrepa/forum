@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import Username from './Username';
 import { getUsernameColorIndex } from '../lib/usernameColor';
+import { roleDisplayLabel, roleDisplayPluralLabel } from '../lib/roles';
 
 export default function EventEngagementSection({
   eventId,
@@ -27,13 +28,6 @@ export default function EventEngagementSection({
 
   const attendeeLabel = eventHasPassed ? 'attended' : 'attending';
   const attendeeTitle = attendees.map((a) => a.username).filter(Boolean).join(', ');
-  const roleLabel = (role) => {
-    if (role === 'user') return 'Driplets';
-    if (role === 'drip_nomad') return 'Drip Nomads';
-    if (role === 'mod') return 'Mods';
-    if (role === 'admin') return 'Admins';
-    return role;
-  };
 
   const availableRoles = useMemo(
     () => Array.from(new Set(invitableUsers.map((u) => u.role).filter(Boolean))).sort(),
@@ -199,7 +193,7 @@ export default function EventEngagementSection({
                           checked={selectedRoles.has(role)}
                           onChange={() => toggleRole(role)}
                         />
-                        <span>{roleLabel(role)}</span>
+                        <span>{roleDisplayPluralLabel(role)}</span>
                       </label>
                     ))}
                   </div>
@@ -226,7 +220,7 @@ export default function EventEngagementSection({
                         onChange={() => toggleUser(member.id)}
                       />
                       <span>{member.username}</span>
-                      <span className="muted" style={{ fontSize: '12px' }}>({roleLabel(member.role)})</span>
+                      <span className="muted" style={{ fontSize: '12px' }}>({roleDisplayLabel(member.role)})</span>
                       {Number(member.already_invited || 0) === 1 ? (
                         <span className="muted" style={{ fontSize: '11px' }}>invited</span>
                       ) : null}
