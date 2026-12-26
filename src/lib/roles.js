@@ -16,16 +16,26 @@ export function isDripNomadUser(user) {
 }
 
 export function roleDisplayLabel(role) {
-  if (role === ROLE_ADMIN) return 'Drip Warden';
-  if (role === ROLE_MOD) return 'Drip Guardian';
-  if (role === ROLE_DRIP_NOMAD) return 'Drip Nomad';
+  const normalized = String(role || '').trim().toLowerCase();
+  if (normalized === ROLE_ADMIN) return 'Drip Warden';
+  if (normalized === ROLE_MOD) return 'Drip Guardian';
+  if (normalized === ROLE_DRIP_NOMAD) return 'Drip Nomad';
   return 'Driplet';
 }
 
+export function roleDisplayPluralLabel(role) {
+  const normalized = String(role || '').trim().toLowerCase();
+  if (normalized === ROLE_ADMIN) return 'Drip Wardens';
+  if (normalized === ROLE_MOD) return 'Drip Guardians';
+  if (normalized === ROLE_DRIP_NOMAD) return 'Drip Nomads';
+  return 'Driplets';
+}
+
 export function roleColorVar(role) {
-  if (role === ROLE_ADMIN) return 'var(--role-admin)';
-  if (role === ROLE_MOD) return 'var(--role-mod)';
-  if (role === ROLE_DRIP_NOMAD) return 'var(--role-drip-nomad)';
+  const normalized = String(role || '').trim().toLowerCase();
+  if (normalized === ROLE_ADMIN) return 'var(--role-admin)';
+  if (normalized === ROLE_MOD) return 'var(--role-mod)';
+  if (normalized === ROLE_DRIP_NOMAD) return 'var(--role-drip-nomad)';
   return 'var(--role-user)';
 }
 

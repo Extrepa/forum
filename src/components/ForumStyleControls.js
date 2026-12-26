@@ -18,6 +18,7 @@ import ErrlFaceSvg from './ErrlFaceSvg';
 import Username from './Username';
 import { getAvatarUrl } from '../lib/media';
 import { getUsernameColorIndex } from '../lib/usernameColor';
+import { roleColorVar, roleDisplayLabel } from '../lib/roles';
 import { FX_INTENSITY_KEY } from '../lib/fxIntensityPresets';
 import {
   DEFAULT_BACKDROP_FX,
@@ -648,22 +649,8 @@ export default function ForumStyleControls({
   const moodText = user?.profileMoodText ?? user?.profile_mood_text ?? '';
   const moodEmoji = user?.profileMoodEmoji ?? user?.profile_mood_emoji ?? '';
   const headline = user?.profileHeadline ?? user?.profile_headline ?? '';
-  const roleLabel =
-    user?.role === 'admin'
-      ? 'Drip Warden'
-      : user?.role === 'mod'
-        ? 'Drip Guardian'
-        : user?.role === 'drip_nomad'
-          ? 'Drip Nomad'
-          : 'Driplet';
-  const roleColor =
-    user?.role === 'admin'
-      ? 'var(--role-admin)'
-      : user?.role === 'mod'
-        ? 'var(--role-mod)'
-        : user?.role === 'drip_nomad'
-          ? '#00f5a0'
-          : 'var(--role-user)';
+  const roleLabel = roleDisplayLabel(user?.role);
+  const roleColor = roleColorVar(user?.role);
 
   const idPrefix = isFull ? 'studio' : 'quick-studio';
 

@@ -15,6 +15,7 @@ import { getForumStrings } from '../lib/forum-texts';
 import { subscribeMediaQuery } from '../lib/mediaQueryListener';
 import { getStableUsernameColorIndex } from '../lib/usernameColor';
 import { getMoodAccentColor } from '../lib/moodThemes';
+import { roleColorVar, roleDisplayLabel } from '../lib/roles';
 import {
   BORDER_FX_EVENT,
   FORUM_BORDER_FX_KEY,
@@ -33,13 +34,6 @@ const USERNAME_HEX_PALETTE = [
   '#00D9FF',
   '#CCFF00',
 ];
-
-const ROLE_META = {
-  admin: { label: 'Admin', color: '#FF34F5' },
-  mod: { label: 'Mod', color: '#34E1FF' },
-  drip_nomad: { label: 'Drip Nomad', color: '#00F5A0' },
-  user: { label: 'Member', color: '#F5FFB7' },
-};
 
 function isActivePath(pathname, href) {
   if (!pathname) return false;
@@ -535,7 +529,10 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
   }, [user?.username, user?.preferred_username_color_index]);
 
   const userRoleMeta = useMemo(
-    () => ROLE_META[String(user?.role || 'user').toLowerCase()] || ROLE_META.user,
+    () => ({
+      label: roleDisplayLabel(user?.role),
+      color: roleColorVar(user?.role),
+    }),
     [user?.role],
   );
 

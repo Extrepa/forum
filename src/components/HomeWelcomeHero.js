@@ -7,6 +7,7 @@ import ErrlFaceSvg from './ErrlFaceSvg';
 import Username from './Username';
 import GlobalNewPostButton from './GlobalNewPostButton';
 import FormattedDate from './FormattedDate';
+import { roleDisplayLabel } from '../lib/roles';
 
 const GREETING_VARIANTS = [
   'Welcome back,',
@@ -40,12 +41,6 @@ function formatActiveTime(minutes) {
   const hrs = Math.floor(mins / 60);
   const rem = mins % 60;
   return rem > 0 ? `${hrs}h ${rem}m` : `${hrs}h`;
-}
-
-function getRoleLabel(role) {
-  if (role === 'admin') return 'Admin';
-  if (role === 'drip_nomad') return 'Drip Nomad';
-  return 'Member';
 }
 
 export default function HomeWelcomeHero({
@@ -417,7 +412,8 @@ export default function HomeWelcomeHero({
   };
 
   const profileHref = `/profile/${encodeURIComponent(user.username)}`;
-  const roleLabel = getRoleLabel(user.role);
+  const roleKey = String(user.role || 'user').trim().toLowerCase();
+  const roleLabel = roleDisplayLabel(roleKey);
   const greetingPrefix = pickDeterministic(GREETING_VARIANTS, `${user.username}-${stats?.threadCount || 0}`);
   const jumpInCopy = pickDeterministic(JUMP_IN_PROMPTS, `${user.username}-${stats?.replyCount || 0}`);
   const posts =
@@ -521,7 +517,7 @@ export default function HomeWelcomeHero({
                       preferredColorIndex={user.preferred_username_color_index}
                     />
                   </h2>
-                  <span className={`home-welcome-hero__role home-welcome-hero__role--${user.role || 'member'}`}>
+                  <span className={`home-welcome-hero__role home-welcome-hero__role--${roleKey}`}>
                     {roleLabel}
                   </span>
                 </div>
@@ -750,7 +746,7 @@ export default function HomeWelcomeHero({
             <div className="home-stats-panel__head">
               <div className="home-stats-panel__title-group">
                 <span className="home-stats-panel__eyebrow">Your Stats</span>
-                <span className={`home-welcome-hero__role home-welcome-hero__role--${user.role || 'member'}`}>
+                <span className={`home-welcome-hero__role home-welcome-hero__role--${roleKey}`}>
                   {roleLabel}
                 </span>
               </div>
@@ -873,6 +869,11 @@ export default function HomeWelcomeHero({
                 prefetch={false}
                 className="home-latest-feed__item"
               >
+                {post.section ? (
+                  <span className="list-item-watermark home-latest-feed__watermark" aria-hidden="true">
+                    {post.section}
+                  </span>
+                ) : null}
                 <div className="home-latest-feed__main">
                   {isMulti ? (
                     <div className="home-latest-feed__item-head">

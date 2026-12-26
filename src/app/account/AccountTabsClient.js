@@ -21,6 +21,7 @@ import { useUiPrefs } from '../../components/UiPrefsProvider';
 import { AvatarFramePicker } from '../../components/CompactFxControls';
 import { clearStylePreview, setStylePreview } from '../../lib/stylePreviewBus';
 import { contentTypeLabel, contentTypeViewPath, postTypeLabel, postTypePath } from '../../lib/contentTypes';
+import { roleColorVar, roleDisplayLabel } from '../../lib/roles';
 
 function getRarityColor(value) {
   if (value === 0) return 'var(--muted)';
@@ -1071,8 +1072,8 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
     if (tab.id === editProfileSubTab) classes.push('account-edit-tab--active');
     return classes.join(' ');
   };
-  const roleLabel = user?.role === 'admin' ? 'Drip Warden' : user?.role === 'mod' ? 'Drip Guardian' : user?.role === 'drip_nomad' ? 'Drip Nomad' : 'Driplet';
-  const roleColor = user?.role === 'admin' ? 'var(--role-admin)' : user?.role === 'mod' ? 'var(--role-mod)' : 'var(--role-user)';
+  const roleLabel = roleDisplayLabel(user?.role);
+  const roleColor = roleColorVar(user?.role);
   const [defaultProfileTab, setDefaultProfileTab] = useState(stats?.defaultProfileTab ?? null);
   const [defaultTabSaving, setDefaultTabSaving] = useState(false);
   const [guestbookEntries, setGuestbookEntries] = useState([]);
