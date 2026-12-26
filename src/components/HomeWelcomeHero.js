@@ -628,6 +628,7 @@ export default function HomeWelcomeHero({
                 >
                   <div className="home-vibe-editor__top">
                     <div className="home-vibe-editor__emojis" role="group" aria-label="Quick mood emoji">
+                      <span className="home-vibe-editor__row-label" aria-hidden="true">Icon</span>
                       {QUICK_MOOD_EMOJIS.map((em) => (
                         <button
                           key={em}
@@ -651,34 +652,39 @@ export default function HomeWelcomeHero({
                   </div>
 
                   <div className="home-vibe-editor__inputs">
-                    <input
-                      ref={moodInputRef}
-                      type="text"
-                      value={moodTextDraft}
-                      onChange={(e) => setMoodTextDraft(e.target.value)}
-                      placeholder="Mood (e.g. Dreamy)"
-                      maxLength={80}
-                      aria-label="Mood text"
-                    />
-                    <input
-                      type="text"
-                      value={headlineDraft}
-                      onChange={(e) => setHeadlineDraft(e.target.value)}
-                      placeholder="Status..."
-                      maxLength={140}
-                      aria-label="Status line"
-                    />
+                    <label className="home-vibe-editor__field">
+                      <span className="home-vibe-editor__field-label">Mood</span>
+                      <input
+                        ref={moodInputRef}
+                        type="text"
+                        value={moodTextDraft}
+                        onChange={(e) => setMoodTextDraft(e.target.value)}
+                        placeholder="e.g. Dreamy"
+                        maxLength={80}
+                      />
+                    </label>
+                    <label className="home-vibe-editor__field">
+                      <span className="home-vibe-editor__field-label">Status</span>
+                      <input
+                        type="text"
+                        value={headlineDraft}
+                        onChange={(e) => setHeadlineDraft(e.target.value)}
+                        placeholder="What you're up to…"
+                        maxLength={140}
+                      />
+                    </label>
                   </div>
 
                   {songFieldOpen ? (
-                    <input
-                      type="url"
-                      value={songUrlDraft}
-                      onChange={(e) => setSongUrlDraft(e.target.value)}
-                      placeholder="Song URL (SoundCloud / Spotify / YouTube)"
-                      aria-label="Song link"
-                      className="home-vibe-editor__song-input"
-                    />
+                    <label className="home-vibe-editor__field home-vibe-editor__field--song">
+                      <span className="home-vibe-editor__field-label">Song</span>
+                      <input
+                        type="url"
+                        value={songUrlDraft}
+                        onChange={(e) => setSongUrlDraft(e.target.value)}
+                        placeholder="SoundCloud / Spotify / YouTube URL"
+                      />
+                    </label>
                   ) : null}
 
                   <div className="home-vibe-editor__foot">
