@@ -10,8 +10,9 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-const MAX_PAYLOAD_BYTES = 16384;
+const MAX_PAYLOAD_BYTES = 32768;
 const MAX_USER_PRESETS = 12;
+const SITE_DEFAULT_SLUG = '__site_default__';
 const CORS_OPTS = {
   methods: 'GET, POST, DELETE, OPTIONS',
   credentials: true,
@@ -72,31 +73,44 @@ export async function GET(request) {
       rows = out?.results || [];
     }
 
-    const presets = rows
-      .map((row) => ({
+    let siteDefault = null;
+    const presets = [];
+    for (const row of rows) {
+      const payload = safeParseJson(row.payload_json) || {};
+      if (!payload || typeof payload !== 'object') continue;
+      if (row.scope === 'global' && row.slug === SITE_DEFAULT_SLUG) {
+        siteDefault = {
+          id: row.id,
+          payload,
+          updatedAt: row.updated_at,
+        };
+        continue;
+      }
+      presets.push({
         id: row.id,
         slug: row.slug,
         name: row.name,
         blurb: row.blurb || '',
         scope: row.scope,
         canDelete: Boolean(user && (isAdminUser(user) || row.owner_user_id === user.id)),
-        payload: safeParseJson(row.payload_json) || {},
+        payload,
         updatedAt: row.updated_at,
-      }))
-      .filter((p) => p.payload && typeof p.payload === 'object');
+      });
+    }
 
     return NextResponse.json(
       {
         ok: true,
         isAdmin: Boolean(user && isAdminUser(user)),
         presets,
+        siteDefault,
       },
       { headers }
     );
   } catch (err) {
     // Rollout-safe if migration 0084 hasn't been applied yet
     return NextResponse.json(
-      { ok: true, isAdmin: Boolean(user && isAdminUser(user)), presets: [], notReady: true },
+      { ok: true, isAdmin: Boolean(user && isAdminUser(user)), presets: [], siteDefault: null, notReady: true },
       { headers }
     );
   }
@@ -116,6 +130,56 @@ export async function POST(request) {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: 'Invalid JSON payload.' }, { status: 400, headers });
+  }
+
+  const isSiteDefault = body?.kind === 'site_default';
+  if (isSiteDefault) {
+    if (!isAdminUser(user)) {
+      return NextResponse.json({ error: 'Only admins can update the global site default.' }, { status: 403, headers });
+    }
+    const payload = body?.payload;
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      return NextResponse.json({ error: 'Preset payload object is required.' }, { status: 400, headers });
+    }
+    const payloadJson = JSON.stringify(payload);
+    if (payloadJson.length > MAX_PAYLOAD_BYTES) {
+      return NextResponse.json({ error: 'Site default payload is too large.' }, { status: 400, headers });
+    }
+    const now = Date.now();
+    try {
+      const db = await getDb();
+      const existing = await db
+        .prepare("SELECT id FROM portal_presets WHERE scope = 'global' AND slug = ?")
+        .bind(SITE_DEFAULT_SLUG)
+        .first();
+      if (existing?.id) {
+        await db
+          .prepare('UPDATE portal_presets SET name = ?, blurb = ?, owner_user_id = ?, payload_json = ?, updated_at = ? WHERE id = ?')
+          .bind('Site Default', 'Global default Errl Phone settings', user.id, payloadJson, now, existing.id)
+          .run();
+        return NextResponse.json(
+          { ok: true, kind: 'site_default', id: existing.id, slug: SITE_DEFAULT_SLUG, payload, updatedAt: now },
+          { headers }
+        );
+      }
+      const id = crypto.randomUUID();
+      await db
+        .prepare(
+          `INSERT INTO portal_presets (id, slug, name, blurb, scope, owner_user_id, payload_json, created_at, updated_at)
+           VALUES (?, ?, ?, ?, 'global', ?, ?, ?, ?)`
+        )
+        .bind(id, SITE_DEFAULT_SLUG, 'Site Default', 'Global default Errl Phone settings', user.id, payloadJson, now, now)
+        .run();
+      return NextResponse.json(
+        { ok: true, kind: 'site_default', id, slug: SITE_DEFAULT_SLUG, payload, updatedAt: now },
+        { headers }
+      );
+    } catch (err) {
+      return NextResponse.json(
+        { error: 'Site default storage not ready yet (apply migration 0084_portal_presets.sql).' },
+        { status: 503, headers }
+      );
+    }
   }
 
   const name = String(body?.name || '').trim().slice(0, 48);
@@ -207,6 +271,22 @@ export async function DELETE(request) {
   }
 
   const url = new URL(request.url);
+  if (url.searchParams.get('kind') === 'site_default') {
+    if (!isAdminUser(user)) {
+      return NextResponse.json({ error: 'Only admins can clear the global site default.' }, { status: 403, headers });
+    }
+    try {
+      const db = await getDb();
+      await db
+        .prepare("DELETE FROM portal_presets WHERE scope = 'global' AND slug = ?")
+        .bind(SITE_DEFAULT_SLUG)
+        .run();
+      return NextResponse.json({ ok: true, kind: 'site_default', cleared: true }, { headers });
+    } catch (err) {
+      return NextResponse.json({ error: 'Unable to clear site default.' }, { status: 500, headers });
+    }
+  }
+
   const id = String(url.searchParams.get('id') || '').trim();
   if (!id) {
     return NextResponse.json({ error: 'Preset id is required.' }, { status: 400, headers });
