@@ -135,16 +135,16 @@ export default async function NomadsPage({ searchParams }) {
         hrefBase="/nomads"
         emptyLabel="No nomad posts yet."
         headerActions={
-          <>
-            <FeedSortMenu sortMode={sortMode} basePath={showHidden ? '/nomads?showHidden=1' : '/nomads'} />
-            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} /> : null}
-            {user ? (
-
-              <NewPostModalButton label="New Nomad Post" title="New Nomad Content" disabled={!canCreate} variant="wide">
+          user ? (
+            <NewPostModalButton label="New Nomad Post" shortLabel="New" title="New Nomad Content" disabled={!canCreate} variant="wide">
               <NomadContentComposer postTypes={nomadComposerTypes} isAdmin={isAdmin} />
             </NewPostModalButton>
-
-            ) : null}
+          ) : null
+        }
+        listControls={
+          <>
+            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} /> : null}
+            <FeedSortMenu sortMode={sortMode} basePath={showHidden ? '/nomads?showHidden=1' : '/nomads'} />
           </>
         }
         posts={posts}

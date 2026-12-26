@@ -5,12 +5,21 @@ import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { getUsernameColorIndex, assignUniqueColorsForPage } from '../../lib/usernameColor';
 import PostMetaBar from '../../components/PostMetaBar';
-import SectionNotifyBell from '../../components/SectionNotifyBell';
+import SectionIntroCard from '../../components/SectionIntroCard';
+import SectionListBar, { useSectionListLimit } from '../../components/SectionListBar';
 
-export default function DevLogClient({ logs, notice , headerActions}) {
+export default function DevLogClient({ logs, notice, headerActions, listControls }) {
   const router = useRouter();
   const latestPostRef = useRef(null);
   const [viewTracked, setViewTracked] = useState(false);
+  const restItems = logs.slice(1);
+  const {
+    limit,
+    setLimit,
+    visibleItems: visibleRest,
+    totalCount: restTotal,
+    shownCount: restShown,
+  } = useSectionListLimit(restItems, 10);
 
   const navigateToLog = (event, href) => {
     if (event?.target?.closest && event.target.closest('a')) {
@@ -53,24 +62,25 @@ export default function DevLogClient({ logs, notice , headerActions}) {
   }, [logs, viewTracked]);
 
   return (
-    <div className="stack">
-      <section className="card">
-        <div className="section-intro">
-          <div className="section-intro__meta">
-            <div className="section-intro__title-row">
-              <h2 className="section-title section-intro__title">Development</h2>
-              <SectionNotifyBell sectionKeys="devlog" label="Development" />
-            </div>
-            <p className="section-intro__desc">Updates, notes, and builds in progress.</p>
-          </div>
-          {headerActions ? (
-            <div className="section-intro__actions">{headerActions}</div>
-          ) : null}
-        </div>
-      </section>
+    <div className="stack section-page-stack">
+      <SectionIntroCard
+        title="Development"
+        description="Updates, notes, and builds in progress."
+        notifySectionKeys="devlog"
+        headerActions={headerActions}
+      />
 
-      <section className="card">
+      <section className="card section-list-card">
         {notice ? <div className="notice">{notice}</div> : null}
+        {restItems.length === 0 ? (
+          <SectionListBar
+            variant="top"
+            label={logs.length === 1 ? 'Latest' : 'Posts'}
+            shownCount={logs.length}
+            totalCount={logs.length}
+            listControls={listControls}
+          />
+        ) : null}
         <div className={`list list--tight${logs.length === 1 ? ' list--single-post' : ''}`}>
           {logs.length === 0 ? (
             <p className="muted">No Development posts yet.</p>
@@ -154,9 +164,16 @@ export default function DevLogClient({ logs, notice , headerActions}) {
                   </div>
                   {rest.length ? (
                     <>
-                      <div className="list-divider" />
-                      <h3 className="section-title" style={{ marginTop: 0 }}>More</h3>
-                      {rest.map((row) => renderItem(row, { condensed: true }))}
+                      <SectionListBar
+                        variant="more"
+                        label="More"
+                        shownCount={restShown}
+                        totalCount={restTotal}
+                        limit={limit}
+                        onLimitChange={setLimit}
+                        listControls={listControls}
+                      />
+                      {visibleRest.map((row) => renderItem(row, { condensed: true }))}
                     </>
                   ) : null}
                 </>

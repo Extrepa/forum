@@ -24,8 +24,8 @@ Jump directly to the exact page, component, API, and helper files for any Forum 
 |---------|------------------------|----------------------|
 | **Home & Welcome Hero** | `src/app/page.js` | `HomeWelcomeHero.js` (swipeable Welcome/Stats carousel + inline Mood/Status editor + custom role badges), Latest Posts mini-feed (`src/lib/homeLatestPosts.js`, Feed-style section watermarks), `HomeSectionCard.js`, `HomeSectionsList.js`, `HomeRecentFeed.js`, `HomeStats.js` |
 | **Feed & Search** | `src/app/feed/page.js`, `src/app/search/page.js` | `FeedLimitMenu.js`, `FeedSortMenu.js`, `Pagination.js`, `src/app/api/search/route.js` |
-| **Core Rooms** | `announcements/`, `timeline/`, `forum/`, `lobby/`, `events/`, `music/`, `projects/`, `devlog/` | `GenericPostForm.js`, `PostForm.js`, `ProjectForm.js`, `DevLogForm.js`, `MusicPostForm.js`, `EventRSVP.js`, `ThreadedCommentsSection.js` |
-| **Culture & Niche Rooms** | `art/`, `nostalgia/`, `art-nostalgia/`, `lore/`, `memories/`, `lore-memories/`, `bugs/`, `rant/`, `bugs-rant/`, `shitposts/`, `nomads/` | `NomadContentComposer.js`, `src/lib/contentTypes.js`, `src/lib/visibility.js` |
+| **Core Rooms** | `announcements/`, `timeline/`, `forum/`, `lobby/`, `events/`, `music/`, `projects/`, `devlog/` | `SectionIntroCard.js`, `SectionListBar.js`, `NewPostModalButton.js`, `GenericPostForm.js`, `PostForm.js`, `ProjectForm.js`, `DevLogForm.js`, `MusicPostForm.js`, `EventRSVP.js`, `ThreadedCommentsSection.js` |
+| **Culture & Niche Rooms** | `art/`, `nostalgia/`, `art-nostalgia/`, `lore/`, `memories/`, `lore-memories/`, `bugs/`, `rant/`, `bugs-rant/`, `shitposts/`, `nomads/` | `SectionIntroCard.js`, `SectionListBar.js`, `NomadContentComposer.js`, `src/lib/contentTypes.js`, `src/lib/visibility.js` |
 | **Composer, Media & Trash** | `src/app/api/media/**`, `src/app/api/markdown/**` | `ComposerBody.js`, `MarkdownUploader.js`, `PostImageLightbox.js`, `src/lib/markdown.js`, `src/lib/inlineImages.js`, `src/lib/postDrafts.js`, `src/lib/uploads.js`, `src/lib/trash.js` |
 
 ---

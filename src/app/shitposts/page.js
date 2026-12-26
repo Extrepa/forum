@@ -166,13 +166,10 @@ export default async function ShitpostsPage({ searchParams }) {
 
   return (
     <>
-      <ShitpostsClient headerActions={
-          <>
-            <FeedSortMenu sortMode={sortMode} basePath={showHidden ? '/shitposts?showHidden=1' : '/shitposts'} />
-            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} /> : null}
-            {user ? (
-
-              <NewPostModalButton label="New Shitpost" title="New Shitpost" disabled={!canCreate}>
+      <ShitpostsClient
+        headerActions={
+          user ? (
+            <NewPostModalButton label="New Shitpost" shortLabel="New" title="New Shitpost" disabled={!canCreate}>
               <PostForm
                 action="/api/shitposts"
                 titleLabel="Title (optional)"
@@ -182,10 +179,17 @@ export default async function ShitpostsPage({ searchParams }) {
                 showImage={true}
               />
             </NewPostModalButton>
-
-            ) : null}
+          ) : null
+        }
+        listControls={
+          <>
+            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} /> : null}
+            <FeedSortMenu sortMode={sortMode} basePath={showHidden ? '/shitposts?showHidden=1' : '/shitposts'} />
           </>
-        } posts={results} notice={notice} />
+        }
+        posts={results}
+        notice={notice}
+      />
     </>
   );
 }

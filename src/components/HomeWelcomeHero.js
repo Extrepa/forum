@@ -508,9 +508,6 @@ export default function HomeWelcomeHero({
                       preferredColorIndex={user.preferred_username_color_index}
                     />
                   </h2>
-                  <span className={`home-welcome-hero__role home-welcome-hero__role--${roleKey}`}>
-                    {roleLabel}
-                  </span>
                 </div>
               </div>
 
@@ -743,9 +740,6 @@ export default function HomeWelcomeHero({
             <div className="home-stats-panel__head">
               <div className="home-stats-panel__title-group">
                 <span className="home-stats-panel__eyebrow">Your Stats</span>
-                <span className={`home-welcome-hero__role home-welcome-hero__role--${roleKey}`}>
-                  {roleLabel}
-                </span>
               </div>
               <Link href={profileHref} prefetch={false} className="home-stats-panel__link">
                 Profile ↗
@@ -783,7 +777,7 @@ export default function HomeWelcomeHero({
                 <span className="home-stat-tile__label">24h Feed</span>
               </div>
               <div className="home-stat-tile" title="Drip rank">
-                <span className="home-stat-tile__value">{roleLabel}</span>
+                <span className={`home-stat-tile__value home-stat-tile__value--role-${roleKey}`}>{roleLabel}</span>
                 <span className="home-stat-tile__label">Rank</span>
               </div>
             </div>

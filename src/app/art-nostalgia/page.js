@@ -90,13 +90,10 @@ export default async function ArtNostalgiaPage({ searchParams }) {
 
   return (
     <>
-      <ArtNostalgiaClient headerActions={
-          <>
-            <FeedSortMenu sortMode={sortMode} basePath={showHidden ? '/art-nostalgia?showHidden=1' : '/art-nostalgia'} />
-            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} /> : null}
-            {user ? (
-
-              <NewPostModalButton label="New Post" title="New Post" disabled={!canCreate} variant="wide">
+      <ArtNostalgiaClient
+        headerActions={
+          user ? (
+            <NewPostModalButton label="New Post" shortLabel="New" title="New Post" disabled={!canCreate} variant="wide">
               <GenericPostForm
                 action="/api/posts"
                 showNomadVisibilityToggle={canSetNomadVisibility}
@@ -113,10 +110,18 @@ export default async function ArtNostalgiaPage({ searchParams }) {
                 showPrivateToggle={false}
               />
             </NewPostModalButton>
-
-            ) : null}
+          ) : null
+        }
+        listControls={
+          <>
+            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} /> : null}
+            <FeedSortMenu sortMode={sortMode} basePath={showHidden ? '/art-nostalgia?showHidden=1' : '/art-nostalgia'} />
           </>
-        } posts={posts} notice={notice} isSignedIn={isSignedIn} />
+        }
+        posts={posts}
+        notice={notice}
+        isSignedIn={isSignedIn}
+      />
     </>
   );
 }

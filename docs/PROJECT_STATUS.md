@@ -26,7 +26,14 @@ API route groups live under `src/app/api/`: `account`, `admin`, `auth`, `claim`,
 
 ## Recent updates (December 2026)
 
-### `fix/mobile-ui-and-admin-controls` (Dec 26 — ready for commit & preview/production deploy)
+### `feat/slim-section-headers-and-bars` (Dec 26 — merged & deployed)
+
+- **Slim section intro headers (all 11 active rooms):** Added `src/components/SectionIntroCard.js` mirroring the compact `/feed` intro card height, with right-aligned in-post-style `[ + New ]` pill + `[ 🔔 ]` circular notification bell (matching `[ ✎ Edit ] [ ⋯ ]`). Extended `src/components/NewPostModalButton.js` with `shortLabel` so mobile renders `+ New` / `+ Event` while desktop preserves full labels (`New Post`, `Add Event`, `New Announcement`, etc.).
+- **Feed-style section list utility bar:** Added `src/components/SectionListBar.js` (plus `useSectionListLimit` hook) to replace the plain `More` heading across the 10 featured+More sections (`devlog`, `announcements`, `events`, `music`, `projects`, `art-nostalgia`, `bugs-rant`, `lore-memories`, `nomads`, `shitposts`) and sit directly above the main thread list in `/lobby`. Houses the interactive `MORE · X of Y ▾` / `THREADS · X of Y ▾` limit selector on the left (with `5 / 10 / 20 / All` presets) and compact `👁` Show Hidden + `Sort: Recent ▾` controls on the right (keeping `Sort` and `Show hidden` accessible even on 0- or 1-post rooms).
+- **CSS cascade & mobile safety:** Added section-slim & toolbar styles to the end of `src/app/globals.css`, keeping `grid-column: 2; grid-row: 1`, `Sort:` visible in toolbars, and explicit `width: auto !important` exemptions from the mobile `main button { width: 100%; }` rule.
+- **Home Welcome Hero role cleanup:** Removed the redundant role pill badges from both the Welcome and Your Stats slide headers in `src/components/HomeWelcomeHero.js`, and applied the role accent color directly to the `Rank` stat tile value text.
+
+### `fix/mobile-ui-and-admin-controls` (Dec 26 — merged & deployed)
 
 - **Global mobile button reset:** Exempted Messages, Account Avatar swatches, Feed menus, Post action menus, and Composer buttons from `@media (max-width: 640px) { main button { width: 100%; } }` in `src/app/globals.css`.
 - **Messages overhaul (`/messages`):** Added `flex: 1 1 auto; min-width: 0` on the wrapper in `src/components/MentionableTextarea.js` so the DM composer textarea never collapses on mobile. Condensed the Inbox header/search/`All`/`Unread` filters, slimmed the conversation header (compact `←` back control, smaller mobile avatar, non-clipped participant names), kept inline `Edit`/`Delete` single-line, and pinned the composer cleanly inside safe-area bounds.

@@ -3,12 +3,14 @@
 import { useMemo, useEffect, useRef, useState } from 'react';
 import { getUsernameColorIndex, assignUniqueColorsForPage } from '../../lib/usernameColor';
 import PostMetaBar from '../../components/PostMetaBar';
-import SectionNotifyBell from '../../components/SectionNotifyBell';
+import SectionIntroCard from '../../components/SectionIntroCard';
+import SectionListBar, { useSectionListLimit } from '../../components/SectionListBar';
 
 export default function LoreClient({
   posts,
   notice,
   headerActions,
+  listControls,
   sectionTitle = 'Lore',
   sectionDescription = "Errl's story and history.",
   hrefBase = '/lore',
@@ -18,6 +20,14 @@ export default function LoreClient({
   const description = useMemo(() => sectionDescription, [sectionDescription]);
   const latestPostRef = useRef(null);
   const [viewTracked, setViewTracked] = useState(false);
+  const restItems = posts.slice(1);
+  const {
+    limit,
+    setLimit,
+    visibleItems: visibleRest,
+    totalCount: restTotal,
+    shownCount: restShown,
+  } = useSectionListLimit(restItems, 10);
 
   // Track view only if the user scrolls to the bottom inside the scrollable preview window
   useEffect(() => {
@@ -53,24 +63,25 @@ export default function LoreClient({
   }, [posts, viewTracked]);
 
   return (
-    <div className="stack">
-      <section className="card">
-        <div className="section-intro">
-          <div className="section-intro__meta">
-            <div className="section-intro__title-row">
-              <h2 className="section-title section-intro__title">{title}</h2>
-              <SectionNotifyBell sectionKeys={hrefBase === '/nomads' ? 'nomads' : 'lore'} label={title} />
-            </div>
-            <p className="section-intro__desc">{description}</p>
-          </div>
-          {headerActions ? (
-            <div className="section-intro__actions">{headerActions}</div>
-          ) : null}
-        </div>
-      </section>
+    <div className="stack section-page-stack">
+      <SectionIntroCard
+        title={title}
+        description={description}
+        notifySectionKeys={hrefBase === '/nomads' ? 'nomads' : 'lore'}
+        headerActions={headerActions}
+      />
 
-      <section className="card">
+      <section className="card section-list-card">
         {notice ? <div className="notice">{notice}</div> : null}
+        {restItems.length === 0 ? (
+          <SectionListBar
+            variant="top"
+            label={posts.length === 1 ? 'Latest' : 'Posts'}
+            shownCount={posts.length}
+            totalCount={posts.length}
+            listControls={listControls}
+          />
+        ) : null}
         <div className={`list list--tight${posts.length === 1 ? ' list--single-post' : ''}`}>
           {posts.length === 0 ? (
             <p className="muted">{emptyLabel}</p>
@@ -138,9 +149,16 @@ export default function LoreClient({
                   </div>
                   {rest.length ? (
                     <>
-                      <div className="list-divider" />
-                      <h3 className="section-title" style={{ marginTop: 0 }}>More</h3>
-                      {rest.map((p) => renderItem(p, { condensed: true }))}
+                      <SectionListBar
+                        variant="more"
+                        label="More"
+                        shownCount={restShown}
+                        totalCount={restTotal}
+                        limit={limit}
+                        onLimitChange={setLimit}
+                        listControls={listControls}
+                      />
+                      {visibleRest.map((p) => renderItem(p, { condensed: true }))}
                     </>
                   ) : null}
                 </>

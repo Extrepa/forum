@@ -7,31 +7,41 @@ import { getForumStrings } from '../../lib/forum-texts';
 import { formatRelativeEventDate, isEventUpcoming, getEventDayCompletionTimestamp } from '../../lib/dates';
 import FormattedDate from '../../components/FormattedDate';
 import PostMetaBar from '../../components/PostMetaBar';
-import SectionNotifyBell from '../../components/SectionNotifyBell';
+import SectionIntroCard from '../../components/SectionIntroCard';
+import SectionListBar, { useSectionListLimit } from '../../components/SectionListBar';
 
-export default function EventsClient({ events, notice , headerActions}) {
+export default function EventsClient({ events, notice, headerActions, listControls }) {
   const { loreEnabled } = useUiPrefs();
   const strings = getForumStrings({ useLore: loreEnabled });
+  const restItems = events.slice(1);
+  const {
+    limit,
+    setLimit,
+    visibleItems: visibleRest,
+    totalCount: restTotal,
+    shownCount: restShown,
+  } = useSectionListLimit(restItems, 10);
 
   return (
-    <div className="stack">
-      <section className="card">
-        <div className="section-intro">
-          <div className="section-intro__meta">
-            <div className="section-intro__title-row">
-              <h2 className="section-title section-intro__title">{strings.cards.events.title}</h2>
-              <SectionNotifyBell sectionKeys="events" label={strings.cards.events.title} />
-            </div>
-            <p className="section-intro__desc">{strings.cards.events.description}</p>
-          </div>
-          {headerActions ? (
-            <div className="section-intro__actions">{headerActions}</div>
-          ) : null}
-        </div>
-      </section>
+    <div className="stack section-page-stack">
+      <SectionIntroCard
+        title={strings.cards.events.title}
+        description={strings.cards.events.description}
+        notifySectionKeys="events"
+        headerActions={headerActions}
+      />
 
-      <section className="card">
+      <section className="card section-list-card">
         {notice ? <div className="notice">{notice}</div> : null}
+        {restItems.length === 0 ? (
+          <SectionListBar
+            variant="top"
+            label={events.length === 1 ? 'Latest' : 'Posts'}
+            shownCount={events.length}
+            totalCount={events.length}
+            listControls={listControls}
+          />
+        ) : null}
         <div className={`list list--tight${events.length === 1 ? ' list--single-post' : ''}`}>
           {events.length === 0 ? (
             <p className="muted">{strings.cards.events.empty}</p>
@@ -180,9 +190,16 @@ export default function EventsClient({ events, notice , headerActions}) {
                   {renderItem(latest, { condensed: false })}
                   {rest.length ? (
                     <>
-                      <div className="list-divider" />
-                      <h3 className="section-title" style={{ marginTop: 0 }}>More</h3>
-                      {rest.map((row) => renderItem(row, { condensed: true }))}
+                      <SectionListBar
+                        variant="more"
+                        label="More"
+                        shownCount={restShown}
+                        totalCount={restTotal}
+                        limit={limit}
+                        onLimitChange={setLimit}
+                        listControls={listControls}
+                      />
+                      {visibleRest.map((row) => renderItem(row, { condensed: true }))}
                     </>
                   ) : null}
                 </>

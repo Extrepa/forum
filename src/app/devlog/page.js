@@ -148,19 +148,25 @@ export default async function DevLogPage({ searchParams }) {
 
   return (
     <>
-      <DevLogClient headerActions={
+      <DevLogClient
+        headerActions={
+          isAdmin ? (
+            <NewPostModalButton label="New Post" shortLabel="New" title="New Development Post" variant="wide">
+              <DevLogForm />
+            </NewPostModalButton>
+          ) : null
+        }
+        listControls={
           <>
-            <FeedSortMenu sortMode={sortMode} basePath={showHidden ? '/devlog?showHidden=1' : '/devlog'} />
             {isAdmin ? (
-              <>
-                <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} />
-                <NewPostModalButton label="New Post" title="New Development Post" variant="wide">
-                  <DevLogForm />
-                </NewPostModalButton>
-              </>
+              <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} />
             ) : null}
+            <FeedSortMenu sortMode={sortMode} basePath={showHidden ? '/devlog?showHidden=1' : '/devlog'} />
           </>
-        } logs={logs} notice={notice} />
+        }
+        logs={logs}
+        notice={notice}
+      />
     </>
   );
 }

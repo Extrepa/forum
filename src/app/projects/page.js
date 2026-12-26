@@ -172,19 +172,24 @@ export default async function ProjectsPage({ searchParams }) {
 
   return (
     <>
-      <ProjectsClient headerActions={
-          <>
-            <FeedSortMenu sortMode={sortMode} basePath={showHidden ? '/projects?showHidden=1' : '/projects'} />
-            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} /> : null}
-            {user ? (
-
-              <NewPostModalButton label="New Project" title="New Project" disabled={!canCreate} variant="wide">
+      <ProjectsClient
+        headerActions={
+          user ? (
+            <NewPostModalButton label="New Project" shortLabel="New" title="New Project" disabled={!canCreate} variant="wide">
               <ProjectForm />
             </NewPostModalButton>
-
-            ) : null}
+          ) : null
+        }
+        listControls={
+          <>
+            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} /> : null}
+            <FeedSortMenu sortMode={sortMode} basePath={showHidden ? '/projects?showHidden=1' : '/projects'} />
           </>
-        } projects={projects} canCreate={canCreate} notice={notice} />
+        }
+        projects={projects}
+        canCreate={canCreate}
+        notice={notice}
+      />
     </>
   );
 }

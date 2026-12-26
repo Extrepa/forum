@@ -153,19 +153,23 @@ export default async function MusicPage({ searchParams }) {
 
   return (
     <>
-      <MusicClient headerActions={
-          <>
-            <FeedSortMenu sortMode={sortMode} basePath={showHidden ? '/music?showHidden=1' : '/music'} />
-            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} /> : null}
-            {user ? (
-
-              <NewPostModalButton label="New Music Post" title="Post to Music Feed" disabled={!canCreate} variant="wide">
+      <MusicClient
+        headerActions={
+          user ? (
+            <NewPostModalButton label="New Music Post" shortLabel="New" title="Post to Music Feed" disabled={!canCreate} variant="wide">
               <MusicPostForm />
             </NewPostModalButton>
-
-            ) : null}
+          ) : null
+        }
+        listControls={
+          <>
+            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} /> : null}
+            <FeedSortMenu sortMode={sortMode} basePath={showHidden ? '/music?showHidden=1' : '/music'} />
           </>
-        } posts={posts} notice={notice} />
+        }
+        posts={posts}
+        notice={notice}
+      />
     </>
   );
 }

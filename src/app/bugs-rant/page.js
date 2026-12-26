@@ -92,13 +92,10 @@ export default async function BugsRantPage({ searchParams }) {
 
   return (
     <>
-      <BugsRantClient headerActions={
-          <>
-            <FeedSortMenu sortMode={sortMode} basePath={showHidden ? '/bugs-rant?showHidden=1' : '/bugs-rant'} />
-            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} /> : null}
-            {user ? (
-
-              <NewPostModalButton label="New Post" title="New Post" disabled={!canCreate} variant="wide">
+      <BugsRantClient
+        headerActions={
+          user ? (
+            <NewPostModalButton label="New Post" shortLabel="New" title="New Post" disabled={!canCreate} variant="wide">
               <GenericPostForm
                 action="/api/posts"
                 showNomadVisibilityToggle={canSetNomadVisibility}
@@ -115,10 +112,17 @@ export default async function BugsRantPage({ searchParams }) {
                 showPrivateToggle={false}
               />
             </NewPostModalButton>
-
-            ) : null}
+          ) : null
+        }
+        listControls={
+          <>
+            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} /> : null}
+            <FeedSortMenu sortMode={sortMode} basePath={showHidden ? '/bugs-rant?showHidden=1' : '/bugs-rant'} />
           </>
-        } posts={posts} notice={notice} />
+        }
+        posts={posts}
+        notice={notice}
+      />
     </>
   );
 }

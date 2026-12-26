@@ -6,12 +6,21 @@ import { getUsernameColorIndex, assignUniqueColorsForPage } from '../../lib/user
 import { useUiPrefs } from '../../components/UiPrefsProvider';
 import { getForumStrings } from '../../lib/forum-texts';
 import PostMetaBar from '../../components/PostMetaBar';
-import SectionNotifyBell from '../../components/SectionNotifyBell';
+import SectionIntroCard from '../../components/SectionIntroCard';
+import SectionListBar, { useSectionListLimit } from '../../components/SectionListBar';
 
-export default function ProjectsClient({ projects, canCreate, notice , headerActions}) {
+export default function ProjectsClient({ projects, canCreate, notice, headerActions, listControls }) {
   const router = useRouter();
   const { loreEnabled } = useUiPrefs();
   const strings = getForumStrings({ useLore: loreEnabled });
+  const restItems = projects.slice(1);
+  const {
+    limit,
+    setLimit,
+    visibleItems: visibleRest,
+    totalCount: restTotal,
+    shownCount: restShown,
+  } = useSectionListLimit(restItems, 10);
 
   const navigateToProject = (event, href) => {
     if (event?.target?.closest && event.target.closest('a')) {
@@ -21,24 +30,25 @@ export default function ProjectsClient({ projects, canCreate, notice , headerAct
   };
 
   return (
-    <div className="stack">
-      <section className="card">
-        <div className="section-intro">
-          <div className="section-intro__meta">
-            <div className="section-intro__title-row">
-              <h2 className="section-title section-intro__title">{strings.cards.projects.title}</h2>
-              <SectionNotifyBell sectionKeys="projects" label={strings.cards.projects.title} />
-            </div>
-            <p className="section-intro__desc">{strings.cards.projects.description}</p>
-          </div>
-          {headerActions ? (
-            <div className="section-intro__actions">{headerActions}</div>
-          ) : null}
-        </div>
-      </section>
+    <div className="stack section-page-stack">
+      <SectionIntroCard
+        title={strings.cards.projects.title}
+        description={strings.cards.projects.description}
+        notifySectionKeys="projects"
+        headerActions={headerActions}
+      />
 
-      <section className="card">
+      <section className="card section-list-card">
         {notice ? <div className="notice">{notice}</div> : null}
+        {restItems.length === 0 ? (
+          <SectionListBar
+            variant="top"
+            label={projects.length === 1 ? 'Latest' : 'Posts'}
+            shownCount={projects.length}
+            totalCount={projects.length}
+            listControls={listControls}
+          />
+        ) : null}
         <div className={`list list--tight${projects.length === 1 ? ' list--single-post' : ''}`}>
           {projects.length === 0 ? (
             <p className="muted">{strings.cards.projects.empty}</p>
@@ -135,9 +145,16 @@ export default function ProjectsClient({ projects, canCreate, notice , headerAct
                   {renderItem(latest, { condensed: false })}
                   {rest.length ? (
                     <>
-                      <div className="list-divider" />
-                      <h3 className="section-title" style={{ marginTop: 0 }}>More</h3>
-                      {rest.map((row) => renderItem(row, { condensed: true }))}
+                      <SectionListBar
+                        variant="more"
+                        label="More"
+                        shownCount={restShown}
+                        totalCount={restTotal}
+                        limit={limit}
+                        onLimitChange={setLimit}
+                        listControls={listControls}
+                      />
+                      {visibleRest.map((row) => renderItem(row, { condensed: true }))}
                     </>
                   ) : null}
                 </>
