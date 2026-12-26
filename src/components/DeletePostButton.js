@@ -116,12 +116,12 @@ export default function DeletePostButton({
       <button
         type="button"
         onClick={() => setShowModal(true)}
-        className={`button ${iconOnly ? 'button--icon-only' : ''}`}
-        style={{
+        className={iconOnly ? 'button button--icon-only' : 'button post-delete-btn'}
+        style={iconOnly ? {
           fontSize: '12px',
-          padding: iconOnly ? '6px 10px' : '4px 8px',
+          padding: '6px 10px',
           minHeight: '44px',
-          minWidth: iconOnly ? '44px' : 'auto',
+          minWidth: '44px',
           display: 'inline-flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -131,15 +131,7 @@ export default function DeletePostButton({
           position: 'relative',
           overflow: 'hidden',
           transition: 'all 0.2s ease',
-        }}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.borderColor = 'rgba(255, 52, 52, 0.8)';
-          e.currentTarget.style.boxShadow = '0 0 14px rgba(255, 52, 52, 0.7)';
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.borderColor = 'rgba(255, 52, 52, 0.3)';
-          e.currentTarget.style.boxShadow = 'none';
-        }}
+        } : undefined}
         title="Delete post"
         disabled={isDeleting}
       >
@@ -152,7 +144,14 @@ export default function DeletePostButton({
             <line x1="14" y1="11" x2="14" y2="17"></line>
           </svg>
         ) : (
-          isDeleting ? 'Deleting...' : 'Delete'
+          <span className="post-delete-btn__inner">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3 6h18"></path>
+              <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+              <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+            </svg>
+            <span>{isDeleting ? 'Deleting…' : 'Delete post'}</span>
+          </span>
         )}
         {iconOnly && <span className="sr-only">{isDeleting ? 'Deleting...' : 'Delete post'}</span>}
       </button>

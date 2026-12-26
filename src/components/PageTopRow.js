@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import HeaderActionSlot from './HeaderActionSlot';
 import MarqueeText from './MarqueeText';
 
 export default function PageTopRow({ items, right }) {
@@ -10,29 +9,29 @@ export default function PageTopRow({ items, right }) {
   const showPath = Boolean(currentItem);
 
   return (
-    <>
-      {right ? <HeaderActionSlot replaceNewPost>{right}</HeaderActionSlot> : null}
+    <div className={`page-top-row page-top-row--context${right ? ' page-top-row--has-actions' : ''}`}>
       {showPath ? (
-        <div className="page-top-row page-top-row--context">
-          <nav className="page-top-row-context" aria-label="Breadcrumb">
-            {parents.map((item, idx) => (
-              <span key={`${item.href || item.label}-${idx}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                <Link
-                  className="page-top-row-context__section"
-                  href={item.href === '/' ? '/?home=1' : (item.href || '/')}
-                  title={item.label || ''}
-                >
-                  {item.label || ''}
-                </Link>
-                <span className="page-top-row-context__sep" aria-hidden="true">›</span>
-              </span>
-            ))}
-            <MarqueeText mode="auto" className="page-top-row-context__current" title={currentItem?.label || ''}>
-              {currentItem?.label || ''}
-            </MarqueeText>
-          </nav>
-        </div>
-      ) : null}
-    </>
+        <nav className="page-top-row-context" aria-label="Breadcrumb">
+          {parents.map((item, idx) => (
+            <span key={`${item.href || item.label}-${idx}`} className="page-top-row-context__crumb">
+              <Link
+                className="page-top-row-context__section"
+                href={item.href === '/' ? '/?home=1' : (item.href || '/')}
+                title={item.label || ''}
+              >
+                {item.label || ''}
+              </Link>
+              <span className="page-top-row-context__sep" aria-hidden="true">›</span>
+            </span>
+          ))}
+          <MarqueeText mode="auto" className="page-top-row-context__current" title={currentItem?.label || ''}>
+            {currentItem?.label || ''}
+          </MarqueeText>
+        </nav>
+      ) : (
+        <span />
+      )}
+      {right ? <div className="page-top-row-right page-top-row-right--inline">{right}</div> : null}
+    </div>
   );
 }

@@ -3,8 +3,6 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-const PIN_ICON = '\u{1F4CC}'; // pushpin
-
 function pinTypeFor(postType) {
   const map = {
     thread: 'forum_thread',
@@ -36,6 +34,7 @@ export default function PinPostButton({ postId, postType = 'post', initialPinned
       const response = await fetch(`/api/admin/posts/${postId}/pin`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ type: apiType }),
       });
       const data = await response.json().catch(() => ({}));
@@ -47,7 +46,7 @@ export default function PinPostButton({ postId, postType = 'post', initialPinned
       setIsPinned(nextPinned);
       if (onToggled) onToggled(nextPinned);
       router.refresh();
-    } catch (e) {
+    } catch (_) {
       alert('Error updating pin status');
     } finally {
       setIsSaving(false);
@@ -55,25 +54,25 @@ export default function PinPostButton({ postId, postType = 'post', initialPinned
   };
 
   return (
-      <button
-        type="button"
-        onClick={handleToggle}
-        className="button"
-        style={{
-          fontSize: '16px',
-          padding: '6px 10px',
-          minWidth: '44px',
-          minHeight: '44px',
-          lineHeight: 1,
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
+    <button
+      type="button"
+      onClick={handleToggle}
+      role="menuitem"
+      className={`post-menu-item${isPinned ? ' is-active' : ''}`}
       title={isPinned ? 'Unpin from top' : 'Pin to top'}
       aria-label={isPinned ? 'Unpin from top' : 'Pin to top'}
       disabled={isSaving}
     >
-      {PIN_ICON}
+      <span className="post-menu-item__icon" aria-hidden="true">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill={isPinned ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 17v5" />
+          <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+        </svg>
+      </span>
+      <span className="post-menu-item__label">
+        {isSaving ? 'Updating…' : isPinned ? 'Unpin post' : 'Pin to top'}
+      </span>
+      {isPinned ? <span className="post-menu-item__badge">Pinned</span> : null}
     </button>
   );
 }

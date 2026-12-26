@@ -82,8 +82,6 @@ export default function HomeWelcomeHero({
 
   const trackRef = useRef(null);
   const slideRefs = useRef([]);
-  const prevBtnRef = useRef(null);
-  const nextBtnRef = useRef(null);
   const pendingTargetRef = useRef(null);
   const settledSlideRef = useRef(0);
   const rafIdRef = useRef(null);
@@ -292,13 +290,6 @@ export default function HomeWelcomeHero({
     const clamped = Math.max(0, Math.min(1, targetIdx));
     if (actionsMenuOpenRef.current) {
       closeActionsMenu();
-    }
-    if (typeof document !== 'undefined') {
-      if (clamped === 0 && document.activeElement === prevBtnRef.current) {
-        nextBtnRef.current?.focus();
-      } else if (clamped === 1 && document.activeElement === nextBtnRef.current) {
-        prevBtnRef.current?.focus();
-      }
     }
     const track = trackRef.current;
     const slideEl = slideRefs.current[clamped];
@@ -809,6 +800,7 @@ export default function HomeWelcomeHero({
             >
               Welcome
             </button>
+            <span className="home-welcome-carousel__sep" aria-hidden="true">/</span>
             <button
               type="button"
               className="home-welcome-carousel__marker"
@@ -818,28 +810,6 @@ export default function HomeWelcomeHero({
               Stats
             </button>
           </nav>
-          <div className="home-welcome-carousel__arrows">
-            <button
-              ref={prevBtnRef}
-              type="button"
-              className="home-welcome-carousel__arrow"
-              aria-label="Previous panel: Welcome"
-              disabled={activeSlide === 0}
-              onClick={() => goToSlide(0)}
-            >
-              ‹
-            </button>
-            <button
-              ref={nextBtnRef}
-              type="button"
-              className="home-welcome-carousel__arrow"
-              aria-label="Next panel: Stats"
-              disabled={activeSlide === 1}
-              onClick={() => goToSlide(1)}
-            >
-              ›
-            </button>
-          </div>
           <p className="visually-hidden" role="status" aria-live="polite">
             {slideAnnouncement}
           </p>

@@ -15,6 +15,7 @@ import DeletePostButton from '../../../components/DeletePostButton';
 import EditThreadForm from '../../../components/EditThreadForm';
 import HidePostButton from '../../../components/HidePostButton';
 import PinPostButton from '../../../components/PinPostButton';
+import LockPostButton from '../../../components/LockPostButton';
 import { isAdminUser } from '../../../lib/admin';
 import PostHeader from '../../../components/PostHeader';
 import ThreadViewTracker from '../../../components/ThreadViewTracker';
@@ -760,32 +761,7 @@ export default async function LobbyThreadPage({ params, searchParams }) {
               {isAdmin ? <HidePostButton postId={safeThreadId} postType="thread" initialHidden={isHidden} /> : null}
               {isAdmin ? <PinPostButton postId={safeThreadId} postType="thread" initialPinned={isPinned} /> : null}
               {canToggleLock ? (
-                <form action={`/api/forum/${safeThreadId}/lock`} method="post" style={{ margin: 0 }}>
-                  <input type="hidden" name="locked" value={safeThreadIsLocked ? '0' : '1'} />
-                  <button
-                    type="submit"
-                    className="button"
-                    style={{
-                      fontSize: '12px',
-                      padding: '6px 10px',
-                      minWidth: '90px',
-                      minHeight: '44px',
-                      display: 'inline-flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      lineHeight: 1.2,
-                      whiteSpace: 'normal',
-                      wordBreak: 'break-word',
-                      boxSizing: 'border-box',
-                    }}
-                  >
-                    <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1.2 }}>
-                      <span>{safeThreadIsLocked ? 'Unlock' : 'Lock'}</span>
-                      <span style={{ whiteSpace: 'nowrap' }}>comments</span>
-                    </span>
-                  </button>
-                </form>
+                <LockPostButton action={`/api/forum/${safeThreadId}/lock`} initialLocked={safeThreadIsLocked} />
               ) : null}
             </PostActionMenu>
           ) : null

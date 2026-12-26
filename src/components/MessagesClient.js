@@ -834,16 +834,18 @@ export default function MessagesClient({ user, isAdmin }) {
                       setMobileView('list');
                       setSelectedId(null);
                     }}
-                    className="messages-action-btn"
+                    className="messages-action-btn messages-back-btn"
                     aria-label="Back to inbox"
+                    title="Back to inbox"
                   >
-                    ← Inbox
+                    <span aria-hidden="true">←</span>
+                    <span className="messages-back-btn__label">Inbox</span>
                   </button>
                 )}
                 <MemberAvatar
                   avatarKey={directOther?.avatar_key}
                   avatarUrl={directOther?.avatarUrl}
-                  size={36}
+                  size={isMobile ? 30 : 36}
                   alt={conversation.display_name || 'Conversation'}
                   isGroup={conversation.type === 'group'}
                 />
@@ -1024,7 +1026,7 @@ export default function MessagesClient({ user, isAdmin }) {
                   disabled={sending || !replyBody.trim()}
                   className="messages-send-btn"
                 >
-                  {sending ? 'Sending...' : 'Send'}
+                  {sending ? 'Sending…' : 'Send'}
                 </button>
               </div>
             </form>

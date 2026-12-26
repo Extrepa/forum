@@ -10,7 +10,7 @@ const SORT_OPTIONS = [
   { id: 'top', label: 'Top', desc: 'Most liked & discussed' },
 ];
 
-export default function FeedSortMenu({ sortMode = 'recent', basePath = '/feed', label = 'Sort' }) {
+export default function FeedSortMenu({ sortMode = 'recent', basePath = '/feed', limitParam = null, label = 'Sort' }) {
   const [open, setOpen] = useState(false);
   const [coords, setCoords] = useState(null);
   const triggerRef = useRef(null);
@@ -18,8 +18,15 @@ export default function FeedSortMenu({ sortMode = 'recent', basePath = '/feed', 
 
   const active = SORT_OPTIONS.find((opt) => opt.id === sortMode) || SORT_OPTIONS[0];
   const buildHref = (id) => {
-    const sep = basePath.includes('?') ? '&' : '?';
-    return `${basePath}${sep}sort=${encodeURIComponent(id)}`;
+    const [pathOnly, existingQs] = String(basePath).split('?');
+    const params = new URLSearchParams(existingQs || '');
+    params.set('sort', id);
+    if (limitParam && limitParam !== '20') {
+      params.set('limit', String(limitParam));
+    } else if (limitParam === '20') {
+      params.delete('limit');
+    }
+    return `${pathOnly}?${params.toString()}`;
   };
 
   const updateCoords = () => {

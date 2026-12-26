@@ -2,7 +2,6 @@
 
 import AvatarImage from './AvatarImage';
 import ErrlFaceSvg from './ErrlFaceSvg';
-import Username from './Username';
 import { USERNAME_COLOR_PALETTE } from '../lib/usernameColor';
 
 // Presentational controls for the Account "Theme & UI Studio" / "Errl Boombox"
@@ -181,15 +180,7 @@ export function AvatarFramePicker({
                 {option.label}
                 {option.value === defaultValue ? <DefaultDot /> : null}
               </strong>
-              {username ? (
-                <span className="errl-avatar-opt__user">
-                  <Username
-                    name={username}
-                    colorIndex={usernameColorIndex}
-                    href={false}
-                  />
-                </span>
-              ) : null}
+              <span className="errl-avatar-opt__sub">{option.sublabel}</span>
             </span>
           </button>
         ))}
