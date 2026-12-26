@@ -45,7 +45,7 @@ All role badges, pills, headers, popovers, and role pickers pull display labels 
 | `GET/POST /api/auth/ui-prefs` | Sync UI/theme preferences (`errl_ui_prefs_v1`) |
 | `GET /api/public/pulse` | Live Forum activity pulse displayed on Portal pages |
 | `GET/POST /api/account/portal-state` | D1 backup/restore of Errl Phone state (`0080_portal_state.sql`) |
-| `GET/POST/DELETE /api/portal/presets` | Saved Portal scene presets in D1 (`0084_portal_presets.sql`) |
+| `GET/POST/DELETE /api/portal/presets` | Saved Portal scene presets in D1 (`0084_portal_presets.sql`), plus admin-only Global Site Default (`kind: 'site_default'`, slug `__site_default__`, 32 KB cap, returned as `siteDefault` on `GET`) |
 | `POST /api/account/avatar` | Two-way Errl Designer ↔ Forum Avatar SVG sync |
 
 See also: [PROJECT_STATUS.md](../PROJECT_STATUS.md), [FORUM_MAP.md](../FORUM_MAP.md).

@@ -36,7 +36,7 @@ API route groups live under `src/app/api/`: `account`, `admin`, `auth`, `claim`,
 ## Cross-site contracts with `errl.wtf`
 
 1. **Auth, session & CORS:** `src/lib/session.js`, `src/lib/auth.js`, `src/lib/cors.js`, `/api/auth/me`, `/api/auth/ui-prefs`, `/api/public/pulse`.
-2. **Portal state & presets sync:** `/api/account/portal-state` (`0080`), `/api/portal/presets` (`0084`).
+2. **Portal state & presets sync:** `/api/account/portal-state` (`0080`), `/api/portal/presets` (`0084` — supports `kind: 'site_default'` / slug `__site_default__`, 32 KB payload cap, admin-only publish/clear, returned as `siteDefault` on `GET`; no new SQL migration needed).
 3. **Mood themes & backdrop parity:** `src/lib/moodThemes.js`, `src/components/PortalBackdrop.js` (reads `errl_fx_v1` cookie when Forum-isolated `errl_forum_backdrop_fx_v1` is unset).
 4. **Two-way Avatar ↔ Errl sync:** `src/components/AvatarCustomizer.js`, `src/components/ErrlFaceSvg.js`, `/api/account/avatar`.
 5. **Border FX parity:** `src/components/ForumBorderFxHost.js`, `src/components/CompactFxControls.js`, `src/lib/fxIntensityPresets.js`.
