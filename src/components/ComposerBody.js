@@ -495,14 +495,16 @@ export default function ComposerBody({
           />
         ) : null}
         {headerExtra && mode === 'write' ? headerExtra : null}
-        <button
-          type="button"
-          className="composer-mini-pill"
-          onClick={handleManualSaveDraft}
-          title="Save a local draft of this post so you can come back to it later"
-        >
-          {draftStatus || 'Save draft'}
-        </button>
+        {mode !== 'write' ? (
+          <button
+            type="button"
+            className="composer-mini-pill"
+            onClick={handleManualSaveDraft}
+            title="Save a local draft of this post so you can come back to it later"
+          >
+            {draftStatus || 'Save draft'}
+          </button>
+        ) : null}
       </div>
 
       {mode === 'write' ? (
