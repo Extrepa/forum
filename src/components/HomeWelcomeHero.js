@@ -6,6 +6,7 @@ import AvatarImage from './AvatarImage';
 import ErrlFaceSvg from './ErrlFaceSvg';
 import Username from './Username';
 import GlobalNewPostButton from './GlobalNewPostButton';
+import FormattedDate from './FormattedDate';
 
 const GREETING_VARIANTS = [
   'Welcome back,',
@@ -458,7 +459,7 @@ export default function HomeWelcomeHero({
           </>
         ) : null}
         <span aria-hidden="true">·</span>
-        <span>{post.timeAgo}</span>
+        <FormattedDate timestamp={post.createdAt} mode="relative" relativeText={post.timeAgo} />
       </div>
     );
   };

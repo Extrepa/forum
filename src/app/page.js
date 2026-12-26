@@ -11,6 +11,7 @@ import HomeSectionsList from '../components/HomeSectionsList';
 import HomeWelcomeHero from '../components/HomeWelcomeHero';
 import Username from '../components/Username';
 import { selectHomeLatestPosts } from '../lib/homeLatestPosts';
+import FormattedDate from '../components/FormattedDate';
 
 export const dynamic = 'force-dynamic';
 
@@ -1453,7 +1454,7 @@ export default async function HomePage({ searchParams }) {
                         name={guestPreview.activeUsers[0].username}
                         preferredColorIndex={guestPreview.activeUsers[0].preferred_username_color_index ?? null}
                       />{' '}
-                      active {formatTimeAgo(guestPreview.activeUsers[0].last_seen)}
+                      active <FormattedDate timestamp={guestPreview.activeUsers[0].last_seen} mode="relative" />
                     </span>
                   </div>
                 ) : null}
@@ -1515,7 +1516,7 @@ export default async function HomePage({ searchParams }) {
                       <span className="guest-pulse-title">{item.title}</span>
                     </div>
                     <div className="muted guest-pulse-meta">
-                      by <Username name={item.author} preferredColorIndex={item.authorColorPreference} /> · {formatTimeAgo(item.createdAt)}
+                      by <Username name={item.author} preferredColorIndex={item.authorColorPreference} /> · <FormattedDate timestamp={item.createdAt} mode="relative" />
                     </div>
                   </Link>
                 ))}

@@ -14,6 +14,7 @@ Jump directly to the exact page, component, API, and helper files for any Forum 
 | **Backdrop & Rising Bubbles** | `src/components/PortalBackdrop.js` | `src/lib/backdropFxPrefs.js`, `src/lib/moodThemes.js` |
 | **Border FX & Header Bubble Snake** | `src/components/ForumBorderFxHost.js`, `src/components/CompactFxControls.js` | `src/lib/fxIntensityPresets.js` |
 | **Errl Boombox** | `src/components/boombox/*` | `src/components/boombox/storage.js` |
+| **Shared Dates & Formatting** | `src/components/FormattedDate.js`, `src/components/PostHeader.js`, `src/components/PostMetaBar.js` | `src/lib/dates.js` (responsive full-text `<time>` ladder + relative hover tooltips) |
 
 ---
 
@@ -21,7 +22,7 @@ Jump directly to the exact page, component, API, and helper files for any Forum 
 
 | Surface | Routes (`src/app/...`) | Key Components / Lib |
 |---------|------------------------|----------------------|
-| **Home & Welcome Hero** | `src/app/page.js` | `HomeWelcomeHero.js`, `HomeSectionCard.js`, `HomeSectionsList.js`, `HomeRecentFeed.js`, `HomeStats.js`, `src/lib/homeLatestPosts.js` |
+| **Home & Welcome Hero** | `src/app/page.js` | `HomeWelcomeHero.js` (swipeable Welcome/Stats carousel + inline Mood/Status editor), Latest Posts mini-feed (`src/lib/homeLatestPosts.js`), `HomeSectionCard.js`, `HomeSectionsList.js`, `HomeRecentFeed.js`, `HomeStats.js` |
 | **Feed & Search** | `src/app/feed/page.js`, `src/app/search/page.js` | `FeedSortMenu.js`, `Pagination.js`, `src/app/api/search/route.js` |
 | **Core Rooms** | `announcements/`, `timeline/`, `forum/`, `lobby/`, `events/`, `music/`, `projects/`, `devlog/` | `GenericPostForm.js`, `PostForm.js`, `ProjectForm.js`, `DevLogForm.js`, `MusicPostForm.js`, `EventRSVP.js`, `ThreadedCommentsSection.js` |
 | **Culture & Niche Rooms** | `art/`, `nostalgia/`, `art-nostalgia/`, `lore/`, `memories/`, `lore-memories/`, `bugs/`, `rant/`, `bugs-rant/`, `shitposts/`, `nomads/` | `NomadContentComposer.js`, `src/lib/contentTypes.js`, `src/lib/visibility.js` |

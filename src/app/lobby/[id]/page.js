@@ -4,7 +4,7 @@ import EditPostModal from '../../../components/EditPostModal';
 import { getDb } from '../../../lib/db';
 import { renderMarkdown } from '../../../lib/markdown';
 import { getSessionUser } from '../../../lib/auth';
-import { formatDateTimeShort } from '../../../lib/dates';
+import FormattedDate from '../../../components/FormattedDate';
 import PageTopRow from '../../../components/PageTopRow';
 import PostActionMenu from '../../../components/PostActionMenu';
 import Username from '../../../components/Username';
@@ -668,7 +668,6 @@ export default async function LobbyThreadPage({ params, searchParams }) {
       }
       
       const replyLink = `/lobby/${safeThreadId}?replyTo=${encodeURIComponent(r.id)}#reply-form`;
-      const formattedDate = r.created_at ? formatDateTimeShort(r.created_at) : '';
       
       return (
         <div
@@ -681,7 +680,7 @@ export default async function LobbyThreadPage({ params, searchParams }) {
             <span className="reply-meta-inline">
               <Username name={r.author_name} colorIndex={colorIndex} preferredColorIndex={preferredColor} />
               {' · '}
-              <span suppressHydrationWarning>{formattedDate}</span>
+              {r.created_at ? <FormattedDate timestamp={r.created_at} /> : ''}
             </span>
             <div className="reply-actions-inline">
               <ReplyButton

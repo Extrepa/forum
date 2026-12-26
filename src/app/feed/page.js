@@ -6,7 +6,8 @@ import Link from 'next/link';
 import PostMetaBar from '../../components/PostMetaBar';
 import FeedSortMenu from '../../components/FeedSortMenu';
 import { redirect } from 'next/navigation';
-import { formatEventDate, formatEventTime, isEventUpcoming, formatRelativeEventDate, formatDateTimeShort, getEventDayCompletionTimestamp } from '../../lib/dates';
+import { isEventUpcoming, formatRelativeEventDate, getEventDayCompletionTimestamp } from '../../lib/dates';
+import FormattedDate from '../../components/FormattedDate';
 import Username from '../../components/Username';
 
 export const dynamic = 'force-dynamic';
@@ -612,7 +613,7 @@ export default async function FeedPage({ searchParams }) {
                       const byUser = (
                         <span className="post-meta-by-block muted" style={{ fontSize: '12px' }}>
                           by <Username name={item.author} colorIndex={authorColorIndex} preferredColorIndex={authorPreferredColor} />
-                          {item.createdAt ? <> at <span className="post-meta-inline-date" suppressHydrationWarning>{formatDateTimeShort(item.createdAt)}</span></> : null}
+                          {item.createdAt ? <> on <FormattedDate timestamp={item.createdAt} className="post-meta-inline-date" /></> : null}
                         </span>
                       );
                       const eventInfo = (
@@ -625,7 +626,7 @@ export default async function FeedPage({ searchParams }) {
                           </svg>
                           {hasPassed ? (
                             <>
-                              {formatEventDate(item.startsAt)} {formatEventTime(item.startsAt)} (Event happened)
+                              <FormattedDate timestamp={item.startsAt} mode="event" /> (Event happened)
                               {item.attendeeCount > 0 && (
                                 <>
                                   <span className="event-details-sep">{' \u00B7 '}</span>
@@ -637,7 +638,7 @@ export default async function FeedPage({ searchParams }) {
                             </>
                           ) : (
                             <>
-                              Starts {formatEventDate(item.startsAt)} {formatEventTime(item.startsAt)}
+                              Starts <FormattedDate timestamp={item.startsAt} mode="event" />
                               {isEventUpcoming(item.startsAt) ? ` (${formatRelativeEventDate(item.startsAt)})` : null}
                               {item.attendeeCount > 0 && (
                                 <>

@@ -3,7 +3,7 @@ import Image from 'next/image';
 import { redirect } from 'next/navigation';
 import { getDb } from '../../../lib/db';
 import { renderMarkdown } from '../../../lib/markdown';
-import { formatDateTimeShort } from '../../../lib/dates';
+import FormattedDate from '../../../components/FormattedDate';
 import { isAdminUser } from '../../../lib/admin';
 import { getSessionUser } from '../../../lib/auth';
 import PageTopRow from '../../../components/PageTopRow';
@@ -332,7 +332,6 @@ export default async function DevLogDetailPage({ params, searchParams }) {
                 ? Number(c.author_color_preference)
                 : null,
             created_at: c.created_at != null ? Number(c.created_at) : 0,
-            formattedDate: c.created_at ? formatDateTimeShort(c.created_at) : '',
             reply_to_id: c.reply_to_id ? String(c.reply_to_id) : null,
           };
         })
@@ -546,7 +545,7 @@ export default async function DevLogDetailPage({ params, searchParams }) {
                       <span className="reply-meta-inline">
                         <Username name={c.author_name} colorIndex={colorIndex} preferredColorIndex={preferredColor} />
                         {' · '}
-                        <span suppressHydrationWarning>{c.formattedDate || ''}</span>
+                        {c.created_at ? <FormattedDate timestamp={c.created_at} /> : ''}
                       </span>
                       <div className="reply-actions-inline">
                         <ReplyButton

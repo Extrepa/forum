@@ -1,88 +1,178 @@
 export const FORUM_TIME_ZONE = 'America/Los_Angeles';
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
 
+function parseTimestamp(timestamp) {
+  if (timestamp == null || timestamp === '' || timestamp === false) {
+    return null;
+  }
+  if (timestamp instanceof Date) {
+    return Number.isNaN(timestamp.getTime()) ? null : timestamp;
+  }
+  if (typeof timestamp === 'number') {
+    if (!Number.isFinite(timestamp) || timestamp <= 0) {
+      return null;
+    }
+    return new Date(timestamp);
+  }
+  if (typeof timestamp === 'string') {
+    const trimmed = timestamp.trim();
+    if (!trimmed) return null;
+    if (/^\d+$/.test(trimmed)) {
+      const num = Number(trimmed);
+      if (!Number.isFinite(num) || num <= 0) return null;
+      return new Date(num);
+    }
+    const parsed = new Date(trimmed);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+  return null;
+}
+
+function formatTimeInZone(date) {
+  return date.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+    timeZone: FORUM_TIME_ZONE,
+  });
+}
+
+function isSameYearInZone(dateA, dateB) {
+  const partsA = getDateTimePartsInTimeZone(dateA.getTime(), FORUM_TIME_ZONE);
+  const partsB = getDateTimePartsInTimeZone(dateB.getTime(), FORUM_TIME_ZONE);
+  return Boolean(partsA && partsB && partsA.year === partsB.year);
+}
+
 /**
- * Format a timestamp to a localized date/time string
- * Uses the user's browser timezone when rendered client-side,
- * or formats in a standard way for server-side rendering
+ * Convert a timestamp to an ISO-8601 string for <time dateTime="...">.
+ */
+export function toIsoDateTime(timestamp) {
+  const date = parseTimestamp(timestamp);
+  return date ? date.toISOString() : undefined;
+}
+
+/**
+ * Format a timestamp to full date/time text in forum timezone.
+ * e.g. "December 25, 2026 at 3:56 PM"
  */
 export function formatDateTime(timestamp) {
-  // Handle null, undefined, or falsy values
-  if (!timestamp) {
+  const date = parseTimestamp(timestamp);
+  if (!date) {
     return 'Unknown';
   }
-  
-  const date = new Date(timestamp);
-  
-  // Check if date is invalid
-  if (isNaN(date.getTime())) {
-    return 'Unknown';
-  }
-  
-  // Format with locale and timezone options
-  // This will use the server's locale, but we format it in a way that's clear
-  return date.toLocaleString('en-US', {
-    month: 'numeric',
+  const dateStr = date.toLocaleDateString('en-US', {
+    month: 'long',
     day: 'numeric',
     year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-    timeZone: FORUM_TIME_ZONE
+    timeZone: FORUM_TIME_ZONE,
   });
+  return `${dateStr} at ${formatTimeInZone(date)}`;
 }
 
 /**
- * Short date/time for compact UIs (feed, meta). Avoids locale odd characters.
- * e.g. "2/15 9:02 PM" or "2/15/26 9:02 PM" when year differs.
+ * Compact date/time for tablet/medium viewports.
+ * e.g. "Dec 25, 2026, 3:56 PM"
+ */
+export function formatDateTimeCompact(timestamp) {
+  const date = parseTimestamp(timestamp);
+  if (!date) {
+    return 'Unknown';
+  }
+  const dateStr = date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: FORUM_TIME_ZONE,
+  });
+  return `${dateStr}, ${formatTimeInZone(date)}`;
+}
+
+/**
+ * Short date/time for mobile/narrow viewports.
+ * e.g. "Dec 25, 3:56 PM" or "Dec 25, 2025, 3:56 PM" when year differs.
  */
 export function formatDateTimeShort(timestamp) {
-  if (!timestamp) {
+  const date = parseTimestamp(timestamp);
+  if (!date) {
     return 'Unknown';
   }
-  const date = new Date(timestamp);
-  if (isNaN(date.getTime())) {
-    return 'Unknown';
-  }
-  const now = new Date();
-  const sameYear = date.getFullYear() === now.getFullYear();
+  const sameYear = isSameYearInZone(date, new Date());
   const dateStr = date.toLocaleDateString('en-US', {
-    month: 'numeric',
+    month: 'short',
     day: 'numeric',
-    year: sameYear ? undefined : '2-digit',
-    timeZone: FORUM_TIME_ZONE
+    year: sameYear ? undefined : 'numeric',
+    timeZone: FORUM_TIME_ZONE,
   });
-  const timeStr = date.toLocaleTimeString('en-US', {
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-    timeZone: FORUM_TIME_ZONE
-  });
-  return `${dateStr} ${timeStr}`;
+  return `${dateStr}, ${formatTimeInZone(date)}`;
 }
 
 /**
- * Format a timestamp to a date-only string (no time)
+ * Format a timestamp to a full date-only string (no time).
+ * e.g. "December 25, 2026"
  */
 export function formatDate(timestamp) {
-  // Handle null, undefined, or falsy values
-  if (!timestamp) {
+  const date = parseTimestamp(timestamp);
+  if (!date) {
     return 'Unknown';
   }
-  
-  const date = new Date(timestamp);
-  
-  // Check if date is invalid
-  if (isNaN(date.getTime())) {
-    return 'Unknown';
-  }
-  
-  // Format date only (no time)
   return date.toLocaleDateString('en-US', {
-    month: 'numeric',
+    month: 'long',
     day: 'numeric',
     year: 'numeric',
-    timeZone: FORUM_TIME_ZONE
+    timeZone: FORUM_TIME_ZONE,
+  });
+}
+
+/**
+ * Format a timestamp to a compact date-only string (no time).
+ * e.g. "Dec 25, 2026"
+ */
+export function formatDateCompact(timestamp) {
+  const date = parseTimestamp(timestamp);
+  if (!date) {
+    return 'Unknown';
+  }
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: FORUM_TIME_ZONE,
+  });
+}
+
+/**
+ * Format a timestamp to a short date-only string (omits year when current year).
+ * e.g. "Dec 25" or "Dec 25, 2025"
+ */
+export function formatDateShort(timestamp) {
+  const date = parseTimestamp(timestamp);
+  if (!date) {
+    return 'Unknown';
+  }
+  const sameYear = isSameYearInZone(date, new Date());
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: sameYear ? undefined : 'numeric',
+    timeZone: FORUM_TIME_ZONE,
+  });
+}
+
+/**
+ * Format a timestamp to full month/day (omits year when current year).
+ * e.g. "December 25" or "December 25, 2027"
+ */
+export function formatEventDateFull(timestamp) {
+  const date = parseTimestamp(timestamp);
+  if (!date) {
+    return 'Unknown';
+  }
+  const sameYear = isSameYearInZone(date, new Date());
+  return date.toLocaleDateString('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: sameYear ? undefined : 'numeric',
+    timeZone: FORUM_TIME_ZONE,
   });
 }
 
@@ -123,16 +213,14 @@ export function isEventUpcoming(timestamp) {
 }
 
 /**
- * Format event date with better formatting
+ * Format event date with better formatting (full month fallback)
  */
 export function formatEventDate(timestamp) {
-  const date = new Date(timestamp);
-  if (isNaN(date.getTime())) {
+  const date = parseTimestamp(timestamp);
+  if (!date) {
     return 'Unknown';
   }
   const nowTs = Date.now();
-  const eventParts = getDateTimePartsInTimeZone(date.getTime(), FORUM_TIME_ZONE);
-  const nowParts = getDateTimePartsInTimeZone(nowTs, FORUM_TIME_ZONE);
   const eventDay = getDayIndexInTimeZone(date.getTime(), FORUM_TIME_ZONE);
   const todayDay = getDayIndexInTimeZone(nowTs, FORUM_TIME_ZONE);
   const diffDays = eventDay === null || todayDay === null ? null : eventDay - todayDay;
@@ -145,12 +233,31 @@ export function formatEventDate(timestamp) {
     if (diffDays < 0 && diffDays >= -7) return `${Math.abs(diffDays)} ${Math.abs(diffDays) === 1 ? 'day' : 'days'} ago`;
   }
 
-  return date.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: eventParts?.year !== nowParts?.year ? 'numeric' : undefined,
-    timeZone: FORUM_TIME_ZONE
-  });
+  return formatEventDateFull(date);
+}
+
+/**
+ * Format compact event date (Today/Tomorrow/Yesterday/relative ±7d, else "Dec 25" / "Dec 25, 2027")
+ */
+export function formatEventDateShort(timestamp) {
+  const date = parseTimestamp(timestamp);
+  if (!date) {
+    return 'Unknown';
+  }
+  const nowTs = Date.now();
+  const eventDay = getDayIndexInTimeZone(date.getTime(), FORUM_TIME_ZONE);
+  const todayDay = getDayIndexInTimeZone(nowTs, FORUM_TIME_ZONE);
+  const diffDays = eventDay === null || todayDay === null ? null : eventDay - todayDay;
+
+  if (diffDays !== null) {
+    if (diffDays === 0) return 'Today';
+    if (diffDays === 1) return 'Tomorrow';
+    if (diffDays === -1) return 'Yesterday';
+    if (diffDays > 0 && diffDays <= 7) return `In ${diffDays} ${diffDays === 1 ? 'day' : 'days'}`;
+    if (diffDays < 0 && diffDays >= -7) return `${Math.abs(diffDays)} ${Math.abs(diffDays) === 1 ? 'day' : 'days'} ago`;
+  }
+
+  return formatDateShort(date);
 }
 
 /**

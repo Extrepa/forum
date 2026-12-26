@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Username from '../../components/Username';
 import { getUsernameColorIndex } from '../../lib/usernameColor';
-import { formatDateTime } from '../../lib/dates';
+import FormattedDate from '../../components/FormattedDate';
 
 const FILTER_BUCKETS = [
   { key: 'all', label: 'All' },
@@ -222,7 +222,7 @@ export default function SearchClient({ query: initialQuery, results }) {
                         />
                       </span>
                       <span>
-                        <span suppressHydrationWarning>{formatDateTime(result.created_at)}</span>
+                        <FormattedDate timestamp={result.created_at} />
                         {result.reply_count !== undefined &&
                           ` · ${result.reply_count} ${result.reply_count === 1 ? 'reply' : 'replies'}`}
                         {result.status && (

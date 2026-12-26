@@ -11,7 +11,8 @@ import HidePostButton from '../../../components/HidePostButton';
 import PinPostButton from '../../../components/PinPostButton';
 import PostForm from '../../../components/PostForm';
 import { assignUniqueColorsForPage } from '../../../lib/usernameColor';
-import { formatEventDateLarge, formatEventTime, formatRelativeEventDate, getEventDayCompletionTimestamp } from '../../../lib/dates';
+import { formatEventTime, formatRelativeEventDate, getEventDayCompletionTimestamp } from '../../../lib/dates';
+import FormattedDate from '../../../components/FormattedDate';
 import LikeButton from '../../../components/LikeButton';
 import EventCommentsSection from '../../../components/EventCommentsSection';
 import EventEngagementSection from '../../../components/EventEngagementSection';
@@ -547,7 +548,7 @@ export default async function EventDetailPage({ params, searchParams }) {
               <>
                 Event happened{attendanceReopened ? ' · Attendance reopened by admin' : ''}
                 {' · '}
-                {formatEventDateLarge(event.starts_at)} {formatEventTime(event.starts_at)}
+                <FormattedDate timestamp={event.starts_at} mode="event" />
                 {event.ends_at ? (
                   <span style={{ fontSize: '15px', fontWeight: 'normal', marginLeft: '8px' }}>
                     - {formatEventTime(event.ends_at)}
@@ -556,7 +557,7 @@ export default async function EventDetailPage({ params, searchParams }) {
               </>
             ) : (
               <>
-                {formatEventDateLarge(event.starts_at)} {formatEventTime(event.starts_at)}
+                <FormattedDate timestamp={event.starts_at} mode="event" />
                 {event.ends_at ? (
                   <span style={{ fontSize: '15px', fontWeight: 'normal', marginLeft: '8px' }}>
                     - {formatEventTime(event.ends_at)}

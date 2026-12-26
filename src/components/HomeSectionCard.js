@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Username from './Username';
 import { getUsernameColorIndex } from '../lib/usernameColor';
+import FormattedDate from './FormattedDate';
 
 export default function HomeSectionCard({
   title,
@@ -117,7 +118,7 @@ export default function HomeSectionCard({
                 {recentItems.slice(0, 3).map((item, idx) => (
                   <li key={`${item.href}-${idx}`} className="home-section-card__recent-item">
                     <Link href={item.href} prefetch={false} className="home-section-card__recent-link" suppressHydrationWarning>
-                      {renderActivityDescription(item)} · <span suppressHydrationWarning>{item.timeAgo || 'just now'}</span>
+                      {renderActivityDescription(item)} · <FormattedDate timestamp={item.createdAt} mode="relative" relativeText={item.timeAgo || 'just now'} />
                     </Link>
                   </li>
                 ))}
@@ -207,7 +208,7 @@ export default function HomeSectionCard({
             {recentItems.map((item, idx) => (
               <li key={`${item.href}-${idx}`} className="home-section-card__recent-item">
                 <Link href={item.href} prefetch={false} className="home-section-card__recent-link" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} suppressHydrationWarning>
-                  {renderActivityDescription(item)} · <span suppressHydrationWarning>{item.timeAgo || 'just now'}</span>
+                  {renderActivityDescription(item)} · <FormattedDate timestamp={item.createdAt} mode="relative" relativeText={item.timeAgo || 'just now'} />
                 </Link>
               </li>
             ))}

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import Username from './Username';
 import { getUsernameColorIndex } from '../lib/usernameColor';
+import FormattedDate from './FormattedDate';
 
 export default function HomeRecentFeed({ recentPosts, usernameColorMap, preferredColors }) {
   if (!recentPosts || recentPosts.length === 0) {
@@ -56,7 +57,7 @@ export default function HomeRecentFeed({ recentPosts, usernameColorMap, preferre
                 )}
               </div>
               <div className="list-meta" style={{ fontSize: '12px', display: 'flex', gap: '8px', alignItems: 'center' }}>
-                <span suppressHydrationWarning>{activity.timeAgo || 'just now'}</span>
+                <FormattedDate timestamp={activity.createdAt || activity.created_at} mode="relative" relativeText={activity.timeAgo || 'just now'} />
                 {activity.section && (
                   <>
                     <span>·</span>

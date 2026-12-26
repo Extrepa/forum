@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { postTypeLabel, postTypePath, contentTypeLabel, contentTypeViewPath } from '../lib/contentTypes';
 import { getUsernameColorIndex } from '../lib/usernameColor';
+import FormattedDate from './FormattedDate';
 
 function renderLabelWithColoredActor(label, actorUsername) {
   if (!actorUsername || !label || !label.includes(actorUsername)) return label;
@@ -22,20 +23,6 @@ function renderLabelWithColoredActor(label, actorUsername) {
     </>
   );
 }
-function formatTimeAgo(timestamp) {
-  const now = Date.now();
-  const diff = Math.max(0, now - Number(timestamp || 0));
-  const seconds = Math.floor(diff / 1000);
-  const minutes = Math.floor(seconds / 60);
-  const hours = Math.floor(minutes / 60);
-  const days = Math.floor(hours / 24);
-
-  if (days > 0) return `${days} ${days === 1 ? 'day' : 'days'} ago`;
-  if (hours > 0) return `${hours} ${hours === 1 ? 'hour' : 'hours'} ago`;
-  if (minutes > 0) return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'} ago`;
-  return 'just now';
-}
-
 function TrashIcon({ size = 10 }) {
   return (
     <svg
@@ -517,8 +504,8 @@ export default function NotificationsMenu({
                         {renderLabelWithColoredActor(label, n.actor_username)}
                       </span>
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-                        <span style={{ whiteSpace: 'nowrap', fontSize: '11px', color: 'var(--muted)', fontWeight: 500, background: 'transparent', border: 'none', padding: 0, margin: 0, borderRadius: 0, boxShadow: 'none', pointerEvents: 'none' }} suppressHydrationWarning>
-                          {formatTimeAgo(n.created_at)}
+                        <span style={{ whiteSpace: 'nowrap', fontSize: '11px', color: 'var(--muted)', fontWeight: 500, background: 'transparent', border: 'none', padding: 0, margin: 0, borderRadius: 0, boxShadow: 'none', pointerEvents: 'none' }}>
+                          <FormattedDate timestamp={n.created_at} mode="relative" />
                         </span>
                         <button
                           type="button"
