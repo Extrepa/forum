@@ -121,13 +121,10 @@ export default async function LoreMemoriesPage({ searchParams }) {
 
   return (
     <>
-      <LoreMemoriesClient headerActions={
-          <>
-            <FeedSortMenu sortMode={sortMode} basePath={showHidden ? '/lore-memories?showHidden=1' : '/lore-memories'} />
-            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} /> : null}
-            {user ? (
-
-              <NewPostModalButton label="New Post" title="New Lore or Memory Post" disabled={!canCreate} variant="wide">
+      <LoreMemoriesClient
+        headerActions={
+          user ? (
+            <NewPostModalButton label="New Post" shortLabel="New" title="New Lore or Memory Post" disabled={!canCreate} variant="wide">
               <GenericPostForm
                 action="/api/posts"
                 showNomadVisibilityToggle={canSetNomadVisibility}
@@ -144,10 +141,17 @@ export default async function LoreMemoriesPage({ searchParams }) {
                 showPrivateToggle={false}
               />
             </NewPostModalButton>
-
-            ) : null}
+          ) : null
+        }
+        listControls={
+          <>
+            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} /> : null}
+            <FeedSortMenu sortMode={sortMode} basePath={showHidden ? '/lore-memories?showHidden=1' : '/lore-memories'} />
           </>
-        } posts={posts} notice={notice} />
+        }
+        posts={posts}
+        notice={notice}
+      />
     </>
   );
 }

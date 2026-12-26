@@ -4,11 +4,19 @@ import { getUsernameColorIndex, assignUniqueColorsForPage } from '../../lib/user
 import { useUiPrefs } from '../../components/UiPrefsProvider';
 import { getForumStrings } from '../../lib/forum-texts';
 import PostMetaBar from '../../components/PostMetaBar';
-import SectionNotifyBell from '../../components/SectionNotifyBell';
+import SectionIntroCard from '../../components/SectionIntroCard';
+import SectionListBar, { useSectionListLimit } from '../../components/SectionListBar';
 
-export default function ForumClient({ announcements = [], stickies = [], threads = [], notice, basePath = '/forum' , headerActions}) {
+export default function ForumClient({ announcements = [], stickies = [], threads = [], notice, basePath = '/forum', headerActions, listControls }) {
   const { loreEnabled } = useUiPrefs();
   const strings = getForumStrings({ useLore: loreEnabled });
+  const {
+    limit,
+    setLimit,
+    visibleItems: visibleThreads,
+    totalCount: threadsTotal,
+    shownCount: threadsShown,
+  } = useSectionListLimit(threads, 15);
 
   // Collect all usernames from all thread lists for unique color assignment
   const allUsernames = [
@@ -95,11 +103,12 @@ export default function ForumClient({ announcements = [], stickies = [], threads
     );
   };
 
-  const renderSection = (title, items, showEmpty = true) => {
+  const renderSection = (title, items, showEmpty = true, toolbar = null) => {
     if (items.length === 0 && !showEmpty) return null;
     
     return (
-      <section className="card">
+      <section className="card section-list-card">
+        {toolbar}
         {title ? <h3 className="section-title">{title}</h3> : null}
         {items.length === 0 ? (
           <p className="muted">No threads yet.</p>
@@ -113,27 +122,32 @@ export default function ForumClient({ announcements = [], stickies = [], threads
   };
 
   return (
-    <div className="stack">
-      <section className="card">
-        <div className="section-intro">
-          <div className="section-intro__meta">
-            <div className="section-intro__title-row">
-              <h2 className="section-title section-intro__title">{strings.cards.general.title}</h2>
-              <SectionNotifyBell sectionKeys="lobby_general" label={strings.cards.general.title} />
-            </div>
-            <p className="section-intro__desc">{strings.cards.general.description}</p>
-          </div>
-          {headerActions ? (
-            <div className="section-intro__actions">{headerActions}</div>
-          ) : null}
-        </div>
-      </section>
+    <div className="stack section-page-stack">
+      <SectionIntroCard
+        title={strings.cards.general.title}
+        description={strings.cards.general.description}
+        notifySectionKeys="lobby_general"
+        headerActions={headerActions}
+      />
 
       {notice ? <div className="notice">{notice}</div> : null}
 
       {announcements.length > 0 && renderSection('Announcements', announcements, false)}
       {stickies.length > 0 && renderSection('Pinned Threads', stickies, false)}
-      {renderSection(null, threads, true)}
+      {renderSection(
+        null,
+        visibleThreads,
+        true,
+        <SectionListBar
+          variant="top"
+          label="Threads"
+          shownCount={threadsShown}
+          totalCount={threadsTotal}
+          limit={limit}
+          onLimitChange={setLimit}
+          listControls={listControls}
+        />
+      )}
     </div>
   );
 }

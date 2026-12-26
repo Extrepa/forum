@@ -273,13 +273,10 @@ export default async function LobbyPage({ searchParams }) {
 
   return (
     <>
-      <ForumClient headerActions={
-          <>
-            <FeedSortMenu sortMode={sortMode} basePath={showHidden ? '/lobby?showHidden=1' : '/lobby'} />
-            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} /> : null}
-            {user ? (
-
-              <NewPostModalButton label="New Post" title="New Post" disabled={!canCreate}>
+      <ForumClient
+        headerActions={
+          user ? (
+            <NewPostModalButton label="New Post" shortLabel="New" title="New Post" disabled={!canCreate}>
               <PostForm
                 action="/api/threads"
                 titleLabel="Post title"
@@ -288,15 +285,19 @@ export default async function LobbyPage({ searchParams }) {
                 showImage={true}
               />
             </NewPostModalButton>
-
-            ) : null}
+          ) : null
+        }
+        listControls={
+          <>
+            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} /> : null}
+            <FeedSortMenu sortMode={sortMode} basePath={showHidden ? '/lobby?showHidden=1' : '/lobby'} />
           </>
-        } 
+        }
         announcements={announcements}
         stickies={stickies}
         threads={threads}
-        notice={notice} 
-        basePath="/lobby" 
+        notice={notice}
+        basePath="/lobby"
       />
     </>
   );

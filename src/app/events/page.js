@@ -179,13 +179,10 @@ export default async function EventsPage({ searchParams }) {
 
   return (
     <>
-      <EventsClient headerActions={
-          <>
-            <FeedSortMenu sortMode={sortMode} basePath={showHidden ? '/events?showHidden=1' : '/events'} />
-            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} /> : null}
-            {user ? (
-
-              <NewPostModalButton label="Add Event" title="Add Event" disabled={!canCreate}>
+      <EventsClient
+        headerActions={
+          user ? (
+            <NewPostModalButton label="Add Event" shortLabel="Event" title="Add Event" disabled={!canCreate}>
               <PostForm
                 action="/api/events"
                 showNomadVisibilityToggle={canViewNomads}
@@ -198,10 +195,17 @@ export default async function EventsPage({ searchParams }) {
                 showImage={true}
               />
             </NewPostModalButton>
-
-            ) : null}
+          ) : null
+        }
+        listControls={
+          <>
+            {isAdmin ? <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} /> : null}
+            <FeedSortMenu sortMode={sortMode} basePath={showHidden ? '/events?showHidden=1' : '/events'} />
           </>
-        } events={events} notice={notice} />
+        }
+        events={events}
+        notice={notice}
+      />
     </>
   );
 }

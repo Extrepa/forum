@@ -139,26 +139,33 @@ export default async function AnnouncementsPage({ searchParams }) {
 
   return (
     <>
-      <TimelineClient headerActions={
+      <TimelineClient
+        headerActions={
+          isAdmin ? (
+            <NewPostModalButton label="New Announcement" shortLabel="New" title="Post Announcement" disabled={!canCreate}>
+              <PostForm
+                action="/api/timeline"
+                titleLabel="Title"
+                bodyLabel="Update"
+                buttonLabel="Post Announcement"
+                titleRequired={false}
+                showImage={true}
+              />
+            </NewPostModalButton>
+          ) : null
+        }
+        listControls={
           <>
-            <FeedSortMenu sortMode={sortMode} basePath={showHidden ? '/announcements?showHidden=1' : '/announcements'} />
             {isAdmin ? (
-              <>
-                <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} />
-                <NewPostModalButton label="New Announcement" title="Post Announcement" disabled={!canCreate}>
-                  <PostForm
-                    action="/api/timeline"
-                    titleLabel="Title"
-                    bodyLabel="Update"
-                    buttonLabel="Post Announcement"
-                    titleRequired={false}
-                    showImage={true}
-                  />
-                </NewPostModalButton>
-              </>
+              <ShowHiddenToggleButton showHidden={showHidden} searchParams={resolvedSearchParams} hiddenCount={hiddenCount} />
             ) : null}
+            <FeedSortMenu sortMode={sortMode} basePath={showHidden ? '/announcements?showHidden=1' : '/announcements'} />
           </>
-        } updates={updates} notice={notice} basePath="/announcements" />
+        }
+        updates={updates}
+        notice={notice}
+        basePath="/announcements"
+      />
     </>
   );
 }

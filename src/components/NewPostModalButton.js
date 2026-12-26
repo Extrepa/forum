@@ -6,6 +6,7 @@ import HeaderActionSlot from './HeaderActionSlot';
 
 export default function NewPostModalButton({
   label = 'New Post',
+  shortLabel = 'New',
   title = 'New Post',
   disabled = false,
   variant = 'default',
@@ -41,7 +42,8 @@ export default function NewPostModalButton({
       aria-label={label}
     >
       <span className="global-new-post-btn__plus" aria-hidden="true">+</span>
-      <span className="global-new-post-btn__label">{label}</span>
+      <span className="global-new-post-btn__label global-new-post-btn__label--full">{label}</span>
+      <span className="global-new-post-btn__label global-new-post-btn__label--short">{shortLabel}</span>
     </button>
   );
 

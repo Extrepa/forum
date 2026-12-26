@@ -5,32 +5,42 @@ import { getUsernameColorIndex, assignUniqueColorsForPage } from '../../lib/user
 import { useUiPrefs } from '../../components/UiPrefsProvider';
 import { getForumStrings } from '../../lib/forum-texts';
 import PostMetaBar from '../../components/PostMetaBar';
-import SectionNotifyBell from '../../components/SectionNotifyBell';
+import SectionIntroCard from '../../components/SectionIntroCard';
+import SectionListBar, { useSectionListLimit } from '../../components/SectionListBar';
 import { getSongProviderMeta } from '../../lib/songProviders';
 
-export default function MusicClient({ posts, notice , headerActions}) {
+export default function MusicClient({ posts, notice, headerActions, listControls }) {
   const { loreEnabled } = useUiPrefs();
   const strings = getForumStrings({ useLore: loreEnabled });
+  const restItems = posts.slice(1);
+  const {
+    limit,
+    setLimit,
+    visibleItems: visibleRest,
+    totalCount: restTotal,
+    shownCount: restShown,
+  } = useSectionListLimit(restItems, 10);
 
   return (
-    <div className="stack">
-      <section className="card">
-        <div className="section-intro">
-          <div className="section-intro__meta">
-            <div className="section-intro__title-row">
-              <h2 className="section-title section-intro__title">{strings.cards.music.title}</h2>
-              <SectionNotifyBell sectionKeys="music" label={strings.cards.music.title} />
-            </div>
-            <p className="section-intro__desc">{strings.cards.music.description}</p>
-          </div>
-          {headerActions ? (
-            <div className="section-intro__actions">{headerActions}</div>
-          ) : null}
-        </div>
-      </section>
+    <div className="stack section-page-stack">
+      <SectionIntroCard
+        title={strings.cards.music.title}
+        description={strings.cards.music.description}
+        notifySectionKeys="music"
+        headerActions={headerActions}
+      />
 
-      <section className="card">
+      <section className="card section-list-card">
         {notice ? <div className="notice">{notice}</div> : null}
+        {restItems.length === 0 ? (
+          <SectionListBar
+            variant="top"
+            label={posts.length === 1 ? 'Latest' : 'Posts'}
+            shownCount={posts.length}
+            totalCount={posts.length}
+            listControls={listControls}
+          />
+        ) : null}
         <div className={`list list--tight${posts.length === 1 ? ' list--single-post' : ''}`}>
           {posts.length === 0 ? (
             <p className="muted">{strings.cards.music.empty}</p>
@@ -149,9 +159,16 @@ export default function MusicClient({ posts, notice , headerActions}) {
                   {renderItem(latest, { condensed: false })}
                   {rest.length ? (
                     <>
-                      <div className="list-divider" />
-                      <h3 className="section-title" style={{ marginTop: 0 }}>More</h3>
-                      {rest.map((row) => renderItem(row, { condensed: true }))}
+                      <SectionListBar
+                        variant="more"
+                        label="More"
+                        shownCount={restShown}
+                        totalCount={restTotal}
+                        limit={limit}
+                        onLimitChange={setLimit}
+                        listControls={listControls}
+                      />
+                      {visibleRest.map((row) => renderItem(row, { condensed: true }))}
                     </>
                   ) : null}
                 </>
