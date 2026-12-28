@@ -7839,7 +7839,7 @@ button.ghost:hover,
   .tabs-pill .profile-tab,
   .tabs-pill .account-edit-tab {
     flex: 1 0 auto;
-    padding: 6px 9px;
+    padding: 6px 8px;
     font-size: 11.5px;
     min-width: 0;
     /* Improve iOS/Android horizontal swipe behavior in the scrollable pill. */
@@ -22362,6 +22362,7 @@ main .account-avatar-summary__actions-row button {
 .account-summary-card__btn,
 main .account-summary-card__btn {
   width: auto !important;
+  min-width: 64px !important;
   flex: 0 0 auto !important;
   padding: 6px 12px !important;
   min-height: 30px !important;
@@ -22928,10 +22929,86 @@ main .account-gallery-quick-actions button {
   margin-bottom: 0;
 }
 
+main .tabs-pill .profile-tab,
+main .tabs-pill .account-edit-tab,
+.tabs-pill .profile-tab,
+.tabs-pill .account-edit-tab {
+  width: auto !important;
+  justify-self: auto;
+  flex: 1 0 auto;
+  min-width: 0;
+}
+
 @media (max-width: 400px) {
   .tabs-pill .profile-tab,
   .tabs-pill .account-edit-tab {
-    padding: 6px 7px;
+    padding: 6px 6px;
     font-size: 11px;
   }
+}
+
+/* 1:1 Public Profile Mirror inside Edit Profile Live Preview disclosure */
+.account-profile-preview.account-profile-preview--mirror {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  padding: 18px 14px;
+  min-height: auto;
+}
+
+.account-profile-preview-mirror-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.account-profile-preview-mirror-frame {
+  width: 112px;
+  height: 112px;
+  padding: 3px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+}
+
+.account-profile-preview-mirror-frame img {
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+
+.account-profile-preview-mirror-frame .no-avatar-placeholder {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.account-profile-preview--mirror .profile-status-line {
+  text-align: center;
+  max-width: 100%;
+}
+
+.account-profile-preview-mirror-player {
+  width: 100%;
+  max-width: 360px;
+  margin-top: 4px;
+}
+
+.account-profile-preview--mirror .profile-socials-inline {
+  justify-content: center;
+  margin-top: 2px;
 }

@@ -19,6 +19,7 @@ import ErrlTabSwitcher from '../../components/ErrlTabSwitcher';
 import CreatePostModal from '../../components/CreatePostModal';
 import DeleteConfirmModal from '../../components/DeleteConfirmModal';
 import AccountMediaLibraryModal from '../../components/AccountMediaLibraryModal';
+import ProfileSongPlayer from '../../components/ProfileSongPlayer';
 import { useUiPrefs } from '../../components/UiPrefsProvider';
 import { AvatarFramePicker } from '../../components/CompactFxControls';
 import { clearStylePreview, setStylePreview } from '../../lib/stylePreviewBus';
@@ -381,11 +382,8 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
     }
   };
 
-  const accountMoodDescriptor = stats
-    ? (stats.profileMoodText?.trim() || stats.profileMoodEmoji?.trim() || '')
-    : '';
-  const accountMoodChipStyle = getMoodChipStyle(accountMoodDescriptor);
-  const statsSongProviderLabel = stats ? getProfileSongProviderLabel(stats.profileSongProvider) : '';
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const previewGalleryFetchedRef = useRef(false);
 
   useEffect(() => {
     setProfileShowRole(stats?.profileShowRole ?? true);
@@ -1069,6 +1067,11 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
       }
     } catch (_) {}
   };
+  useEffect(() => {
+    if (!previewOpen || previewGalleryFetchedRef.current || galleryEntries.length > 0) return;
+    previewGalleryFetchedRef.current = true;
+    refreshGalleryEntries();
+  }, [previewOpen, galleryEntries.length]);
   const handleSaveGalleryCaption = async () => {
     if (!galleryModalEntry || galleryCaptionSaving) return;
     setGalleryCaptionSaving(true);
@@ -2333,7 +2336,10 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                 </div>
               </div>
 
-              <details className="account-preview-disclosure">
+              <details
+                className="account-preview-disclosure"
+                onToggle={(e) => setPreviewOpen(e.currentTarget.open)}
+              >
                 <summary className="account-preview-disclosure__summary">
                   <span className="account-preview-disclosure__title">
                     <span className="account-preview-disclosure__chevron" aria-hidden="true">▸</span>
@@ -2345,98 +2351,156 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                   </span>
                 </summary>
                 <div className="account-preview-disclosure__body">
-                  <div
-                    className={`account-profile-preview${coverPreviewEntry ? ' account-profile-preview--with-cover' : ''}`}
-                    data-cover-mode={coverPreviewEntry ? profileCoverMode : undefined}
-                    style={coverPreviewEntry ? { '--profile-cover-image': `url(/api/media/${coverPreviewEntry.image_key})` } : undefined}
-                  >
-                <div className="account-profile-preview-section account-profile-preview-identity">
-                  <div className="account-profile-preview-avatar-container">
-                    {user.avatar_key ? (
-                      <AvatarImage src={getAvatarUrl(user.avatar_key)} alt="" size={96} loading="eager" />
-                    ) : (
-                      <div className="no-avatar-placeholder">No avatar</div>
-                    )}
-                  </div>
-
-                  <div className="account-profile-preview-identity-info">
-                    <Username
-                      name={user.username}
-                      colorIndex={getUsernameColorIndex(user.username, { preferredColorIndex: user.preferred_username_color_index })}
-                      avatarKey={undefined}
-                      href={null}
-                      style={{
-                        fontSize: 'clamp(20px, 4.5vw, 26px)',
-                        fontWeight: '700',
-                        wordBreak: 'normal',
-                        overflowWrap: 'normal',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        minWidth: 0,
-                        maxWidth: '100%',
-                        display: 'inline-flex',
-                        lineHeight: '1.2',
-                        direction: 'ltr',
-                      }}
-                    />
-                    <div className="account-profile-preview-role-label" style={{ color: roleColor }}>
-                      {roleLabel}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="account-profile-preview-section account-profile-preview-status">
-                  {(stats.profileMoodText || stats.profileMoodEmoji) && (
-                    <div className="account-profile-preview-status-row">
-                      <span className="account-profile-preview-status-label">Mood:</span>
-                      <div className="profile-mood-chip" style={accountMoodChipStyle}>
-                        <span>
-                          {stats.profileMoodEmoji}
-                          {stats.profileMoodEmoji ? ' ' : ''}
-                          {stats.profileMoodText}
-                        </span>
-                      </div>
-                    </div>
-                  )}
-                  {stats.profileHeadline && (
-                    <div className="account-profile-preview-status-row">
-                      <span className="account-profile-preview-status-label">Status:</span>
-                      <span className="account-profile-preview-status-text">{stats.profileHeadline}</span>
-                    </div>
-                  )}
-                  {(stats.profileSongUrl || stats.profileSongProvider) && (() => {
-                    const rawProviderKey = String(stats.profileSongProvider || '').toLowerCase().trim();
-                    const providerKey = rawProviderKey === 'youtube-music' ? 'youtube' : rawProviderKey;
-                    const fallbackLabel = statsSongProviderLabel || 'Song';
-                    const fallbackAbbr = fallbackLabel.charAt(0).toUpperCase();
-                    const providerMeta = getSongProviderMeta(providerKey, { label: fallbackLabel, abbr: fallbackAbbr });
-                    const descriptor = getSongDescriptor(stats.profileSongUrl) || providerMeta.label;
-                    const songLink = stats.profileSongUrl?.trim();
-                    const SongPillWrapper = songLink ? 'a' : 'span';
+                  {(() => {
+                    const previewUsername = (isEditingUsername ? newUsername.trim() : '') || user.username;
+                    const previewColorIndex = getUsernameColorIndex(previewUsername, {
+                      preferredColorIndex: isEditingUsername
+                        ? selectedColorIndex
+                        : (user.preferred_username_color_index ?? null),
+                    });
+                    const previewUserColor = USERNAME_COLOR_PALETTE[previewColorIndex] || '#34E1FF';
+                    const previewFrameColor = avatarFrameColorDraft || previewUserColor;
+                    const previewMoodText = profileMoodText;
+                    const previewMoodEmoji = profileMoodEmoji;
+                    const previewMoodDescriptor = previewMoodText?.trim() || previewMoodEmoji?.trim() || '';
+                    const previewMoodChipStyle = getMoodChipStyle(previewMoodDescriptor);
+                    const previewHeadline = profileHeadline;
+                    const previewSongUrl = profileSongUrl?.trim() || '';
+                    const previewSongProvider = (profileSongProvider || detectProviderFromUrl(previewSongUrl) || '').toLowerCase().trim();
+                    const previewSongProviderNormalized = previewSongProvider === 'youtube-music' ? 'youtube' : previewSongProvider;
+                    const previewHasEmbedSong = Boolean(
+                      previewSongUrl && ['soundcloud', 'youtube', 'spotify'].includes(previewSongProviderNormalized)
+                    );
+                    const previewFeaturedLinks = (socialLinks || [])
+                      .filter((l) => l && l.featured && l.platform && l.url)
+                      .slice(0, 5);
                     return (
-                      <div className="account-profile-preview-status-row account-profile-preview-song-row">
-                        <span className="account-profile-preview-status-label">Song:</span>
-                        <SongPillWrapper
-                          href={songLink}
-                          target={songLink ? '_blank' : undefined}
-                          rel={songLink ? 'noopener noreferrer' : undefined}
-                          className="account-profile-preview-song-pill"
+                      <div
+                        className={`account-profile-preview account-profile-preview--mirror${coverPreviewEntry ? ' account-profile-preview--with-cover' : ''}`}
+                        data-cover-mode={coverPreviewEntry ? profileCoverMode : undefined}
+                        style={coverPreviewEntry ? { '--profile-cover-image': `url(/api/media/${coverPreviewEntry.image_key})` } : undefined}
+                      >
+                        <div className="account-profile-preview-mirror-avatar" style={{ '--avatar-frame-color': previewFrameColor }}>
+                          <span className={`account-avatar-summary__frame account-profile-preview-mirror-frame is-${avatarFrameDraft || 'glow'}`}>
+                            {user.avatar_key ? (
+                              <AvatarImage src={getAvatarUrl(user.avatar_key)} alt="" size={112} loading="eager" />
+                            ) : (
+                              <div className="no-avatar-placeholder">No avatar</div>
+                            )}
+                          </span>
+                        </div>
+
+                        <Username
+                          name={previewUsername}
+                          colorIndex={previewColorIndex}
+                          avatarKey={undefined}
+                          href={null}
                           style={{
-                            borderColor: providerMeta.color,
-                            color: '#fff',
-                            '--song-provider-color': providerMeta.color,
+                            fontSize: 'clamp(22px, 5vw, 28px)',
+                            fontWeight: '800',
+                            letterSpacing: '-0.02em',
+                            textShadow: `0 0 25px ${previewUserColor}66, 0 0 10px ${previewUserColor}44`,
+                            maxWidth: '100%',
                           }}
-                        >
-                          <span className="account-profile-preview-song-pill-provider">{providerMeta.label}</span>
-                          <span className="account-profile-preview-song-pill-separator" aria-hidden="true" />
-                          <span className="account-profile-preview-song-pill-text">{descriptor}</span>
-                        </SongPillWrapper>
+                        />
+
+                        {profileShowRole ? (
+                          <div
+                            className="profile-role-label"
+                            style={{
+                              color: roleColor,
+                              textShadow: '0 0 10px currentColor',
+                              fontSize: '13px',
+                              textTransform: 'uppercase',
+                              letterSpacing: '0.1em',
+                              marginTop: '2px',
+                            }}
+                          >
+                            {roleLabel}
+                          </div>
+                        ) : null}
+
+                        {(previewMoodText || previewMoodEmoji) ? (
+                          <div className="profile-mood-chip" style={previewMoodChipStyle}>
+                            {previewMoodEmoji ? <span>{previewMoodEmoji}</span> : null}
+                            <span>{previewMoodText}</span>
+                          </div>
+                        ) : null}
+
+                        {previewHeadline?.trim() ? (
+                          <div className="profile-status-line">{previewHeadline}</div>
+                        ) : null}
+
+                        {previewOpen && previewHasEmbedSong ? (
+                          <div className="account-profile-preview-mirror-player">
+                            <ProfileSongPlayer
+                              provider={previewSongProvider}
+                              songUrl={previewSongUrl}
+                              autoPlay={false}
+                              providerLabel={getProfileSongProviderLabel(previewSongProvider) || 'Song'}
+                              embedStyle="profile_full_height"
+                              showGlow={profileSongProviderGlow}
+                            />
+                          </div>
+                        ) : (previewSongUrl || previewSongProvider) ? (() => {
+                          const fallbackLabel = getProfileSongProviderLabel(previewSongProvider) || 'Song';
+                          const fallbackAbbr = fallbackLabel.charAt(0).toUpperCase();
+                          const providerMeta = getSongProviderMeta(previewSongProviderNormalized, { label: fallbackLabel, abbr: fallbackAbbr });
+                          const descriptor = getSongDescriptor(previewSongUrl) || providerMeta.label;
+                          const SongPillWrapper = previewSongUrl ? 'a' : 'span';
+                          return (
+                            <SongPillWrapper
+                              href={previewSongUrl || undefined}
+                              target={previewSongUrl ? '_blank' : undefined}
+                              rel={previewSongUrl ? 'noopener noreferrer' : undefined}
+                              className="account-profile-preview-song-pill"
+                              style={{
+                                borderColor: providerMeta.color,
+                                color: '#fff',
+                                '--song-provider-color': providerMeta.color,
+                              }}
+                            >
+                              <span className="account-profile-preview-song-pill-provider">{providerMeta.label}</span>
+                              <span className="account-profile-preview-song-pill-separator" aria-hidden="true" />
+                              <span className="account-profile-preview-song-pill-text">{descriptor}</span>
+                            </SongPillWrapper>
+                          );
+                        })() : null}
+
+                        {previewFeaturedLinks.length > 0 ? (
+                          <div className="profile-socials-inline" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
+                            {previewFeaturedLinks.map((link, idx) => {
+                              const un = extractUsername(link.platform, link.url);
+                              const isSoundCloud = link.platform === 'soundcloud';
+                              return (
+                                <a
+                                  key={`${link.platform}-${idx}`}
+                                  href={link.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '6px',
+                                    padding: '4px 8px',
+                                    borderRadius: '6px',
+                                    border: isSoundCloud ? '1px solid rgba(255, 107, 0, 0.3)' : '1px solid rgba(52, 225, 255, 0.3)',
+                                    background: isSoundCloud ? 'rgba(255, 107, 0, 0.05)' : 'rgba(52, 225, 255, 0.05)',
+                                    color: 'var(--accent)',
+                                    textDecoration: 'none',
+                                    fontSize: '12px',
+                                  }}
+                                >
+                                  {getPlatformIcon(link.platform)}
+                                  {un ? <span style={{ color: 'var(--ink)' }}>{un}</span> : null}
+                                </a>
+                              );
+                            })}
+                          </div>
+                        ) : null}
                       </div>
                     );
                   })()}
-                </div>
-                </div>
                 </div>
               </details>
             </div>
