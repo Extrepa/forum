@@ -25,6 +25,14 @@ import { AvatarFramePicker } from '../../components/CompactFxControls';
 import { clearStylePreview, setStylePreview } from '../../lib/stylePreviewBus';
 import { roleColorVar, roleDisplayLabel } from '../../lib/roles';
 
+function getRarityColor(value) {
+  if (value === 0) return 'var(--muted)';
+  if (value < 10) return 'var(--accent)';
+  if (value < 100) return '#00f5a0';
+  if (value < 1000) return '#5b8def';
+  return '#b794f6';
+}
+
 const getProfileSongProviderLabel = (value) => {
   if (!value) return '';
   return getSongProviderMeta(value).label;
@@ -1264,7 +1272,7 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
           display: 'grid',
           gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
           gap: '12px',
-          marginBottom: activeTab === 'profile' ? '4px' : '8px',
+          marginBottom: '10px',
           width: '100%',
           minWidth: 0
         }}
@@ -1326,7 +1334,7 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
               <span className="profile-view-quick-btn__short">View ↗</span>
             </Link>
           </div>
-          <hr style={{ marginTop: 0, marginBottom: '10px', border: 'none', borderTop: '1px solid rgba(255, 255, 255, 0.1)' }} />
+          <hr style={{ marginTop: 0, marginBottom: '12px', border: 'none', borderTop: '1px solid rgba(255, 255, 255, 0.1)' }} />
           <div className="account-profile-flat">
             <ErrlTabSwitcher
               tabs={EDIT_PROFILE_SUB_TABS}
@@ -2501,6 +2509,38 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                       </div>
                     );
                   })()}
+                </div>
+              </details>
+
+              <details
+                className="account-preview-disclosure"
+                open={profileSubTab === 'stats' || undefined}
+              >
+                <summary className="account-preview-disclosure__summary">
+                  <span className="account-preview-disclosure__title">
+                    <span className="account-preview-disclosure__chevron" aria-hidden="true">▸</span>
+                    <span className="account-preview-section-label">Your Stats</span>
+                  </span>
+                  <span className="account-preview-disclosure__hint">
+                    <span className="account-preview-disclosure__hint--closed">Show</span>
+                    <span className="account-preview-disclosure__hint--open">Hide</span>
+                  </span>
+                </summary>
+                <div className="account-preview-disclosure__body account-stats-disclosure__body">
+                  <div className="profile-stats-block profile-stats-block--grid">
+                    <div className="profile-stats-grid">
+                      <span className="profile-stat">
+                        <span className="profile-stat-label">Portal entry</span>
+                        <FormattedDate timestamp={stats.joinDate} mode="joinDate" className="profile-stat-value" />
+                      </span>
+                      <span className="profile-stat"><span className="profile-stat-value" style={{ color: getRarityColor(stats.threadCount ?? 0), fontWeight: '600' }}>{stats.threadCount ?? 0}</span><span className="profile-stat-label">threads started</span></span>
+                      <span className="profile-stat"><span className="profile-stat-value" style={{ color: getRarityColor(stats.replyCount ?? 0), fontWeight: '600' }}>{stats.replyCount ?? 0}</span><span className="profile-stat-label">replies contributed</span></span>
+                      <span className="profile-stat"><span className="profile-stat-value" style={{ color: getRarityColor((stats.threadCount ?? 0) + (stats.replyCount ?? 0)), fontWeight: '600' }}>{(stats.threadCount ?? 0) + (stats.replyCount ?? 0)}</span><span className="profile-stat-label">total contribution</span></span>
+                      <span className="profile-stat"><span className="profile-stat-value" style={{ color: getRarityColor(stats.profileViews ?? 0), fontWeight: '600' }}>{stats.profileViews ?? 0}</span><span className="profile-stat-label">profile visits</span></span>
+                      <span className="profile-stat"><span className="profile-stat-value" style={{ color: getRarityColor(stats.timeSpentMinutes ?? 0), fontWeight: '600' }}>{stats.timeSpentMinutes ?? 0}</span><span className="profile-stat-label">minutes spent on the website</span></span>
+                      <span className="profile-stat"><span className="profile-stat-value" style={{ color: getRarityColor(stats.avatarEditMinutes ?? 0), fontWeight: '600' }}>{stats.avatarEditMinutes ?? 0}</span><span className="profile-stat-label">minutes editing your avatar</span></span>
+                    </div>
+                  </div>
                 </div>
               </details>
             </div>

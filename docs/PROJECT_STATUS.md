@@ -26,6 +26,11 @@ API route groups live under `src/app/api/`: `account`, `admin`, `auth`, `claim`,
 
 ## Recent updates (December 2026)
 
+### `feat/profile-header-spacing-and-stats-12-27` (Dec 27 — merged & deployed)
+
+- **Balanced `Profile Settings` top spacing:** Unified `.account-tabs` `marginBottom` to `10px`, gave `.account-page-title-row` `padding: 10px 2px` with balanced heading scale (`clamp(19px, 4.8vw, 24px)`), and bumped the divider margin to `12px` so the header breathes cleanly like `Account Settings`.
+- **Restored collapsible `Your Stats`:** Added a matching collapsible `Your Stats` `<details>` disclosure directly below `Live Profile Preview` (auto-opens on `?subtab=stats`) showing Portal entry, threads started, replies contributed, total contribution, profile visits, minutes on site, and minutes editing avatar with rarity colors.
+
 ### `fix/tabs-pill-mobile-width-12-27` (Dec 27 — merged & deployed)
 
 - **Mobile tab pill width & `Edit` button fix:** Overrode `@media (max-width: 640px) { main button { width: 100%; } }` on `.tabs-pill .profile-tab` and `.tabs-pill .account-edit-tab` (`width: auto !important; flex: 1 0 auto; min-width: 0;`) so both `Edit profile` and public `/profile/[username]` tab switchers render all 5 tabs on one crisp row; set `.account-summary-card__btn { min-width: 64px !important; }` so `Basics` `Edit` pills stay compact.
