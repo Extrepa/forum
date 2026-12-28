@@ -1052,27 +1052,11 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
       else if (profileSubTab === 'socials') setIsEditingSocials(true);
     }
   }, [profileSubTab, autoEdit]);
-  const renderTabLabel = (tab) => {
-    if (tab.id === 'username') {
-      return (
-        <span className="account-edit-tab-label">
-          User<wbr />name
-        </span>
-      );
-    }
-    if (tab.id === 'mood') {
-      return (
-        <span className="account-edit-tab-label">
-          Mood &<wbr /> Song
-        </span>
-      );
-    }
-    return (
-      <span className="account-edit-tab-label">
-        {tab.label}
-      </span>
-    );
-  };
+  const renderTabLabel = (tab) => (
+    <span className="account-edit-tab-label">
+      {tab.label}
+    </span>
+  );
   const getTabClassName = (tab) => {
     const classes = ['account-edit-tab'];
     if (tab.id === 'username') classes.push('account-edit-tab--username');
@@ -1392,129 +1376,20 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
 
       {activeTab === 'profile' && user && stats && (
         <div style={{ minWidth: 0, maxWidth: '100%' }}>
-          <div className="account-page-title-wrap">
-            <h2 className="section-title">Profile Settings</h2>
+          <div className="account-page-title-row">
+            <h2 className="section-title" style={{ margin: 0 }}>Profile Settings</h2>
+            <Link
+              href={`/profile/${encodeURIComponent(user.username)}`}
+              prefetch={false}
+              className="profile-view-quick-btn"
+              title="View your public profile"
+            >
+              <span className="profile-view-quick-btn__full">View profile ↗</span>
+              <span className="profile-view-quick-btn__short">View ↗</span>
+            </Link>
           </div>
           <hr style={{ marginTop: 0, marginBottom: '10px', border: 'none', borderTop: '1px solid rgba(255, 255, 255, 0.1)' }} />
-          <div className="account-edit-card account-edit-card--tabs-bottom neon-outline-card">
-            {/* Layout: Row 1 = avatar + mini preview + Edit Avatar (right). Row 2 = username + Edit Username (right). Then role, mood, song, headline. */}
-            <div
-              className={`account-profile-preview${coverPreviewEntry ? ' account-profile-preview--with-cover' : ''}`}
-              data-cover-mode={coverPreviewEntry ? profileCoverMode : undefined}
-              style={coverPreviewEntry ? { '--profile-cover-image': `url(/api/media/${coverPreviewEntry.image_key})` } : undefined}
-            >
-              <div className="account-profile-preview-section account-profile-preview-identity">
-                <div className="account-profile-preview-avatar-container">
-                  {user.avatar_key ? (
-                    <AvatarImage src={getAvatarUrl(user.avatar_key)} alt="" size={96} loading="eager" />
-                  ) : (
-                    <div className="no-avatar-placeholder">No avatar</div>
-                  )}
-                </div>
-
-                <div className="account-profile-preview-identity-info">
-                  <Username
-                    name={user.username}
-                    colorIndex={getUsernameColorIndex(user.username, { preferredColorIndex: user.preferred_username_color_index })}
-                    avatarKey={undefined}
-                    href={null}
-                    style={{
-                      fontSize: 'clamp(20px, 4.5vw, 26px)',
-                      fontWeight: '700',
-                      wordBreak: 'normal',
-                      overflowWrap: 'normal',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      minWidth: 0,
-                      maxWidth: '100%',
-                      display: 'inline-flex',
-                      lineHeight: '1.2',
-                      direction: 'ltr',
-                    }}
-                  />
-                  <div className="account-profile-preview-role-label" style={{ color: roleColor }}>
-                    {roleLabel}
-                  </div>
-                </div>
-              </div>
-
-              <div className="account-profile-preview-section account-profile-preview-status">
-                {(stats.profileMoodText || stats.profileMoodEmoji) && (
-                  <div className="account-profile-preview-status-row">
-                    <span className="account-profile-preview-status-label">Mood:</span>
-                    <div className="profile-mood-chip" style={accountMoodChipStyle}>
-                      <span>
-                        {stats.profileMoodEmoji}
-                        {stats.profileMoodEmoji ? ' ' : ''}
-                        {stats.profileMoodText}
-                      </span>
-                    </div>
-                  </div>
-                )}
-                {stats.profileHeadline && (
-                  <div className="account-profile-preview-status-row">
-                    <span className="account-profile-preview-status-label">Status:</span>
-                    <span className="account-profile-preview-status-text">{stats.profileHeadline}</span>
-                  </div>
-                )}
-                {(stats.profileSongUrl || stats.profileSongProvider) && (() => {
-                  const rawProviderKey = String(stats.profileSongProvider || '').toLowerCase().trim();
-                  const providerKey = rawProviderKey === 'youtube-music' ? 'youtube' : rawProviderKey;
-                  const fallbackLabel = statsSongProviderLabel || 'Song';
-                  const fallbackAbbr = fallbackLabel.charAt(0).toUpperCase();
-                  const providerMeta = getSongProviderMeta(providerKey, { label: fallbackLabel, abbr: fallbackAbbr });
-                  const descriptor = getSongDescriptor(stats.profileSongUrl) || providerMeta.label;
-                  const songLink = stats.profileSongUrl?.trim();
-                  const SongPillWrapper = songLink ? 'a' : 'span';
-                  return (
-                    <div className="account-profile-preview-status-row account-profile-preview-song-row">
-                      <span className="account-profile-preview-status-label">Song:</span>
-                      <SongPillWrapper
-                        href={songLink}
-                        target={songLink ? '_blank' : undefined}
-                        rel={songLink ? 'noopener noreferrer' : undefined}
-                        className="account-profile-preview-song-pill"
-                        style={{
-                          borderColor: providerMeta.color,
-                          color: '#fff',
-                          '--song-provider-color': providerMeta.color,
-                        }}
-                      >
-                        <span className="account-profile-preview-song-pill-provider">{providerMeta.label}</span>
-                        <span className="account-profile-preview-song-pill-separator" aria-hidden="true" />
-                        <span className="account-profile-preview-song-pill-text">{descriptor}</span>
-                      </SongPillWrapper>
-                    </div>
-                  );
-                })()}
-              </div>
-            </div>
-
-            <div className="account-default-tab-row">
-              <label htmlFor="account-default-profile-tab" className="account-default-tab-row__label">
-                Default profile tab
-                <span className="account-default-tab-row__hint">Opened first on your public profile</span>
-              </label>
-              <div className="account-default-tab-row__control">
-                <select
-                  id="account-default-profile-tab"
-                  className="errl-studio-select account-default-tab-row__select"
-                  value={defaultProfileTab || 'none'}
-                  disabled={defaultTabSaving}
-                  onChange={(e) => handleDefaultTabChange(e.target.value)}
-                >
-                  <option value="none">Collapsed (none)</option>
-                  <option value="activity">Activity</option>
-                  <option value="gallery">Gallery</option>
-                  <option value="guestbook">Notes</option>
-                  <option value="socials">Socials</option>
-                  <option value="stats">Stats</option>
-                </select>
-                {defaultTabSaving ? <span className="muted" style={{ fontSize: '11px' }}>Saving…</span> : null}
-              </div>
-            </div>
-
+          <div className="account-edit-card account-edit-card--tabs-top neon-outline-card">
             <ErrlTabSwitcher
               tabs={EDIT_PROFILE_SUB_TABS}
               activeTab={editProfileSubTab}
@@ -2583,6 +2458,136 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
 
             </div>
             )}
+
+            <div className="account-preview-section-wrap">
+              <div className="account-default-tab-row">
+                <label htmlFor="account-default-profile-tab" className="account-default-tab-row__label">
+                  Default profile tab
+                  <span className="account-default-tab-row__hint">Opened first on your public profile</span>
+                </label>
+                <div className="account-default-tab-row__control">
+                  <select
+                    id="account-default-profile-tab"
+                    className="errl-studio-select account-default-tab-row__select"
+                    value={defaultProfileTab || 'none'}
+                    disabled={defaultTabSaving}
+                    onChange={(e) => handleDefaultTabChange(e.target.value)}
+                  >
+                    <option value="none">Collapsed (none)</option>
+                    <option value="activity">Activity</option>
+                    <option value="gallery">Gallery</option>
+                    <option value="guestbook">Notes</option>
+                    <option value="socials">Socials</option>
+                    <option value="stats">Stats</option>
+                  </select>
+                  {defaultTabSaving ? <span className="muted" style={{ fontSize: '11px' }}>Saving…</span> : null}
+                </div>
+              </div>
+
+              <div className="account-preview-section-head">
+                <span className="account-preview-section-label">Live Profile Preview</span>
+                <Link
+                  href={`/profile/${encodeURIComponent(user.username)}`}
+                  prefetch={false}
+                  className="account-preview-section-link"
+                >
+                  Open profile ↗
+                </Link>
+              </div>
+
+              <div
+                className={`account-profile-preview${coverPreviewEntry ? ' account-profile-preview--with-cover' : ''}`}
+                data-cover-mode={coverPreviewEntry ? profileCoverMode : undefined}
+                style={coverPreviewEntry ? { '--profile-cover-image': `url(/api/media/${coverPreviewEntry.image_key})` } : undefined}
+              >
+                <div className="account-profile-preview-section account-profile-preview-identity">
+                  <div className="account-profile-preview-avatar-container">
+                    {user.avatar_key ? (
+                      <AvatarImage src={getAvatarUrl(user.avatar_key)} alt="" size={96} loading="eager" />
+                    ) : (
+                      <div className="no-avatar-placeholder">No avatar</div>
+                    )}
+                  </div>
+
+                  <div className="account-profile-preview-identity-info">
+                    <Username
+                      name={user.username}
+                      colorIndex={getUsernameColorIndex(user.username, { preferredColorIndex: user.preferred_username_color_index })}
+                      avatarKey={undefined}
+                      href={null}
+                      style={{
+                        fontSize: 'clamp(20px, 4.5vw, 26px)',
+                        fontWeight: '700',
+                        wordBreak: 'normal',
+                        overflowWrap: 'normal',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        minWidth: 0,
+                        maxWidth: '100%',
+                        display: 'inline-flex',
+                        lineHeight: '1.2',
+                        direction: 'ltr',
+                      }}
+                    />
+                    <div className="account-profile-preview-role-label" style={{ color: roleColor }}>
+                      {roleLabel}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="account-profile-preview-section account-profile-preview-status">
+                  {(stats.profileMoodText || stats.profileMoodEmoji) && (
+                    <div className="account-profile-preview-status-row">
+                      <span className="account-profile-preview-status-label">Mood:</span>
+                      <div className="profile-mood-chip" style={accountMoodChipStyle}>
+                        <span>
+                          {stats.profileMoodEmoji}
+                          {stats.profileMoodEmoji ? ' ' : ''}
+                          {stats.profileMoodText}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                  {stats.profileHeadline && (
+                    <div className="account-profile-preview-status-row">
+                      <span className="account-profile-preview-status-label">Status:</span>
+                      <span className="account-profile-preview-status-text">{stats.profileHeadline}</span>
+                    </div>
+                  )}
+                  {(stats.profileSongUrl || stats.profileSongProvider) && (() => {
+                    const rawProviderKey = String(stats.profileSongProvider || '').toLowerCase().trim();
+                    const providerKey = rawProviderKey === 'youtube-music' ? 'youtube' : rawProviderKey;
+                    const fallbackLabel = statsSongProviderLabel || 'Song';
+                    const fallbackAbbr = fallbackLabel.charAt(0).toUpperCase();
+                    const providerMeta = getSongProviderMeta(providerKey, { label: fallbackLabel, abbr: fallbackAbbr });
+                    const descriptor = getSongDescriptor(stats.profileSongUrl) || providerMeta.label;
+                    const songLink = stats.profileSongUrl?.trim();
+                    const SongPillWrapper = songLink ? 'a' : 'span';
+                    return (
+                      <div className="account-profile-preview-status-row account-profile-preview-song-row">
+                        <span className="account-profile-preview-status-label">Song:</span>
+                        <SongPillWrapper
+                          href={songLink}
+                          target={songLink ? '_blank' : undefined}
+                          rel={songLink ? 'noopener noreferrer' : undefined}
+                          className="account-profile-preview-song-pill"
+                          style={{
+                            borderColor: providerMeta.color,
+                            color: '#fff',
+                            '--song-provider-color': providerMeta.color,
+                          }}
+                        >
+                          <span className="account-profile-preview-song-pill-provider">{providerMeta.label}</span>
+                          <span className="account-profile-preview-song-pill-separator" aria-hidden="true" />
+                          <span className="account-profile-preview-song-pill-text">{descriptor}</span>
+                        </SongPillWrapper>
+                      </div>
+                    );
+                  })()}
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}

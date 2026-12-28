@@ -26,6 +26,12 @@ API route groups live under `src/app/api/`: `account`, `admin`, `auth`, `claim`,
 
 ## Recent updates (December 2026)
 
+### `feat/profile-settings-reorder-and-guest-pulse-12-27` (Dec 27 — merged & deployed)
+
+- **Reordered `Profile Settings` + `View profile` button:** Moved `<ErrlTabSwitcher />` and the active tab editor to the top of `.account-edit-card` (`AccountTabsClient.js`), placed the `Default profile tab` selector and `Live Profile Preview` below, and added a frosted `View profile ↗` (`View ↗` on `<= 440px`) pill beside the `Profile Settings` heading.
+- **Tab wrap, avatar centering & `Match username` pill:** Removed `User<wbr />name` / `Mood &<wbr /> Song` breaks and forced `white-space: nowrap` on sub-tabs so every tab stays single-line; fixed off-center Avatar summary preview images by sizing `img` to `100%` inside the `border-box` frame; tightened `.errl-avatar-color-auto` to `22px` height / `10.5px` font.
+- **Condensed signed-out `Live inside Errl Forum` card:** Tightened `.guest-pulse-head` to a single row with compact `Sign in ↑` pill, deduplicated active/mood usernames, and compacted vital chips into 2 tight rows (`src/app/page.js`, `globals.css`).
+
 ### `fix/profile-edit-btn-and-tab-gap-12-27` (Dec 27 — merged & deployed)
 
 - **Quick `Edit profile` button on own profile:** Added a frosted corner `Edit profile` (`Edit` on `<= 440px`) link pill in the top-right of `.profile-card-header` on `/profile/[username]` when viewing your own profile, linking straight to `/account?tab=profile`.

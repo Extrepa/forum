@@ -1435,73 +1435,75 @@ export default async function HomePage({ searchParams }) {
           {guestPreview && guestPreview.recentItems.length > 0 ? (
             <section className="card guest-pulse-card" aria-label="Recent community activity">
               <div className="guest-pulse-head">
-                <div>
-                  <h3 className="section-title" style={{ marginBottom: '4px', borderBottom: 'none' }}>
-                    Live inside the Errl Forum
+                <div className="guest-pulse-head__copy">
+                  <h3 className="section-title guest-pulse-head__title">
+                    Live inside Errl Forum
                   </h3>
-                  <p className="muted" style={{ margin: 0, fontSize: '13px' }}>
-                    Click any activity below to peek inside, or sign in to join the conversation.
+                  <p className="muted guest-pulse-head__sub">
+                    Peek at recent posts below, or sign in to join.
                   </p>
                 </div>
-                <a href="#auth-panel" className="guest-pulse-pill">Sign in to jump in ↑</a>
+                <a href="#auth-panel" className="guest-pulse-pill">Sign in ↑</a>
               </div>
               <div className="guest-pulse-vitals" aria-label="Live community activity">
-                {guestPreview.activeUsers?.length > 0 ? (
-                  <div className="guest-pulse-vital-chip guest-pulse-vital-chip--live">
-                    <span className="guest-pulse-dot" aria-hidden="true" />
-                    <span>
-                      <Username
-                        name={guestPreview.activeUsers[0].username}
-                        preferredColorIndex={guestPreview.activeUsers[0].preferred_username_color_index ?? null}
-                      />{' '}
-                      active <FormattedDate timestamp={guestPreview.activeUsers[0].last_seen} mode="relative" />
-                    </span>
-                  </div>
-                ) : null}
-                {guestPreview.activeUsers?.find((u) => u.profile_mood_text || u.profile_mood_emoji) ? (() => {
-                  const moodUser = guestPreview.activeUsers.find((u) => u.profile_mood_text || u.profile_mood_emoji);
-                  const moodText = (moodUser.profile_mood_text || '').trim();
-                  const moodEmoji = (moodUser.profile_mood_emoji || '').trim();
+                {(() => {
+                  const activeUser = guestPreview.activeUsers?.[0] || null;
+                  const moodUser = guestPreview.activeUsers?.find((u) => u.profile_mood_text || u.profile_mood_emoji) || null;
+                  const sameMoodUser = Boolean(activeUser && moodUser && moodUser.username === activeUser.username);
+                  const moodText = moodUser ? (moodUser.profile_mood_text || '').trim() : '';
+                  const moodEmoji = moodUser ? (moodUser.profile_mood_emoji || '').trim() : '';
                   return (
-                    <div className="guest-pulse-vital-chip">
-                      <span>
-                        <Username
-                          name={moodUser.username}
-                          preferredColorIndex={moodUser.preferred_username_color_index ?? null}
-                        />
-                        {moodText ? (
-                          <>
-                            {' is feeling '}
+                    <>
+                      {activeUser ? (
+                        <div className="guest-pulse-vital-chip guest-pulse-vital-chip--live">
+                          <span className="guest-pulse-dot" aria-hidden="true" />
+                          <span>
+                            <Username
+                              name={activeUser.username}
+                              preferredColorIndex={activeUser.preferred_username_color_index ?? null}
+                            />
+                            {' · '}
+                            <FormattedDate timestamp={activeUser.last_seen} mode="relative" />
+                          </span>
+                        </div>
+                      ) : null}
+                      {moodUser ? (
+                        <div className="guest-pulse-vital-chip">
+                          <span>
+                            {!sameMoodUser ? (
+                              <>
+                                <Username
+                                  name={moodUser.username}
+                                  preferredColorIndex={moodUser.preferred_username_color_index ?? null}
+                                />
+                                {' · '}
+                              </>
+                            ) : null}
                             {moodEmoji ? `${moodEmoji} ` : ''}
                             {moodText}
-                          </>
-                        ) : (
-                          <>
-                            {"'s mood: "}
-                            {moodEmoji}
-                          </>
-                        )}
-                      </span>
-                    </div>
+                          </span>
+                        </div>
+                      ) : null}
+                      <div className="guest-pulse-vital-chip">
+                        <span>
+                          <strong>{guestPreview.memberCount}</strong> members
+                          {guestPreview.totalPostsCount > 0 ? (
+                            <> · <strong>{guestPreview.totalPostsCount}</strong> posts</>
+                          ) : null}
+                        </span>
+                      </div>
+                      {guestPreview.newestMember?.username ? (
+                        <div className="guest-pulse-vital-chip">
+                          <span className="muted">Newest:</span>
+                          <Username
+                            name={guestPreview.newestMember.username}
+                            preferredColorIndex={guestPreview.newestMember.preferred_username_color_index ?? null}
+                          />
+                        </div>
+                      ) : null}
+                    </>
                   );
-                })() : null}
-                {guestPreview.newestMember?.username ? (
-                  <div className="guest-pulse-vital-chip">
-                    <span className="muted">Newest member:</span>{' '}
-                    <Username
-                      name={guestPreview.newestMember.username}
-                      preferredColorIndex={guestPreview.newestMember.preferred_username_color_index ?? null}
-                    />
-                  </div>
-                ) : null}
-                <div className="guest-pulse-vital-chip">
-                  <span>
-                    <strong>{guestPreview.memberCount}</strong> members
-                    {guestPreview.totalPostsCount > 0 ? (
-                      <> · <strong>{guestPreview.totalPostsCount}</strong> posts</>
-                    ) : null}
-                  </span>
-                </div>
+                })()}
               </div>
               <div className="list list--tight">
                 {guestPreview.recentItems.map((item, idx) => (
