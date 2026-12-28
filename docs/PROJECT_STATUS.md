@@ -26,6 +26,11 @@ API route groups live under `src/app/api/`: `account`, `admin`, `auth`, `claim`,
 
 ## Recent updates (December 2026)
 
+### `fix/profile-edit-btn-and-tab-gap-12-27` (Dec 27 — merged & deployed)
+
+- **Quick `Edit profile` button on own profile:** Added a frosted corner `Edit profile` (`Edit` on `<= 440px`) link pill in the top-right of `.profile-card-header` on `/profile/[username]` when viewing your own profile, linking straight to `/account?tab=profile`.
+- **Fixed mobile profile tab squish after click:** Removed the later `@media (max-width: 640px)` cascade override that snapped `.profile-tabs-wrapper` back to `margin-top: 4px` when a tab was selected (aligned to `margin-top: 16px; gap: 10px;` matching `.profile-tabs-wrapper--no-selection`).
+
 ### `feat/account-ux-preview-polish-12-27` (Dec 27 — merged & deployed)
 
 - **Centralized Default Profile Tab & Profile Editor polish:** Replaced the 5 repeated `Show expanded on your public profile by default` checkboxes with a single `Default profile tab` selector row above the sub-tabs (`AccountTabsClient.js`). Humanized song URL slugs and kept `Song:` inline with the pill; stopped `Username` tab label wrapping; tightened spacing across all 8 tabs with tidy summary cards (`Mood & Song`, `Socials`), updated `Socials` copy (removed `(Lately)`), side-by-side `Forum Photos` / `My Errl Designs` buttons, balanced `My Errls` + `Edit avatar` mobile buttons, and shrunk `Match username` pill (`24px`).
