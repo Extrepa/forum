@@ -26,6 +26,11 @@ API route groups live under `src/app/api/`: `account`, `admin`, `auth`, `claim`,
 
 ## Recent updates (December 2026)
 
+### `fix/tabs-pill-mobile-width-12-27` (Dec 27 — merged & deployed)
+
+- **Mobile tab pill width & `Edit` button fix:** Overrode `@media (max-width: 640px) { main button { width: 100%; } }` on `.tabs-pill .profile-tab` and `.tabs-pill .account-edit-tab` (`width: auto !important; flex: 1 0 auto; min-width: 0;`) so both `Edit profile` and public `/profile/[username]` tab switchers render all 5 tabs on one crisp row; set `.account-summary-card__btn { min-width: 64px !important; }` so `Basics` `Edit` pills stay compact.
+- **1:1 `Live Profile Preview` mirror:** Updated the collapsed `Live Profile Preview` disclosure in `AccountTabsClient.js` to mirror the centered public profile card layout (live avatar border frame/color, username/color, role toggle, mood chip, status line, lazy-mounted `ProfileSongPlayer` embed with provider glow, cover photo fetch on open, and centered featured socials — no `Mood:` / `Status:` / `Song:` label prefixes).
+
 ### `feat/profile-settings-clean-layout-12-27` (Dec 27 — merged & deployed)
 
 - **Flat `Edit profile` layout & 5 non-scrolling tabs:** Replaced the nested `.account-edit-card` border wrapper with flat `.account-profile-flat` sections, removed read-only `Activity` and `Stats` tabs from the edit switcher, merged `Username` + `Mood & Song` into **`Basics`** (`Basics | Avatar | Gallery | Socials | Notes`, defaulting to `Basics` while normalizing legacy `?subtab=` deep links), and tightened summary card edit buttons (`Edit` / `Edit links`).
