@@ -1622,7 +1622,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                         className="mobile-nav-style__lab-link"
                         onClick={() => closeMobileDrawer()}
                       >
-                        Full Studio →
+                        All Theme Settings →
                       </Link>
                     </div>
                   </div>

@@ -26,6 +26,12 @@ API route groups live under `src/app/api/`: `account`, `admin`, `auth`, `claim`,
 
 ## Recent updates (December 2026)
 
+### `feat/account-ux-preview-polish-12-27` (Dec 27 — merged & deployed)
+
+- **Centralized Default Profile Tab & Profile Editor polish:** Replaced the 5 repeated `Show expanded on your public profile by default` checkboxes with a single `Default profile tab` selector row above the sub-tabs (`AccountTabsClient.js`). Humanized song URL slugs and kept `Song:` inline with the pill; stopped `Username` tab label wrapping; tightened spacing across all 8 tabs with tidy summary cards (`Mood & Song`, `Socials`), updated `Socials` copy (removed `(Lately)`), side-by-side `Forum Photos` / `My Errl Designs` buttons, balanced `My Errls` + `Edit avatar` mobile buttons, and shrunk `Match username` pill (`24px`).
+- **Safer Google Disconnect & Experimental Features:** Moved `Disconnect Google Sign-In` off the main Account card and inside the `Edit contact info` sheet (still guarded by `DeleteConfirmModal`). Moved `Errl Boombox` behind a collapsed `Experimental Features` disclosure card placed directly above `Sign out`.
+- **Themes & UI naming, live FX preview & swatches:** Renamed `Theme & UI Studio` → `Themes & UI` (`All Theme Settings →` in Browse drawer). Fixed Color Mode swatch circles (`Mono` crisp diagonal split, `Neon` showing actual selected color), upgraded `Border FX` preview chips (`Static` real SVG fractal-noise border, sharp stepped `Jumper`, comet-arc `Neon Snake`), and wired `.errl-studio-preview` to render live Diffraction/Jumper/Static/CRT/Neon Snake/Invert/Header Snake FX. Renamed scroll-safe lock to `Lock controls while scrolling` with helper explanation, and hid inactive `ADVANCED CONTROLS` accordions (`Header Bubble Snake`, `Forum Backdrop & Bubbles`).
+
 ### `fix/account-crash-and-drawer-12-27` (Dec 27 — merged & deployed)
 
 - **Fixed `/account` client-side crash:** Removed stray duplicate `<DeleteConfirmModal />` placed inside top-level helper `EditSheet` in `src/app/account/AccountSettings.js` (out-of-scope state refs). Audited all 12 other edited files with `eslint --rule "no-undef: error"` (0 errors).
