@@ -22,16 +22,7 @@ import AccountMediaLibraryModal from '../../components/AccountMediaLibraryModal'
 import { useUiPrefs } from '../../components/UiPrefsProvider';
 import { AvatarFramePicker } from '../../components/CompactFxControls';
 import { clearStylePreview, setStylePreview } from '../../lib/stylePreviewBus';
-import { contentTypeLabel, contentTypeViewPath, postTypeLabel, postTypePath } from '../../lib/contentTypes';
 import { roleColorVar, roleDisplayLabel } from '../../lib/roles';
-
-function getRarityColor(value) {
-  if (value === 0) return 'var(--muted)';
-  if (value < 10) return 'var(--accent)';
-  if (value < 100) return '#00f5a0';
-  if (value < 1000) return '#5b8def';
-  return '#b794f6';
-}
 
 const getProfileSongProviderLabel = (value) => {
   if (!value) return '';
@@ -62,26 +53,27 @@ const getSongDescriptor = (sourceUrl) => {
 };
 
 const EDIT_PROFILE_SUB_TABS = [
-  { id: 'username', label: 'Username' },
+  { id: 'basics', label: 'Basics' },
   { id: 'avatar', label: 'Avatar' },
-  { id: 'activity', label: 'Activity' },
   { id: 'gallery', label: 'Gallery' },
-  { id: 'guestbook', label: 'Notes' },
-  { id: 'mood', label: 'Mood & Song' },
   { id: 'socials', label: 'Socials' },
-  { id: 'stats', label: 'Stats' },
+  { id: 'guestbook', label: 'Notes' },
 ];
 
 const TAB_COLOR_SEQUENCE = [
   '#34E1FF',
   '#FF34F5',
-  '#FFFF00',
   '#00FF41',
-  '#FF6B00',
-  '#B026FF',
   '#00D9FF',
-  '#CCFF00'
+  '#FF6B00',
 ];
+
+function normalizeEditProfileSubTab(rawSubTab) {
+  const key = String(rawSubTab || '').trim().toLowerCase();
+  if (key === 'avatar' || key === 'gallery' || key === 'socials') return key;
+  if (key === 'guestbook' || key === 'notes') return 'guestbook';
+  return 'basics';
+}
 
 export default function AccountTabsClient({ activeTab, user, stats: initialStats, profileSubTab, autoEdit = false }) {
   const router = useRouter();
@@ -157,7 +149,7 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
   const [avatarLeaveBusy, setAvatarLeaveBusy] = useState(false);
   const [avatarLeaveError, setAvatarLeaveError] = useState(null);
 
-  const [editProfileSubTab, setEditProfileSubTab] = useState(profileSubTab || 'activity');
+  const [editProfileSubTab, setEditProfileSubTab] = useState(() => normalizeEditProfileSubTab(profileSubTab));
   const avatarEditorDirty = Boolean(isEditingAvatar && avatarHasChanges);
   const hasAvatarUnsaved = avatarEditorDirty || avatarFrameDirty;
   const isOnAvatarTab = activeTab === 'profile' && editProfileSubTab === 'avatar';
@@ -718,6 +710,7 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
     setUsernameStatus({ type: 'idle', message: null });
     setColorStatus({ type: 'idle', message: null });
     setProfileShowRole(stats?.profileShowRole ?? true);
+    setIsEditingExtras(false);
     setIsEditingUsername(true);
   };
 
@@ -938,66 +931,6 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
   };
 
   // Get platform icon component
-  const getSectionLabel = (postType, replyType) => {
-    if (replyType) {
-      if (replyType === 'post_comment' && postType) {
-        return postTypeLabel(postType);
-      }
-      const replySectionMap = {
-        forum_reply: 'General',
-        dev_log_comment: 'Development',
-        music_comment: 'Music',
-        project_reply: 'Projects',
-        timeline_comment: 'Announcements',
-        event_comment: 'Events'
-      };
-      return replySectionMap[replyType] || 'General';
-    }
-    if (postType === 'forum_thread' || postType === 'timeline_update' || postType === 'dev_log' || postType === 'music_post' || postType === 'project' || postType === 'event') {
-      return contentTypeLabel(postType, {});
-    }
-    return postTypeLabel(postType);
-  };
-
-  const activityItems = useMemo(() => {
-    const recent = stats?.recentActivity || [];
-    return recent.map((item) => {
-      let href = '#';
-      if (item.type === 'thread') {
-        const postType = item.postType || item.post_type;
-        if (postType === 'forum_thread' || postType === 'timeline_update' || postType === 'dev_log' || postType === 'music_post' || postType === 'project' || postType === 'event') {
-          href = contentTypeViewPath(postType, { id: item.id }) || '#';
-        } else if (postType) {
-          href = `${postTypePath(postType)}/${item.id}`;
-        }
-      } else {
-        const replyType = item.replyType || item.reply_type;
-        const threadId = item.thread_id;
-        if (replyType === 'forum_reply') href = `/lobby/${threadId}`;
-        else if (replyType === 'dev_log_comment') href = `/devlog/${threadId}`;
-        else if (replyType === 'music_comment') href = `/music/${threadId}`;
-        else if (replyType === 'project_reply') href = `/projects/${threadId}`;
-        else if (replyType === 'timeline_comment') href = `/announcements/${threadId}`;
-        else if (replyType === 'event_comment') href = `/events/${threadId}`;
-        else if (replyType === 'post_comment' && (item.post_type || item.postType)) href = `${postTypePath(item.post_type || item.postType)}/${threadId}`;
-      }
-      const postType = item.postType || item.post_type;
-      const replyType = item.replyType || item.reply_type;
-      const section = getSectionLabel(postType, replyType);
-      const title = item.type === 'thread' ? item.title : item.thread_title;
-      const timeStr = '';
-      return {
-        key: `${item.type}-${item.id}`,
-        type: item.type,
-        href,
-        section,
-        title,
-        createdAt: item.created_at,
-        timeStr,
-      };
-    });
-  }, [stats?.recentActivity]);
-
   const getPlatformIcon = (platform) => {
     const iconMap = {
       github: '/icons/social/github.png',
@@ -1043,7 +976,7 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
 
   useEffect(() => {
     if (profileSubTab) {
-      setEditProfileSubTab(profileSubTab);
+      setEditProfileSubTab(normalizeEditProfileSubTab(profileSubTab));
     }
     if (autoEdit && profileSubTab) {
       if (profileSubTab === 'avatar') setIsEditingAvatar(true);
@@ -1059,8 +992,6 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
   );
   const getTabClassName = (tab) => {
     const classes = ['account-edit-tab'];
-    if (tab.id === 'username') classes.push('account-edit-tab--username');
-    if (tab.id === 'mood') classes.push('account-edit-tab--mood');
     if (tab.id === editProfileSubTab) classes.push('account-edit-tab--active');
     return classes.join(' ');
   };
@@ -1089,8 +1020,12 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
     return () => { cancelled = true; };
   }, [editProfileSubTab, user?.username]);
   useEffect(() => {
-    if (editProfileSubTab !== 'username') {
+    if (editProfileSubTab !== 'basics') {
       setIsEditingUsername(false);
+      setIsEditingExtras(false);
+    }
+    if (editProfileSubTab !== 'socials') {
+      setIsEditingSocials(false);
     }
     if (editProfileSubTab !== 'avatar') {
       setIsEditingAvatar(false);
@@ -1389,7 +1324,7 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
             </Link>
           </div>
           <hr style={{ marginTop: 0, marginBottom: '10px', border: 'none', borderTop: '1px solid rgba(255, 255, 255, 0.1)' }} />
-          <div className="account-edit-card account-edit-card--tabs-top neon-outline-card">
+          <div className="account-profile-flat">
             <ErrlTabSwitcher
               tabs={EDIT_PROFILE_SUB_TABS}
               activeTab={editProfileSubTab}
@@ -1400,172 +1335,246 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
               colorSequence={TAB_COLOR_SEQUENCE}
             />
 
-            {editProfileSubTab === 'username' && (
-              <div className="account-edit-panel">
-                <h2 className="section-title" style={{ margin: 0 }}>Username</h2>
-                <p className="muted" style={{ fontSize: '12px', marginBottom: '4px', marginTop: '0' }}>Update your handle and color.</p>
-                <div
-                  style={{
-                    border: '1px solid rgba(52, 225, 255, 0.2)',
-                    borderRadius: '10px',
-                    background: 'rgba(2, 7, 10, 0.35)',
-                    padding: '10px 12px',
-                    display: 'grid',
-                    gridTemplateColumns: 'minmax(0, 1fr) auto',
-                    gap: '10px',
-                    alignItems: 'center'
-                  }}
-                >
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-                      <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Username:</span>
-                      <Username
-                        name={user.username}
-                        colorIndex={getUsernameColorIndex(user.username, { preferredColorIndex: user.preferred_username_color_index })}
-                        href={null}
-                        style={{ fontSize: '15px', fontWeight: 700, minWidth: 0 }}
-                      />
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-                      <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Color:</span>
-                      <span
-                        aria-hidden="true"
-                        style={{
-                          width: '14px',
-                          height: '14px',
-                          borderRadius: '50%',
-                          border: '1px solid rgba(255,255,255,0.35)',
-                          background:
-                            selectedColorOption.index === null
-                              ? 'repeating-linear-gradient(45deg, rgba(52, 225, 255, 0.3), rgba(52, 225, 255, 0.3) 4px, transparent 4px, transparent 8px)'
-                              : selectedColorOption.color
-                        }}
-                      />
-                      <span style={{ fontSize: '13px' }}>{selectedColorLabel}</span>
-                    </div>
-                    <div style={{ fontSize: '12px', color: 'var(--muted)' }}>
-                      Role badge on profile: {profileShowRole ? 'Shown' : 'Hidden'}
-                    </div>
+            {editProfileSubTab === 'basics' && (
+              <div className="account-edit-panel account-basics-panel">
+                <div className="account-basics-section">
+                  <div className="account-basics-section__head">
+                    <h3 className="account-subsection-title">Username &amp; color</h3>
+                    <span className="muted" style={{ fontSize: '11.5px' }}>Public handle &amp; display tint</span>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', alignSelf: 'stretch' }}>
+                  <div className="account-summary-card">
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                        <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Username:</span>
+                        <Username
+                          name={user.username}
+                          colorIndex={getUsernameColorIndex(user.username, { preferredColorIndex: user.preferred_username_color_index })}
+                          href={null}
+                          style={{ fontSize: '15px', fontWeight: 700, minWidth: 0 }}
+                        />
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                        <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Color:</span>
+                        <span
+                          aria-hidden="true"
+                          style={{
+                            width: '13px',
+                            height: '13px',
+                            borderRadius: '50%',
+                            border: '1px solid rgba(255,255,255,0.35)',
+                            background:
+                              selectedColorOption.index === null
+                                ? 'repeating-linear-gradient(45deg, rgba(52, 225, 255, 0.3), rgba(52, 225, 255, 0.3) 4px, transparent 4px, transparent 8px)'
+                                : selectedColorOption.color
+                          }}
+                        />
+                        <span style={{ fontSize: '12.5px' }}>{selectedColorLabel}</span>
+                      </div>
+                      <div style={{ fontSize: '12px', color: 'var(--muted)' }}>
+                        Role badge on profile: {profileShowRole ? 'Shown' : 'Hidden'}
+                      </div>
+                    </div>
                     <button
                       type="button"
                       onClick={toggleUsernameEditor}
-                      className="account-edit-profile-btn"
+                      className="account-edit-profile-btn account-summary-card__btn"
                       style={{
                         borderRadius: '999px',
-                        border: 'none',
-                        background: isEditingUsername ? 'rgba(52, 225, 255, 0.3)' : 'linear-gradient(135deg, rgba(52, 225, 255, 0.9), rgba(255, 52, 245, 0.9))',
-                        color: '#001018',
+                        border: isEditingUsername ? '1px solid rgba(52, 225, 255, 0.45)' : 'none',
+                        background: isEditingUsername ? 'rgba(52, 225, 255, 0.16)' : 'linear-gradient(135deg, rgba(52, 225, 255, 0.9), rgba(255, 52, 245, 0.9))',
+                        color: isEditingUsername ? '#ecf9ff' : '#001018',
                         cursor: 'pointer',
-                        fontSize: '12px',
                         fontWeight: '600',
-                        padding: '2px 10px',
                         lineHeight: '1.2',
                         opacity: 1,
-                        width: 'auto',
-                        minWidth: '110px'
                       }}
                     >
-                      {isEditingUsername ? 'Close' : 'Edit username'}
+                      {isEditingUsername ? 'Close' : 'Edit'}
                     </button>
                   </div>
+                  {isEditingUsername && (
+                    <>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px', marginTop: '6px', width: '100%' }}>
+                        <input
+                          type="text"
+                          value={newUsername}
+                          onChange={(e) => setNewUsername(e.target.value)}
+                          placeholder="username"
+                          pattern="[a-z0-9_]{3,20}"
+                          style={{
+                            padding: '6px 10px',
+                            borderRadius: '6px',
+                            border: '1px solid rgba(52, 225, 255, 0.3)',
+                            background: 'rgba(2, 7, 10, 0.6)',
+                            color: 'var(--ink)',
+                            fontSize: '14px',
+                            minWidth: 0,
+                            width: '100%',
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={handleSaveUsername}
+                          disabled={usernameStatus.type === 'loading'}
+                          style={{
+                            fontSize: '12px',
+                            padding: '6px 12px',
+                            background: 'var(--accent)',
+                            border: 'none',
+                            borderRadius: '6px',
+                            color: 'var(--bg)',
+                            cursor: usernameStatus.type === 'loading' ? 'not-allowed' : 'pointer',
+                            width: '100%',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {usernameStatus.type === 'loading' ? 'Saving…' : 'Save'}
+                        </button>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', flexWrap: 'wrap', marginTop: '6px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' }}>
+                          <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Color:</span>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', justifyContent: 'center' }}>
+                            {colorOptions.map((option) => {
+                              const isSelected = selectedColorIndex === option.index;
+                              const disabled = usernameStatus.type === 'loading';
+                              return (
+                                <button
+                                  key={option.index ?? 'auto'}
+                                  type="button"
+                                  onClick={() => !disabled && setSelectedColorIndex(option.index)}
+                                  disabled={disabled}
+                                  title={option.name}
+                                  className="color-picker-btn"
+                                  style={{
+                                    minHeight: 0,
+                                    width: 18,
+                                    height: 18,
+                                    borderRadius: '50%',
+                                    border: isSelected ? '2px solid var(--accent)' : '1px solid rgba(52, 225, 255, 0.3)',
+                                    background:
+                                      option.index === null
+                                        ? 'repeating-linear-gradient(45deg, rgba(52, 225, 255, 0.3), rgba(52, 225, 255, 0.3) 4px, transparent 4px, transparent 8px)'
+                                        : option.color,
+                                    cursor: disabled ? 'default' : 'pointer',
+                                    padding: 0,
+                                  }}
+                                />
+                              );
+                            })}
+                          </div>
+                        </div>
+                        <label
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            fontSize: '13px',
+                            cursor: 'pointer',
+                            flexShrink: 0,
+                            color: 'rgba(255, 255, 255, 0.65)',
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={profileShowRole}
+                            onChange={(e) => setProfileShowRole(e.target.checked)}
+                            style={{ margin: 0, accentColor: 'rgba(255, 255, 255, 0.6)' }}
+                          />
+                          <span>Show role on profile</span>
+                        </label>
+                      </div>
+                    </>
+                  )}
+                  {usernameStatus.message && (usernameStatus.type === 'error' || usernameStatus.type === 'success') && <span style={{ fontSize: '12px', color: usernameStatus.type === 'error' ? '#ff6b6b' : '#00f5a0', marginTop: '4px', display: 'block', textAlign: 'center' }}>{usernameStatus.message}</span>}
                 </div>
-                {isEditingUsername && (
-                  <>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px', marginTop: '8px', width: '100%' }}>
-                      <input
-                        type="text"
-                        value={newUsername}
-                        onChange={(e) => setNewUsername(e.target.value)}
-                        placeholder="username"
-                        pattern="[a-z0-9_]{3,20}"
-                        style={{
-                          padding: '6px 10px',
-                          borderRadius: '6px',
-                          border: '1px solid rgba(52, 225, 255, 0.3)',
-                          background: 'rgba(2, 7, 10, 0.6)',
-                          color: 'var(--ink)',
-                          fontSize: '14px',
-                          minWidth: 0,
-                          width: '100%',
-                        }}
-                      />
+
+                <div className="account-basics-section">
+                  <div className="account-basics-section__head">
+                    <h3 className="account-subsection-title">Mood &amp; Song</h3>
+                    <span className="muted" style={{ fontSize: '11.5px' }}>Shown on your profile header</span>
+                  </div>
+                  {!isEditingExtras ? (
+                    <div className="account-summary-card">
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '13px', minWidth: 0 }}>
+                        {(profileMoodText || profileMoodEmoji) && <div><span style={{ color: 'var(--muted)' }}>Mood:</span> <span>{profileMoodEmoji}{profileMoodEmoji ? ' ' : ''}{profileMoodText}</span></div>}
+                        {profileHeadline && <div><span style={{ color: 'var(--muted)' }}>Status:</span> <span>{profileHeadline}</span></div>}
+                        {(profileSongUrl || profileSongProvider) && <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><span style={{ color: 'var(--muted)' }}>Song:</span> <span>{profileSongProvider ? `${profileSongProviderLabelText} · ` : ''}{profileSongUrl ? <a href={profileSongUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)' }}>{getSongDescriptor(profileSongUrl)}</a> : ''}</span></div>}
+                        {!profileMoodText && !profileMoodEmoji && !profileHeadline && !profileSongUrl && <div className="muted" style={{ fontSize: '12px' }}>No mood or song set yet.</div>}
+                      </div>
                       <button
                         type="button"
-                        onClick={handleSaveUsername}
-                        disabled={usernameStatus.type === 'loading'}
+                        onClick={() => { setIsEditingExtras(true); setIsEditingUsername(false); setIsEditingSocials(false); setUsernameStatus({ type: 'idle', message: null }); setColorStatus({ type: 'idle', message: null }); }}
+                        className="account-edit-profile-btn account-summary-card__btn"
                         style={{
-                          fontSize: '12px',
-                          padding: '6px 12px',
-                          background: 'var(--accent)',
+                          borderRadius: '999px',
                           border: 'none',
-                          borderRadius: '6px',
-                          color: 'var(--bg)',
-                          cursor: usernameStatus.type === 'loading' ? 'not-allowed' : 'pointer',
-                          width: '100%',
-                          whiteSpace: 'nowrap',
+                          background: 'linear-gradient(135deg, rgba(52, 225, 255, 0.9), rgba(255, 52, 245, 0.9))',
+                          color: '#001018',
+                          cursor: 'pointer',
+                          fontWeight: '600',
+                          lineHeight: '1.2',
                         }}
                       >
-                        {usernameStatus.type === 'loading' ? 'Saving…' : 'Save'}
+                        Edit
                       </button>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', flexWrap: 'wrap', marginTop: '6px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' }}>
-                        <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Color:</span>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', justifyContent: 'center' }}>
-                          {colorOptions.map((option) => {
-                            const isSelected = selectedColorIndex === option.index;
-                            const disabled = usernameStatus.type === 'loading';
-                            return (
-                              <button
-                                key={option.index ?? 'auto'}
-                                type="button"
-                                onClick={() => !disabled && setSelectedColorIndex(option.index)}
-                                disabled={disabled}
-                                title={option.name}
-                                className="color-picker-btn"
-                                style={{
-                                  minHeight: 0,
-                                  width: 18,
-                                  height: 18,
-                                  borderRadius: '50%',
-                                  border: isSelected ? '2px solid var(--accent)' : '1px solid rgba(52, 225, 255, 0.3)',
-                                  background:
-                                    option.index === null
-                                      ? 'repeating-linear-gradient(45deg, rgba(52, 225, 255, 0.3), rgba(52, 225, 255, 0.3) 4px, transparent 4px, transparent 8px)'
-                                      : option.color,
-                                  cursor: disabled ? 'default' : 'pointer',
-                                  padding: 0,
-                                }}
-                              />
-                            );
-                          })}
-                        </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                      <div>
+                        <label style={{ fontSize: '11px', color: 'var(--muted)', display: 'block', marginBottom: '4px' }}>Mood</label>
+                        <select
+                          className="account-basic-select"
+                          value={MOOD_OPTIONS.some(o => o.text === profileMoodText && o.emoji === profileMoodEmoji) ? MOOD_OPTIONS.find(o => o.text === profileMoodText && o.emoji === profileMoodEmoji).value : (profileMoodText || profileMoodEmoji ? 'custom' : '')}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            if (v === 'custom') return;
+                            const opt = MOOD_OPTIONS.find(o => o.value === v);
+                            if (opt) { setProfileMoodText(opt.text); setProfileMoodEmoji(opt.emoji); }
+                          }}
+                        >
+                          <option value="">None</option>
+                          {profileMoodText || profileMoodEmoji ? (MOOD_OPTIONS.every(o => o.text !== profileMoodText || o.emoji !== profileMoodEmoji) ? <option value="custom">{profileMoodEmoji}{profileMoodEmoji ? ' ' : ''}{profileMoodText || 'Custom'}</option> : null) : null}
+                          {MOOD_OPTIONS.filter(o => o.value).map((opt) => (
+                            <option key={opt.value} value={opt.value}>{opt.emoji}{opt.emoji ? ' ' : ''}{opt.text}</option>
+                          ))}
+                        </select>
                       </div>
-                      <label
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          fontSize: '13px',
-                          cursor: 'pointer',
-                          flexShrink: 0,
-                          color: 'rgba(255, 255, 255, 0.65)',
-                        }}
-                      >
+                      <div><label style={{ fontSize: '11px', color: 'var(--muted)', display: 'block', marginBottom: '4px' }}>Status (optional)</label><input type="text" value={profileHeadline} onChange={(e) => setProfileHeadline(e.target.value)} placeholder="Short tagline" maxLength={300} style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid rgba(52, 225, 255, 0.3)', background: 'rgba(2, 7, 10, 0.6)', color: 'var(--ink)', fontSize: '13px' }} /></div>
+                      <div>
+                        <label style={{ fontSize: '11px', color: 'var(--muted)', display: 'block', marginBottom: '4px' }}>Song URL</label>
                         <input
-                          type="checkbox"
-                          checked={profileShowRole}
-                          onChange={(e) => setProfileShowRole(e.target.checked)}
-                          style={{ margin: 0, accentColor: 'rgba(255, 255, 255, 0.6)' }}
+                          type="url"
+                          value={profileSongUrl}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            setProfileSongUrl(v);
+                            setProfileSongProvider(detectProviderFromUrl(v) || '');
+                          }}
+                          placeholder="https://soundcloud.com/... or YouTube, Spotify, etc."
+                          style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid rgba(52, 225, 255, 0.3)', background: 'rgba(2, 7, 10, 0.6)', color: 'var(--ink)', fontSize: '13px' }}
                         />
-                        <span>Show role on profile</span>
+                        {profileSongUrl.trim() ? (
+                          <div className="muted" style={{ fontSize: '12px', marginTop: '4px' }}>
+                            Detected: {getSongProviderMeta(profileSongProvider || detectProviderFromUrl(profileSongUrl)).label}
+                          </div>
+                        ) : null}
+                      </div>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', cursor: 'pointer' }}><input type="checkbox" checked={profileSongAutoplay} onChange={(e) => setProfileSongAutoplay(e.target.checked)} /><span>Autoplay song on profile (off by default)</span></label>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', cursor: 'pointer' }}>
+                        <input type="checkbox" checked={profileSongProviderGlow} onChange={(e) => setProfileSongProviderGlow(e.target.checked)} />
+                        <span>Show song provider color glow behind player</span>
                       </label>
                     </div>
-                  </>
-                )}
-                {usernameStatus.message && (usernameStatus.type === 'error' || usernameStatus.type === 'success') && <span style={{ fontSize: '12px', color: usernameStatus.type === 'error' ? '#ff6b6b' : '#00f5a0', marginTop: '4px', display: 'block', textAlign: 'center' }}>{usernameStatus.message}</span>}
+                  )}
+                  {isEditingExtras && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', width: '100%', marginTop: '8px' }}>
+                      <button type="button" onClick={handleSaveExtras} disabled={extrasStatus.type === 'loading'} style={{ fontSize: '12px', padding: '6px 12px', flex: '1 1 auto', background: 'var(--accent)', border: 'none', borderRadius: '6px', color: 'var(--bg)', cursor: extrasStatus.type === 'loading' ? 'not-allowed' : 'pointer', opacity: extrasStatus.type === 'loading' ? 0.6 : 1, whiteSpace: 'nowrap' }}>{extrasStatus.type === 'loading' ? 'Saving…' : 'Save'}</button>
+                      <button type="button" onClick={handleCancelExtras} disabled={extrasStatus.type === 'loading'} style={{ fontSize: '12px', padding: '6px 12px', flex: '1 1 auto', background: 'transparent', border: '1px solid rgba(52, 225, 255, 0.3)', borderRadius: '6px', color: 'var(--muted)', cursor: extrasStatus.type === 'loading' ? 'not-allowed' : 'pointer', whiteSpace: 'nowrap' }}>Cancel</button>
+                    </div>
+                  )}
+                  {extrasStatus.message && <div style={{ fontSize: '12px', color: (extrasStatus.type === 'error') ? '#ff6b6b' : (extrasStatus.type === 'success') ? '#00f5a0' : 'var(--muted)' }}>{extrasStatus.message}</div>}
+                </div>
               </div>
             )}
             {editProfileSubTab === 'avatar' && (
@@ -1685,88 +1694,8 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
               </div>
             )}
 
-            {editProfileSubTab && editProfileSubTab !== 'username' && editProfileSubTab !== 'avatar' && (
-            <div className="account-edit-tab-content account-edit-tab-content--above">
-              {editProfileSubTab === 'mood' && (
-                <div className="account-edit-panel">
-                <h2 className="section-title" style={{ margin: 0 }}>Mood &amp; Song</h2>
-                <p className="muted" style={{ fontSize: '12px', margin: 0 }}>Shown on your public profile header.</p>
-                {!isEditingExtras ? (
-                  <div className="account-summary-card">
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '13px', minWidth: 0 }}>
-                      {(profileMoodText || profileMoodEmoji) && <div><span style={{ color: 'var(--muted)' }}>Mood:</span> <span>{profileMoodEmoji}{profileMoodEmoji ? ' ' : ''}{profileMoodText}</span></div>}
-                      {profileHeadline && <div><span style={{ color: 'var(--muted)' }}>Status:</span> <span>{profileHeadline}</span></div>}
-                      {(profileSongUrl || profileSongProvider) && <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><span style={{ color: 'var(--muted)' }}>Song:</span> <span>{profileSongProvider ? `${profileSongProviderLabelText} · ` : ''}{profileSongUrl ? <a href={profileSongUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)' }}>{getSongDescriptor(profileSongUrl)}</a> : ''}</span></div>}
-                      {!profileMoodText && !profileMoodEmoji && !profileHeadline && !profileSongUrl && <div className="muted" style={{ fontSize: '12px' }}>No mood or song set yet.</div>}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => { setIsEditingExtras(true); setIsEditingUsername(false); setIsEditingSocials(false); setUsernameStatus({ type: 'idle', message: null }); setColorStatus({ type: 'idle', message: null }); }}
-                      className="account-edit-profile-btn account-summary-card__btn"
-                    >
-                      Edit Mood &amp; Song
-                    </button>
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    <div>
-                      <label style={{ fontSize: '11px', color: 'var(--muted)', display: 'block', marginBottom: '4px' }}>Mood</label>
-                      <select
-                        className="account-basic-select"
-                        value={MOOD_OPTIONS.some(o => o.text === profileMoodText && o.emoji === profileMoodEmoji) ? MOOD_OPTIONS.find(o => o.text === profileMoodText && o.emoji === profileMoodEmoji).value : (profileMoodText || profileMoodEmoji ? 'custom' : '')}
-                        onChange={(e) => {
-                          const v = e.target.value;
-                          if (v === 'custom') return;
-                          const opt = MOOD_OPTIONS.find(o => o.value === v);
-                          if (opt) { setProfileMoodText(opt.text); setProfileMoodEmoji(opt.emoji); }
-                        }}
-                      >
-                        <option value="">None</option>
-                        {profileMoodText || profileMoodEmoji ? (MOOD_OPTIONS.every(o => o.text !== profileMoodText || o.emoji !== profileMoodEmoji) ? <option value="custom">{profileMoodEmoji}{profileMoodEmoji ? ' ' : ''}{profileMoodText || 'Custom'}</option> : null) : null}
-                        {MOOD_OPTIONS.filter(o => o.value).map((opt) => (
-                          <option key={opt.value} value={opt.value}>{opt.emoji}{opt.emoji ? ' ' : ''}{opt.text}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div><label style={{ fontSize: '11px', color: 'var(--muted)', display: 'block', marginBottom: '4px' }}>Status (optional)</label><input type="text" value={profileHeadline} onChange={(e) => setProfileHeadline(e.target.value)} placeholder="Short tagline" maxLength={300} style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid rgba(52, 225, 255, 0.3)', background: 'rgba(2, 7, 10, 0.6)', color: 'var(--ink)', fontSize: '13px' }} /></div>
-                    <div>
-                      <label style={{ fontSize: '11px', color: 'var(--muted)', display: 'block', marginBottom: '4px' }}>Song URL</label>
-                      <input
-                        type="url"
-                        value={profileSongUrl}
-                        onChange={(e) => {
-                          const v = e.target.value;
-                          setProfileSongUrl(v);
-                          setProfileSongProvider(detectProviderFromUrl(v) || '');
-                        }}
-                        placeholder="https://soundcloud.com/... or YouTube, Spotify, etc."
-                        style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid rgba(52, 225, 255, 0.3)', background: 'rgba(2, 7, 10, 0.6)', color: 'var(--ink)', fontSize: '13px' }}
-                      />
-                      {profileSongUrl.trim() ? (
-                        <div className="muted" style={{ fontSize: '12px', marginTop: '4px' }}>
-                          Detected: {getSongProviderMeta(profileSongProvider || detectProviderFromUrl(profileSongUrl)).label}
-                        </div>
-                      ) : null}
-                    </div>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', cursor: 'pointer' }}><input type="checkbox" checked={profileSongAutoplay} onChange={(e) => setProfileSongAutoplay(e.target.checked)} /><span>Autoplay song on profile (off by default)</span></label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', cursor: 'pointer' }}>
-                      <input type="checkbox" checked={profileSongProviderGlow} onChange={(e) => setProfileSongProviderGlow(e.target.checked)} />
-                      <span>Show song provider color glow behind player</span>
-                    </label>
-                  </div>
-                )}
-                {isEditingExtras && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', width: '100%', marginTop: '8px' }}>
-                    <button type="button" onClick={handleSaveExtras} disabled={extrasStatus.type === 'loading'} style={{ fontSize: '12px', padding: '6px 12px', flex: '1 1 auto', background: 'var(--accent)', border: 'none', borderRadius: '6px', color: 'var(--bg)', cursor: extrasStatus.type === 'loading' ? 'not-allowed' : 'pointer', opacity: extrasStatus.type === 'loading' ? 0.6 : 1, whiteSpace: 'nowrap' }}>{extrasStatus.type === 'loading' ? 'Saving…' : 'Save'}</button>
-                    <button type="button" onClick={handleCancelExtras} disabled={extrasStatus.type === 'loading'} style={{ fontSize: '12px', padding: '6px 12px', flex: '1 1 auto', background: 'transparent', border: '1px solid rgba(52, 225, 255, 0.3)', borderRadius: '6px', color: 'var(--muted)', cursor: extrasStatus.type === 'loading' ? 'not-allowed' : 'pointer', whiteSpace: 'nowrap' }}>Cancel</button>
-                  </div>
-                )}
-                {extrasStatus.message && <div style={{ fontSize: '12px', color: (extrasStatus.type === 'error') ? '#ff6b6b' : (extrasStatus.type === 'success') ? '#00f5a0' : 'var(--muted)' }}>{extrasStatus.message}</div>}
-                </div>
-              )}
-
-              {editProfileSubTab === 'socials' && (
-                <div className="account-edit-panel">
+            {editProfileSubTab === 'socials' && (
+              <div className="account-edit-panel">
                 <h2 className="section-title" style={{ margin: 0 }}>Socials</h2>
                 <p className="muted" style={{ fontSize: '12px', margin: 0 }}>Shown on your public profile&apos;s Socials tab.</p>
                 <div className={!isEditingSocials ? 'account-summary-card' : undefined} style={isEditingSocials ? { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '8px' } : undefined}>
@@ -2028,6 +1957,7 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                   {!isEditingSocials ? (
                   <button
                     type="button"
+                    className="account-summary-card__btn"
                     onClick={() => {
                       setIsEditingSocials(true);
                       setIsEditingUsername(false);
@@ -2045,29 +1975,14 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                       background: 'linear-gradient(135deg, rgba(52, 225, 255, 0.9), rgba(255, 52, 245, 0.9))',
                       color: '#001018',
                       cursor: isEditingSocials ? 'default' : 'pointer',
-                      fontSize: '12px',
-                      transition: 'all 0.2s ease',
                       fontWeight: '600',
-                      padding: '2px 10px',
                       lineHeight: '1.2',
                       opacity: isEditingSocials ? 0.6 : 1,
                       justifySelf: 'end',
                       boxShadow: '0 0 12px rgba(52, 225, 255, 0.3)'
                     }}
-                    onMouseEnter={(e) => {
-                      if (!isEditingSocials) {
-                        e.currentTarget.style.transform = 'translateY(-1px) scale(1.02)';
-                        e.currentTarget.style.boxShadow = '0 0 18px rgba(255, 52, 245, 0.45)';
-                      }
-                    }}
-                    onMouseLeave={(e) => {
-                      if (!isEditingSocials) {
-                        e.currentTarget.style.transform = 'none';
-                        e.currentTarget.style.boxShadow = '0 0 12px rgba(52, 225, 255, 0.3)';
-                      }
-                    }}
                   >
-                    Edit Socials
+                    Edit links
                   </button>
                   ) : null}
                 </div>
@@ -2393,72 +2308,6 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                 </div>
               )}
 
-              {editProfileSubTab === 'stats' && (
-                <div className="account-edit-panel">
-                  <h2 className="section-title" style={{ margin: 0 }}>Stats</h2>
-                  {stats ? (
-                    <div className="profile-stats-block profile-stats-block--grid" style={{ marginTop: '4px' }}>
-                      <div className="profile-stats-grid">
-                        <span className="profile-stat">
-                          <span className="profile-stat-label">Portal entry</span>
-                          <FormattedDate timestamp={stats.joinDate} mode="joinDate" className="profile-stat-value" />
-                        </span>
-                        <span className="profile-stat"><span className="profile-stat-value" style={{ color: getRarityColor(stats.threadCount ?? 0), fontWeight: '600' }}>{stats.threadCount ?? 0}</span><span className="profile-stat-label">threads started</span></span>
-                        <span className="profile-stat"><span className="profile-stat-value" style={{ color: getRarityColor(stats.replyCount ?? 0), fontWeight: '600' }}>{stats.replyCount ?? 0}</span><span className="profile-stat-label">replies contributed</span></span>
-                        <span className="profile-stat"><span className="profile-stat-value" style={{ color: getRarityColor((stats.threadCount ?? 0) + (stats.replyCount ?? 0)), fontWeight: '600' }}>{(stats.threadCount ?? 0) + (stats.replyCount ?? 0)}</span><span className="profile-stat-label">total contribution (post contributions)</span></span>
-                        <span className="profile-stat"><span className="profile-stat-value" style={{ color: getRarityColor(stats.profileViews ?? 0), fontWeight: '600' }}>{stats.profileViews ?? 0}</span><span className="profile-stat-label">profile visits</span></span>
-                        <span className="profile-stat"><span className="profile-stat-value" style={{ color: getRarityColor(stats.timeSpentMinutes ?? 0), fontWeight: '600' }}>{stats.timeSpentMinutes ?? 0}</span><span className="profile-stat-label">minutes spent on the website</span></span>
-                        <span className="profile-stat"><span className="profile-stat-value" style={{ color: getRarityColor(stats.avatarEditMinutes ?? 0), fontWeight: '600' }}>{stats.avatarEditMinutes ?? 0}</span><span className="profile-stat-label">minutes editing your avatar</span></span>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="muted" style={{ padding: '12px' }}>No stats available.</div>
-                  )}
-                </div>
-              )}
-
-              {editProfileSubTab === 'activity' && (
-                <div className="account-edit-panel">
-                  <h2 className="section-title" style={{ margin: 0 }}>Recent activity</h2>
-                  {activityItems.length > 0 ? (
-                    <div className={`profile-activity-list${activityItems.length >= 5 ? ' profile-activity-list--scrollable' : ''}`} style={{ marginTop: '4px' }}>
-                      {activityItems.map(item => (
-                        <a key={item.key} href={item.href} className="profile-activity-item">
-                          {item.type === 'thread' ? (
-                            <>
-                              <span className="activity-label">Posted</span>
-                              <span className="activity-title" title={item.title}>{item.title}</span>
-                              <span className="activity-label">in</span>
-                              <span className="activity-section">{item.section}</span>
-                              <span className="activity-label">on</span>
-                              <FormattedDate timestamp={item.createdAt} className="activity-meta" />
-                            </>
-                          ) : (
-                            <>
-                              <span className="activity-label">Replied to</span>
-                              <span className="activity-title" title={item.title}>{item.title}</span>
-                              {item.section ? (
-                                <>
-                                  <span className="activity-label">in</span>
-                                  <span className="activity-section">{item.section}</span>
-                                </>
-                              ) : null}
-                              <span className="activity-label">on</span>
-                              <FormattedDate timestamp={item.createdAt} className="activity-meta" />
-                            </>
-                          )}
-                        </a>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="muted" style={{ padding: '12px' }}>No recent activity yet.</div>
-                  )}
-                </div>
-              )}
-
-            </div>
-            )}
-
             <div className="account-preview-section-wrap">
               <div className="account-default-tab-row">
                 <label htmlFor="account-default-profile-tab" className="account-default-tab-row__label">
@@ -2484,22 +2333,23 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                 </div>
               </div>
 
-              <div className="account-preview-section-head">
-                <span className="account-preview-section-label">Live Profile Preview</span>
-                <Link
-                  href={`/profile/${encodeURIComponent(user.username)}`}
-                  prefetch={false}
-                  className="account-preview-section-link"
-                >
-                  Open profile ↗
-                </Link>
-              </div>
-
-              <div
-                className={`account-profile-preview${coverPreviewEntry ? ' account-profile-preview--with-cover' : ''}`}
-                data-cover-mode={coverPreviewEntry ? profileCoverMode : undefined}
-                style={coverPreviewEntry ? { '--profile-cover-image': `url(/api/media/${coverPreviewEntry.image_key})` } : undefined}
-              >
+              <details className="account-preview-disclosure">
+                <summary className="account-preview-disclosure__summary">
+                  <span className="account-preview-disclosure__title">
+                    <span className="account-preview-disclosure__chevron" aria-hidden="true">▸</span>
+                    <span className="account-preview-section-label">Live Profile Preview</span>
+                  </span>
+                  <span className="account-preview-disclosure__hint">
+                    <span className="account-preview-disclosure__hint--closed">Show</span>
+                    <span className="account-preview-disclosure__hint--open">Hide</span>
+                  </span>
+                </summary>
+                <div className="account-preview-disclosure__body">
+                  <div
+                    className={`account-profile-preview${coverPreviewEntry ? ' account-profile-preview--with-cover' : ''}`}
+                    data-cover-mode={coverPreviewEntry ? profileCoverMode : undefined}
+                    style={coverPreviewEntry ? { '--profile-cover-image': `url(/api/media/${coverPreviewEntry.image_key})` } : undefined}
+                  >
                 <div className="account-profile-preview-section account-profile-preview-identity">
                   <div className="account-profile-preview-avatar-container">
                     {user.avatar_key ? (
@@ -2586,7 +2436,9 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                     );
                   })()}
                 </div>
-              </div>
+                </div>
+                </div>
+              </details>
             </div>
           </div>
         </div>

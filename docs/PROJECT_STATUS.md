@@ -26,6 +26,12 @@ API route groups live under `src/app/api/`: `account`, `admin`, `auth`, `claim`,
 
 ## Recent updates (December 2026)
 
+### `feat/profile-settings-clean-layout-12-27` (Dec 27 — merged & deployed)
+
+- **Flat `Edit profile` layout & 5 non-scrolling tabs:** Replaced the nested `.account-edit-card` border wrapper with flat `.account-profile-flat` sections, removed read-only `Activity` and `Stats` tabs from the edit switcher, merged `Username` + `Mood & Song` into **`Basics`** (`Basics | Avatar | Gallery | Socials | Notes`, defaulting to `Basics` while normalizing legacy `?subtab=` deep links), and tightened summary card edit buttons (`Edit` / `Edit links`).
+- **Fixed glowing tab pill width bug:** Changed `.tabs-pill .account-edit-tab` / `.profile-tab` from `flex: 1 1 0` (which squeezed labels to `56px` so the glowing ring clipped text) to `flex: 1 0 auto` with responsive mobile padding (`min-width: 0`).
+- **Collapsed `Live Profile Preview`:** Kept `Default profile tab` below the editor and moved `Live Profile Preview` into a collapsed-by-default `<details>` disclosure (removed the duplicate `Open profile ↗` link since `View profile ↗` sits at the top).
+
 ### `feat/profile-settings-reorder-and-guest-pulse-12-27` (Dec 27 — merged & deployed)
 
 - **Reordered `Profile Settings` + `View profile` button:** Moved `<ErrlTabSwitcher />` and the active tab editor to the top of `.account-edit-card` (`AccountTabsClient.js`), placed the `Default profile tab` selector and `Live Profile Preview` below, and added a frosted `View profile ↗` (`View ↗` on `<= 440px`) pill beside the `Profile Settings` heading.
