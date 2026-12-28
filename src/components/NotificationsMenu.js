@@ -110,6 +110,7 @@ export default function NotificationsMenu({
 }) {
   const router = useRouter();
   const [deletingNotificationId, setDeletingNotificationId] = useState(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [filterTab, setFilterTab] = useState('all'); // 'all' | 'unread' | 'social' | 'admin'
   const [confirmClear, setConfirmClear] = useState(false);
@@ -512,27 +513,38 @@ export default function NotificationsMenu({
                           onClick={(e) => {
                             e.preventDefault();
                             e.stopPropagation();
+                            if (confirmDeleteId !== n.id) {
+                              setConfirmDeleteId(n.id);
+                              window.setTimeout(() => {
+                                setConfirmDeleteId((cur) => (cur === n.id ? null : cur));
+                              }, 3500);
+                              return;
+                            }
+                            setConfirmDeleteId(null);
                             handleDeleteNotification(n.id);
                           }}
                           disabled={deletingNotificationId === n.id}
-                          title="Delete notification"
+                          title={confirmDeleteId === n.id ? 'Tap again to delete notification' : 'Delete notification'}
                           style={{
-                            width: 18,
-                            height: 18,
+                            width: confirmDeleteId === n.id ? 'auto' : 18,
+                            height: confirmDeleteId === n.id ? 20 : 18,
                             minWidth: 18,
                             minHeight: 18,
-                            padding: 0,
+                            padding: confirmDeleteId === n.id ? '0 6px' : 0,
                             margin: 0,
-                            background: 'transparent',
-                            border: 'none',
+                            background: confirmDeleteId === n.id ? 'rgba(255, 82, 82, 0.2)' : 'transparent',
+                            border: confirmDeleteId === n.id ? '1px solid rgba(255, 107, 107, 0.5)' : 'none',
                             borderRadius: 4,
                             cursor: deletingNotificationId === n.id ? 'not-allowed' : 'pointer',
-                            opacity: deletingNotificationId === n.id ? 0.5 : 0.45,
+                            opacity: deletingNotificationId === n.id ? 0.5 : confirmDeleteId === n.id ? 1 : 0.45,
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            color: 'var(--muted)',
+                            color: confirmDeleteId === n.id ? '#ff8a8a' : 'var(--muted)',
+                            fontSize: confirmDeleteId === n.id ? '10px' : undefined,
+                            fontWeight: confirmDeleteId === n.id ? 700 : undefined,
                             boxShadow: 'none',
+                            whiteSpace: 'nowrap',
                             transition: 'opacity 0.2s ease, color 0.2s ease'
                           }}
                           onMouseEnter={(e) => {
@@ -542,11 +554,13 @@ export default function NotificationsMenu({
                             }
                           }}
                           onMouseLeave={(e) => {
-                            e.currentTarget.style.opacity = '0.45';
-                            e.currentTarget.style.color = 'var(--muted)';
+                            if (confirmDeleteId !== n.id) {
+                              e.currentTarget.style.opacity = '0.45';
+                              e.currentTarget.style.color = 'var(--muted)';
+                            }
                           }}
                         >
-                          <TrashIcon size={12} />
+                          {confirmDeleteId === n.id ? 'Delete?' : <TrashIcon size={12} />}
                         </button>
                       </div>
                     </div>

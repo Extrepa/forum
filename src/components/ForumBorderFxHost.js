@@ -13,6 +13,7 @@ const VALID_GROWTH_MODES = new Set(['session60m', 'siteTime', 'timeOfDay', 'hype
 const SESSION_FILL_MS = 60 * 60 * 1000; // 60 active minutes to fill full header
 const SITE_TIME_FULL_MIN = 180; // 3 cumulative hours on Forum to fill full header
 const MAX_TRAIL_CIRCLES_PER_HEAD = 48;
+const MAX_TRAIL_CIRCLES_MOBILE = 22;
 const HUE_FILLS = Array.from({ length: 360 }, (_, h) => `hsl(${h}, 96%, 60%)`);
 const CANVAS_PAD = 16;
 
@@ -560,11 +561,21 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
     const ctx = canvas.getContext('2d', { alpha: true });
     if (!ctx) return undefined;
 
+    const isCompactDevice = Boolean(
+      typeof window !== 'undefined' &&
+        window.matchMedia &&
+        window.matchMedia('(max-width: 640px), (pointer: coarse)').matches
+    );
+    const maxTrailCircles = isCompactDevice ? MAX_TRAIL_CIRCLES_MOBILE : MAX_TRAIL_CIRCLES_PER_HEAD;
+
     let headMode = snakeOptsRef.current.snakeHead || 'auto';
     let resolvedHeadKey = '';
     let trailCount = headMode === 'both' ? 2 : 1;
     let heads = [];
     let isScrolling = false;
+    let headerVisible = true;
+    let dialogOpen = Boolean(document.querySelector('dialog[open]'));
+    let lastRenderedDist = -999;
     const pt = { x: 0, y: 0 };
 
     let metrics = { w: 0, h: 0, r: 18, straightH: 0, straightV: 0, arc: 0, total: 0 };
@@ -682,8 +693,8 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
       if (targetLenPx <= 0.5) {
         return { spacing: 3.2, count: 0 };
       }
-      const spacing = Math.max(3.2, targetLenPx / MAX_TRAIL_CIRCLES_PER_HEAD);
-      const count = Math.min(MAX_TRAIL_CIRCLES_PER_HEAD, Math.max(1, Math.round(targetLenPx / spacing)));
+      const spacing = Math.max(3.2, targetLenPx / maxTrailCircles);
+      const count = Math.min(maxTrailCircles, Math.max(1, Math.round(targetLenPx / spacing)));
       return { spacing, count };
     };
 
@@ -757,9 +768,23 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
       const { effSpeed, spacing, count } = ensureSnakeMetrics(curOpts, nowMs);
       if (advance) {
         totalDist += effSpeed * (dtMs / 16.67) * 1.9;
+        // Distance-gated redraw: skip GPU repaint when slow speed moved < 1.6px
+        if (Math.abs(totalDist - lastRenderedDist) < 1.6) {
+          return;
+        }
       }
+      lastRenderedDist = totalDist;
 
-      ctx.clearRect(0, 0, canvasW, canvasH);
+      // Clear only the narrow outer perimeter bands instead of the empty interior
+      const band = CANVAS_PAD * 2 + 14;
+      if (canvasH <= band * 2 || canvasW <= band * 2) {
+        ctx.clearRect(0, 0, canvasW, canvasH);
+      } else {
+        ctx.clearRect(0, 0, canvasW, band);
+        ctx.clearRect(0, canvasH - band, canvasW, band);
+        ctx.clearRect(0, band, band, canvasH - band * 2);
+        ctx.clearRect(canvasW - band, band, band, canvasH - band * 2);
+      }
 
       const headLead = heads.length > 0 ? 4.5 : 0;
       const emitRel = totalDist - headLead;
@@ -834,6 +859,8 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
       !prefersReducedMotion() &&
       !document.hidden &&
       !isScrolling &&
+      headerVisible &&
+      !dialogOpen &&
       metrics.total > 0;
 
     const queueFrame = () => {
@@ -844,7 +871,9 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
 
     const scheduleNextFrame = () => {
       if (!shouldRun()) return;
-      const minFrameMs = cachedMetrics.effSpeed <= 0.5 ? 66 : 40; // ~15fps calm, ~25fps fast
+      const minFrameMs = isCompactDevice
+        ? (cachedMetrics.effSpeed <= 0.5 ? 85 : 55) // ~12fps calm, ~18fps fast on mobile
+        : (cachedMetrics.effSpeed <= 0.5 ? 66 : 40); // ~15fps calm, ~25fps fast on desktop
       if (frameTimerId !== null) {
         window.clearTimeout(frameTimerId);
       }
@@ -901,6 +930,46 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
         });
       });
       ro.observe(header);
+    }
+
+    let io = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      io = new IntersectionObserver((entries) => {
+        const entry = entries[entries.length - 1];
+        const nextVisible = Boolean(entry && entry.isIntersecting);
+        if (nextVisible !== headerVisible) {
+          headerVisible = nextVisible;
+          if (!headerVisible) {
+            stopLoop();
+          } else {
+            lastAdvanceAt = Date.now();
+            startLoop();
+          }
+        }
+      });
+      io.observe(header);
+    }
+
+    let dialogObserver = null;
+    if (typeof MutationObserver !== 'undefined') {
+      dialogObserver = new MutationObserver(() => {
+        const nextDialogOpen = Boolean(document.querySelector('dialog[open]'));
+        if (nextDialogOpen !== dialogOpen) {
+          dialogOpen = nextDialogOpen;
+          if (dialogOpen) {
+            stopLoop();
+          } else {
+            lastAdvanceAt = Date.now();
+            startLoop();
+          }
+        }
+      });
+      dialogObserver.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['open'],
+      });
     }
 
     const onScroll = () => {
@@ -986,6 +1055,8 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
       window.removeEventListener('pagehide', onVisibilityOrPageHide);
       if (resizeRaf) cancelAnimationFrame(resizeRaf);
       if (ro) ro.disconnect();
+      if (io) io.disconnect();
+      if (dialogObserver) dialogObserver.disconnect();
       if (layer.parentNode) layer.parentNode.removeChild(layer);
     };
   }, [headerSnake]);

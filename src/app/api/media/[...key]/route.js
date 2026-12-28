@@ -52,13 +52,16 @@ export async function GET(request, context) {
     if (!headers.get('content-type')) {
       headers.set('content-type', inferContentType(key));
     }
+    if ((headers.get('content-type') || '').toLowerCase().includes('svg')) {
+      headers.set('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+    }
     if (object.httpEtag) {
       headers.set('etag', object.httpEtag);
     }
     headers.set('cache-control', 'public, max-age=31536000, immutable');
     headers.set('x-content-type-options', 'nosniff');
     const origin = request.headers.get('origin') || '';
-    if (key.startsWith('avatars/') && ALLOWED_ORIGINS.has(origin)) {
+    if ((key.startsWith('avatars/') || key.startsWith('errl-designs/')) && ALLOWED_ORIGINS.has(origin)) {
       headers.set('access-control-allow-origin', origin);
       headers.set('vary', 'Origin');
     }

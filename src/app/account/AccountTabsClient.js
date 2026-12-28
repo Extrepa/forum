@@ -17,6 +17,8 @@ import { getSongProviderMeta } from '../../lib/songProviders';
 import { detectProviderFromUrl } from '../../lib/embeds';
 import ErrlTabSwitcher from '../../components/ErrlTabSwitcher';
 import CreatePostModal from '../../components/CreatePostModal';
+import DeleteConfirmModal from '../../components/DeleteConfirmModal';
+import AccountMediaLibraryModal from '../../components/AccountMediaLibraryModal';
 import { useUiPrefs } from '../../components/UiPrefsProvider';
 import { AvatarFramePicker } from '../../components/CompactFxControls';
 import { clearStylePreview, setStylePreview } from '../../lib/stylePreviewBus';
@@ -1110,7 +1112,10 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
     setGuestbookDeletingId(id);
     try {
       const res = await fetch(`/api/account/guestbook/${encodeURIComponent(id)}`, { method: 'DELETE' });
-      if (res.ok) setGuestbookEntries((prev) => prev.filter((e) => e.id !== id));
+      if (res.ok) {
+        setGuestbookEntries((prev) => prev.filter((e) => e.id !== id));
+        setPendingNoteDelete(null);
+      }
     } finally {
       setGuestbookDeletingId(null);
     }
@@ -1123,7 +1128,43 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
   const [galleryDeletingId, setGalleryDeletingId] = useState(null);
   const [galleryCoverId, setGalleryCoverId] = useState(null);
   const [galleryModalEntry, setGalleryModalEntry] = useState(null);
+  const [galleryCaptionDraft, setGalleryCaptionDraft] = useState('');
+  const [galleryCaptionSaving, setGalleryCaptionSaving] = useState(false);
   const [galleryUploadError, setGalleryUploadError] = useState(null);
+  const [mediaLibraryOpen, setMediaLibraryOpen] = useState(false);
+  const [mediaLibraryTab, setMediaLibraryTab] = useState('photos');
+  const [pendingNoteDelete, setPendingNoteDelete] = useState(null);
+  const [pendingGalleryDelete, setPendingGalleryDelete] = useState(null);
+  const refreshGalleryEntries = async () => {
+    try {
+      const res = await fetch('/api/account/gallery', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.entries) setGalleryEntries(data.entries);
+      }
+    } catch (_) {}
+  };
+  const handleSaveGalleryCaption = async () => {
+    if (!galleryModalEntry || galleryCaptionSaving) return;
+    setGalleryCaptionSaving(true);
+    try {
+      const res = await fetch(`/api/account/gallery/${encodeURIComponent(galleryModalEntry.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ caption: galleryCaptionDraft.trim(), setCover: false }),
+      });
+      if (res.ok) {
+        const nextCaption = galleryCaptionDraft.trim();
+        setGalleryEntries((prev) => prev.map((e) => (e.id === galleryModalEntry.id ? { ...e, caption: nextCaption } : e)));
+        setGalleryModalEntry((prev) => (prev ? { ...prev, caption: nextCaption } : prev));
+        setCoverFeedbackMessage('Caption saved!');
+        setCoverFeedbackType('success');
+        setTimeout(() => { setCoverFeedbackMessage(null); setCoverFeedbackType('idle'); }, 2500);
+      }
+    } finally {
+      setGalleryCaptionSaving(false);
+    }
+  };
   const displayedGalleryEntries = galleryEntries.slice(0, GALLERY_MAX);
   const coverPreviewEntry = galleryEntries.find((entry) => entry.is_cover);
   useEffect(() => {
@@ -1177,7 +1218,11 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
     setGalleryDeletingId(id);
     try {
       const res = await fetch(`/api/account/gallery/${encodeURIComponent(id)}`, { method: 'DELETE' });
-      if (res.ok) setGalleryEntries((prev) => prev.filter((e) => e.id !== id));
+      if (res.ok) {
+        setGalleryEntries((prev) => prev.filter((e) => e.id !== id));
+        setPendingGalleryDelete(null);
+        setGalleryModalEntry(null);
+      }
     } finally {
       setGalleryDeletingId(null);
     }
@@ -1620,9 +1665,9 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
             )}
             {editProfileSubTab === 'avatar' && (
               <div className="account-edit-panel">
-                <div style={{ marginBottom: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '6px' }}>
                   <h2 className="section-title" style={{ margin: 0 }}>Avatar</h2>
-                  <span className="muted" style={{ fontSize: '12px' }}>Shown across the forum — edits preview live until you save.</span>
+                  <span className="muted" style={{ fontSize: '11.5px', textAlign: 'right' }}>Live preview until saved</span>
                 </div>
                 <div className="account-avatar-summary">
                   <div className="account-avatar-summary__content">
@@ -1633,22 +1678,28 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                       {user.avatar_key ? (
                         <>
                           <span className={`account-avatar-summary__frame account-avatar-summary__frame--lg is-${avatarFrameDraft || 'glow'}`}>
-                            <AvatarImage src={getAvatarUrl(user.avatar_key)} alt="Avatar preview" size={72} loading="eager" />
+                            <AvatarImage src={getAvatarUrl(user.avatar_key)} alt="Avatar preview" size={56} loading="eager" />
                           </span>
                           <span className={`account-avatar-summary__frame account-avatar-summary__frame--sm is-${avatarFrameDraft || 'glow'}`}>
-                            <AvatarImage src={getAvatarUrl(user.avatar_key)} alt="Mini avatar preview" size={36} loading="eager" />
+                            <AvatarImage src={getAvatarUrl(user.avatar_key)} alt="Mini avatar preview" size={30} loading="eager" />
                           </span>
                         </>
                       ) : (
-                        <div className="no-avatar-placeholder" style={{ width: '72px', height: '72px' }}>No avatar</div>
+                        <div className="no-avatar-placeholder" style={{ width: '56px', height: '56px' }}>No avatar</div>
                       )}
                     </div>
-                    <div className="account-avatar-summary__meta">
-                      <div style={{ fontSize: '13px' }}>Full &amp; mini sizes</div>
-                      <div className="muted" style={{ fontSize: '12px' }}>Open the editor to customize face, eyes, and mouth.</div>
-                    </div>
                   </div>
-                  <div className="account-avatar-summary__action">
+                  <div className="account-avatar-summary__action account-avatar-summary__actions-row">
+                    <button
+                      type="button"
+                      className="errl-studio-reset-btn"
+                      onClick={() => {
+                        setMediaLibraryTab('errls');
+                        setMediaLibraryOpen(true);
+                      }}
+                    >
+                      My Errls
+                    </button>
                     <button
                       type="button"
                       onClick={toggleAvatarEditor}
@@ -1661,11 +1712,11 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                         cursor: 'pointer',
                         fontSize: '12px',
                         fontWeight: '600',
-                        padding: '8px 16px',
-                        minHeight: '34px',
+                        padding: '7px 14px',
+                        minHeight: '32px',
                         lineHeight: '1.2',
                         width: 'auto',
-                        minWidth: '110px'
+                        whiteSpace: 'nowrap',
                       }}
                     >
                       {isEditingAvatar ? 'Close' : 'Edit avatar'}
@@ -2141,7 +2192,31 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                       <span>Show expanded on your public profile by default</span>
                     </label>
                   </div>
-                  <p className="muted" style={{ fontSize: '13px', marginBottom: '4px' }}>Upload images for the Gallery tab (max {GALLERY_MAX}). You can set one as your cover photo.</p>
+                  <p className="muted" style={{ fontSize: '12.5px', marginBottom: '8px' }}>
+                    Display up to {GALLERY_MAX} photos or saved Errl designs on your profile ({galleryEntries.length} / {GALLERY_MAX} used). Tap any tile to manage or remove safely.
+                  </p>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
+                    <button
+                      type="button"
+                      className="errl-studio-reset-btn"
+                      onClick={() => {
+                        setMediaLibraryTab('photos');
+                        setMediaLibraryOpen(true);
+                      }}
+                    >
+                      Browse Forum Photos
+                    </button>
+                    <button
+                      type="button"
+                      className="errl-studio-reset-btn"
+                      onClick={() => {
+                        setMediaLibraryTab('errls');
+                        setMediaLibraryOpen(true);
+                      }}
+                    >
+                      My Errl Designs
+                    </button>
+                  </div>
                   <form onSubmit={handleGalleryUpload} style={{ marginBottom: '16px' }}>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'flex-end' }}>
                       <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px' }}>
@@ -2176,92 +2251,40 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                   </form>
                   {displayedGalleryEntries.length > 0 ? (
                     <>
-                      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${GALLERY_COLS}, 1fr)`, gap: '12px', maxWidth: '100%' }}>
-                        {displayedGalleryEntries.map((entry) => (
+                      <div className="account-gallery-grid">
+                        {displayedGalleryEntries.map((entry) => {
+                          const isSvg = String(entry.image_key || '').toLowerCase().endsWith('.svg');
+                          return (
                           <div
                             key={entry.id}
-                            className="account-gallery-item"
+                            className={`account-gallery-item${isSvg ? ' is-svg' : ''}`}
                             style={{
                               position: 'relative',
                               borderRadius: '10px',
                               overflow: 'hidden',
-                              border: '1px solid rgba(52, 225, 255, 0.2)',
-                              background: 'rgba(2, 7, 10, 0.35)',
+                              border: entry.is_cover ? '1.5px solid rgba(52, 225, 255, 0.72)' : '1px solid rgba(52, 225, 255, 0.2)',
+                              background: isSvg ? 'rgba(6, 16, 28, 0.78)' : 'rgba(2, 7, 10, 0.35)',
                               aspectRatio: '1',
                               minWidth: 0,
                             }}
                           >
                             <button
                               type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleGalleryDelete(entry.id);
+                              onClick={() => {
+                                setGalleryModalEntry(entry);
+                                setGalleryCaptionDraft(entry.caption || '');
+                                setCoverFeedbackMessage(null);
                               }}
-                              disabled={galleryDeletingId === entry.id}
-                              className="account-gallery-delete"
-                              aria-label="Delete image"
-                              style={{
-                                position: 'absolute',
-                                top: '6px',
-                                right: '6px',
-                                width: '20px',
-                                height: '20px',
-                                borderRadius: '999px',
-                                border: 'none',
-                                background: 'rgba(255, 107, 0, 0.2)',
-                                color: '#ff6b6b',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                fontSize: '14px',
-                                cursor: galleryDeletingId === entry.id ? 'not-allowed' : 'pointer',
-                                zIndex: 2,
-                                transition: 'opacity 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease',
-                                boxShadow: '0 0 8px rgba(255, 82, 82, 0.6)',
-                              }}
-                              onMouseEnter={(e) => {
-                                if (galleryDeletingId !== entry.id) {
-                                  e.currentTarget.style.transform = 'scale(1.1)';
-                                  e.currentTarget.style.boxShadow = '0 0 16px rgba(255, 82, 82, 0.8)';
-                                }
-                              }}
-                              onMouseLeave={(e) => {
-                                if (galleryDeletingId !== entry.id) {
-                                  e.currentTarget.style.transform = 'scale(1)';
-                                  e.currentTarget.style.boxShadow = '0 0 8px rgba(255, 82, 82, 0.6)';
-                                }
-                              }}
-                            >
-                              {galleryDeletingId === entry.id ? '…' : '×'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setGalleryModalEntry(entry)}
                               style={{ width: '100%', height: '100%', padding: 0, border: 'none', background: 'none', cursor: 'pointer', display: 'block', lineHeight: 0 }}
-                              aria-label="View full size"
+                              aria-label="Manage gallery item"
                             >
                               {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img src={`/api/media/${entry.image_key}`} alt={entry.caption || 'Gallery'} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                              <img src={`/api/media/${entry.image_key}`} alt={entry.caption || 'Gallery'} style={{ width: '100%', height: '100%', objectFit: isSvg ? 'contain' : 'cover', display: 'block' }} />
                             </button>
-                            <div style={{ padding: '6px 8px', display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
-                              {entry.is_cover && <span style={{ fontSize: '11px', color: 'var(--accent)', fontWeight: '600' }}>Cover</span>}
-                              <button
-                                type="button"
-                                onClick={() => handleGallerySetCover(entry.id)}
-                                disabled={entry.is_cover || galleryCoverId === entry.id || (coverFeedbackType === 'loading' && galleryCoverId === entry.id)}
-                                style={{ fontSize: '11px', padding: '2px 6px', borderRadius: '4px', border: '1px solid rgba(52, 225, 255, 0.3)', background: 'transparent', color: 'var(--muted)', cursor: entry.is_cover || galleryCoverId || (coverFeedbackType === 'loading' && galleryCoverId === entry.id) ? 'not-allowed' : 'pointer' }}
-                              >
-                                {entry.is_cover ? 'Cover photo' : (coverFeedbackType === 'loading' && galleryCoverId === entry.id) ? 'Setting…' : (coverFeedbackType === 'success' && galleryCoverId === entry.id) ? 'Cover photo set!' : (coverFeedbackType === 'error' && galleryCoverId === entry.id) ? 'Failed!' : 'Set cover'}
-                              </button>
-                              {coverFeedbackMessage && coverFeedbackType !== 'idle' && galleryCoverId === entry.id && (
-                                <span style={{ fontSize: '11px', color: coverFeedbackType === 'error' ? '#ff6b6b' : '#00f5a0', marginLeft: '8px' }}>
-                                  {coverFeedbackMessage}
-                                </span>
-                              )}
-                            </div>
-                            {entry.caption && <p style={{ margin: 0, padding: '4px 8px', fontSize: '11px', color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{entry.caption}</p>}
+                            {entry.is_cover ? <span className="account-gallery-cover-pill">Cover</span> : null}
                           </div>
-                        ))}
+                          );
+                        })}
                       </div>
                       {galleryModalEntry ? (
                         <CreatePostModal
@@ -2304,17 +2327,31 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                                 alignItems: 'center',
                                 background: 'rgba(2, 7, 10, 0.75)',
                                 borderRadius: '12px',
-                                padding: '10px 12px',
+                                padding: '12px',
                                 boxShadow: '0 0 16px rgba(2, 7, 10, 0.6)',
                                 backdropFilter: 'blur(6px)',
                               }}
                             >
+                              <div style={{ display: 'flex', gap: '8px', width: '100%', maxWidth: '460px', alignItems: 'center' }}>
+                                <input
+                                  type="text"
+                                  maxLength={500}
+                                  value={galleryCaptionDraft}
+                                  onChange={(e) => setGalleryCaptionDraft(e.target.value)}
+                                  placeholder="Optional caption"
+                                  aria-label="Gallery caption"
+                                  style={{ flex: 1, minWidth: 0, padding: '7px 10px', borderRadius: '8px', border: '1px solid rgba(52, 225, 255, 0.3)', background: 'rgba(2, 7, 10, 0.68)', color: 'var(--ink)', fontSize: '13px' }}
+                                />
+                                <button
+                                  type="button"
+                                  onClick={handleSaveGalleryCaption}
+                                  disabled={galleryCaptionSaving}
+                                  className="errl-studio-save-btn errl-studio-save-btn--sm"
+                                >
+                                  {galleryCaptionSaving ? 'Saving…' : 'Save'}
+                                </button>
+                              </div>
                               <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center' }}>
-                                {coverFeedbackMessage ? (
-                                  <span style={{ fontSize: '12px', color: coverFeedbackType === 'error' ? '#ff6b6b' : '#00f5a0', marginBottom: '6px' }}>
-                                    {coverFeedbackMessage}
-                                  </span>
-                                ) : null}
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -2337,10 +2374,7 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => {
-                                    handleGalleryDelete(galleryModalEntry.id);
-                                    setGalleryModalEntry(null);
-                                  }}
+                                  onClick={() => setPendingGalleryDelete(galleryModalEntry)}
                                   disabled={galleryDeletingId === galleryModalEntry.id}
                                   style={{
                                     padding: '8px 14px',
@@ -2353,7 +2387,7 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                                     boxShadow: '0 0 10px rgba(255, 107, 0, 0.2)',
                                   }}
                                 >
-                                  {galleryDeletingId === galleryModalEntry.id ? 'Deleting…' : 'Delete photo'}
+                                  {galleryDeletingId === galleryModalEntry.id ? 'Removing…' : 'Remove from Gallery'}
                                 </button>
                               </div>
                               {coverFeedbackMessage ? (
@@ -2432,7 +2466,7 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                           <button
                             type="button"
                             className="account-notes-delete-btn"
-                            onClick={() => handleGuestbookDelete(entry.id)}
+                            onClick={() => setPendingNoteDelete(entry)}
                             disabled={guestbookDeletingId === entry.id}
                             style={{
                               position: 'absolute',
@@ -2604,6 +2638,39 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
           </button>
         </div>
       </dialog>
+
+      <AccountMediaLibraryModal
+        isOpen={mediaLibraryOpen}
+        onClose={() => setMediaLibraryOpen(false)}
+        initialTab={mediaLibraryTab}
+        galleryEntries={galleryEntries}
+        userAvatarKey={user?.avatar_key || null}
+        onGalleryChanged={refreshGalleryEntries}
+      />
+
+      <DeleteConfirmModal
+        isOpen={Boolean(pendingNoteDelete)}
+        onClose={() => setPendingNoteDelete(null)}
+        onConfirm={() => pendingNoteDelete && handleGuestbookDelete(pendingNoteDelete.id)}
+        title="Delete visitor note?"
+        message={
+          pendingNoteDelete
+            ? `Delete this note from ${pendingNoteDelete.author_username || 'a visitor'}? "${String(pendingNoteDelete.content || '').slice(0, 80)}${String(pendingNoteDelete.content || '').length > 80 ? '…' : ''}"`
+            : ''
+        }
+        confirmLabel="Delete note"
+        busy={Boolean(guestbookDeletingId)}
+      />
+
+      <DeleteConfirmModal
+        isOpen={Boolean(pendingGalleryDelete)}
+        onClose={() => setPendingGalleryDelete(null)}
+        onConfirm={() => pendingGalleryDelete && handleGalleryDelete(pendingGalleryDelete.id)}
+        title="Remove from Profile Gallery?"
+        message="This removes the item from your Profile Gallery display. If it came from a forum post or saved Errl design, the original stays safe."
+        confirmLabel="Remove"
+        busy={Boolean(galleryDeletingId)}
+      />
       <style jsx global>{`
         .account-basic-select {
           width: auto;

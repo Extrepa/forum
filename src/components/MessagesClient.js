@@ -7,6 +7,7 @@ import Username from './Username';
 import AvatarImage from './AvatarImage';
 import ErrlFaceSvg from './ErrlFaceSvg';
 import CreatePostModal from './CreatePostModal';
+import DeleteConfirmModal from './DeleteConfirmModal';
 import MentionableTextarea from './MentionableTextarea';
 import FormattedDate from './FormattedDate';
 import { renderMarkdown } from '../lib/markdown';
@@ -237,6 +238,8 @@ export default function MessagesClient({ user, isAdmin }) {
   const [groupSubjectDraft, setGroupSubjectDraft] = useState('');
   const [groupAddUsers, setGroupAddUsers] = useState([]);
   const [savingGroup, setSavingGroup] = useState(false);
+  const [pendingConfirm, setPendingConfirm] = useState(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
 
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(null);
@@ -555,53 +558,75 @@ export default function MessagesClient({ user, isAdmin }) {
     }
   };
 
-  const handleDeleteMessage = async (messageId) => {
-    if (!conversation || !window.confirm('Delete this message?')) return;
+  const handleDeleteMessage = (messageId) => {
+    if (!conversation) return;
+    setPendingConfirm({
+      kind: 'message',
+      messageId,
+      title: 'Delete message?',
+      message: 'Are you sure you want to delete this message? This cannot be undone.',
+      confirmLabel: 'Delete',
+    });
+  };
+
+  const handleLeaveConversation = () => {
+    if (!conversation?.id) return;
+    setPendingConfirm({
+      kind: 'leave',
+      title: 'Leave conversation?',
+      message: 'You will stop receiving new messages in this conversation.',
+      confirmLabel: 'Leave',
+    });
+  };
+
+  const handleDeleteConversation = () => {
+    if (!conversation?.id) return;
+    setPendingConfirm({
+      kind: 'conversation',
+      title: 'Move conversation to Trash?',
+      message: 'This conversation will be moved to Trash and hidden from your inbox.',
+      confirmLabel: 'Move to Trash',
+    });
+  };
+
+  const executePendingConfirm = async () => {
+    if (!pendingConfirm || !conversation?.id) return;
+    setConfirmBusy(true);
     try {
-      const res = await fetch(`/api/messages/conversations/${conversation.id}/messages/${messageId}`, {
-        method: 'DELETE'
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || 'Failed to delete message');
+      if (pendingConfirm.kind === 'message') {
+        const res = await fetch(`/api/messages/conversations/${conversation.id}/messages/${pendingConfirm.messageId}`, {
+          method: 'DELETE'
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || 'Failed to delete message');
+        }
+        setMessages((prev) => prev.filter((m) => m.id !== pendingConfirm.messageId));
+        fetchConversations({ silent: true });
+        notifyHeaderBadges();
+      } else if (pendingConfirm.kind === 'leave') {
+        const res = await fetch(`/api/messages/conversations/${conversation.id}/leave`, { method: 'POST' });
+        if (!res.ok) throw new Error('Failed to leave conversation');
+        setSelectedId(null);
+        setConversation(null);
+        setMessages([]);
+        await fetchConversations({ silent: true });
+        notifyHeaderBadges();
+      } else if (pendingConfirm.kind === 'conversation') {
+        const res = await fetch(`/api/messages/conversations/${conversation.id}`, { method: 'DELETE' });
+        if (!res.ok) throw new Error('Failed to delete conversation');
+        setSelectedId(null);
+        setConversation(null);
+        setMessages([]);
+        await fetchConversations({ silent: true });
+        notifyHeaderBadges();
       }
-      setMessages((prev) => prev.filter((m) => m.id !== messageId));
-      fetchConversations({ silent: true });
-      notifyHeaderBadges();
+      setPendingConfirm(null);
     } catch (err) {
       setError(err.message);
-    }
-  };
-
-  const handleLeaveConversation = async () => {
-    if (!conversation?.id) return;
-    if (!window.confirm('Leave this conversation?')) return;
-    try {
-      const res = await fetch(`/api/messages/conversations/${conversation.id}/leave`, { method: 'POST' });
-      if (!res.ok) throw new Error('Failed to leave conversation');
-      setSelectedId(null);
-      setConversation(null);
-      setMessages([]);
-      await fetchConversations({ silent: true });
-      notifyHeaderBadges();
-    } catch (err) {
-      setError(err.message);
-    }
-  };
-
-  const handleDeleteConversation = async () => {
-    if (!conversation?.id) return;
-    if (!window.confirm('Move this conversation to Trash?')) return;
-    try {
-      const res = await fetch(`/api/messages/conversations/${conversation.id}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error('Failed to delete conversation');
-      setSelectedId(null);
-      setConversation(null);
-      setMessages([]);
-      await fetchConversations({ silent: true });
-      notifyHeaderBadges();
-    } catch (err) {
-      setError(err.message);
+      setPendingConfirm(null);
+    } finally {
+      setConfirmBusy(false);
     }
   };
 
@@ -1212,6 +1237,16 @@ export default function MessagesClient({ user, isAdmin }) {
           </div>
         </form>
       </CreatePostModal>
+
+      <DeleteConfirmModal
+        isOpen={Boolean(pendingConfirm)}
+        onClose={() => setPendingConfirm(null)}
+        onConfirm={executePendingConfirm}
+        title={pendingConfirm?.title || 'Confirm action'}
+        message={pendingConfirm?.message || ''}
+        confirmLabel={pendingConfirm?.confirmLabel || 'Delete'}
+        busy={confirmBusy}
+      />
     </div>
   );
 }

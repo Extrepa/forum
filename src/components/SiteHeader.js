@@ -1434,14 +1434,14 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                     </summary>
                     <div className="mobile-nav-fold__list">
                       <div className="mobile-nav-grid">
-                        <a href="https://errl.wtf/" className="mobile-nav-card">
+                        <a href="https://errl.wtf/" className="mobile-nav-card mobile-nav-card--home">
                           <span className="mobile-nav-card__row">
                             <span className="mobile-nav-card__title">Home</span>
                             <span className="mobile-nav-card__ext" aria-hidden="true">↗</span>
                           </span>
                           <span className="mobile-nav-card__desc">Cosmic landing &amp; Phone</span>
                         </a>
-                        <a href="https://errl.wtf/gallery/" className="mobile-nav-card">
+                        <a href="https://errl.wtf/gallery/" className="mobile-nav-card mobile-nav-card--gallery">
                           <span className="mobile-nav-card__row">
                             <span className="mobile-nav-card__title">Gallery</span>
                             <span className="mobile-nav-card__ext" aria-hidden="true">↗</span>
@@ -1450,7 +1450,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                         </a>
                         <button
                           type="button"
-                          className={`mobile-nav-card mobile-nav-card--expand ${mobileStudioOpen ? 'is-open' : ''}`}
+                          className={`mobile-nav-card mobile-nav-card--studio mobile-nav-card--expand ${mobileStudioOpen ? 'is-open' : ''}`}
                           aria-expanded={mobileStudioOpen ? 'true' : 'false'}
                           onClick={() => {
                             setMobileStudioOpen((prev) => {
@@ -1468,7 +1468,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                           </span>
                           <span className="mobile-nav-card__desc">Tools, Designer &amp; toys</span>
                         </button>
-                        <a href="https://errl.wtf/about/" className="mobile-nav-card">
+                        <a href="https://errl.wtf/about/" className="mobile-nav-card mobile-nav-card--about">
                           <span className="mobile-nav-card__row">
                             <span className="mobile-nav-card__title">About</span>
                             <span className="mobile-nav-card__ext" aria-hidden="true">↗</span>
@@ -1478,10 +1478,10 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                       </div>
                       {mobileStudioOpen ? (
                         <div className="mobile-nav-studio-inline" ref={mobileStudioRef}>
-                          <a href="https://errl.wtf/studio/" className="mobile-nav-pill-link">Studio Hub ↗</a>
-                          <a href="https://errl.wtf/errl-designer/" className="mobile-nav-pill-link">Errl Designer ↗</a>
-                          <a href="https://errl.wtf/studio/bubble-blitz/" className="mobile-nav-pill-link">Bubble Blitz ↗</a>
-                          <a href="https://errl.wtf/studio/limewire-simulator/" className="mobile-nav-pill-link">LimeWire ↗</a>
+                          <a href="https://errl.wtf/studio/" className="mobile-nav-pill-link mobile-nav-room-pill">Studio Hub ↗</a>
+                          <a href="https://errl.wtf/errl-designer/" className="mobile-nav-pill-link mobile-nav-room-pill">Errl Designer ↗</a>
+                          <a href="https://errl.wtf/studio/bubble-blitz/" className="mobile-nav-pill-link mobile-nav-room-pill">Bubble Blitz ↗</a>
+                          <a href="https://errl.wtf/studio/limewire-simulator/" className="mobile-nav-pill-link mobile-nav-room-pill">LimeWire ↗</a>
                         </div>
                       ) : null}
                     </div>
@@ -1494,7 +1494,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                     <Link
                       href={isSignedIn ? '/?home=1' : '/'}
                       prefetch={false}
-                      className={`mobile-nav-pill-link ${isActivePath(pathname, '/') ? 'is-active' : ''}`}
+                      className={`mobile-nav-pill-link mobile-nav-pill-link--forum-home ${isActivePath(pathname, '/') ? 'is-active' : ''}`}
                       onClick={() => closeMobileDrawer()}
                     >
                       Forum Home
@@ -1503,7 +1503,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                       <Link
                         href="/feed"
                         prefetch={false}
-                        className={`mobile-nav-pill-link ${isActivePath(pathname, '/feed') ? 'is-active' : ''}`}
+                        className={`mobile-nav-pill-link mobile-nav-pill-link--forum-feed ${isActivePath(pathname, '/feed') ? 'is-active' : ''}`}
                         onClick={() => closeMobileDrawer()}
                       >
                         Forum Feed
@@ -1511,7 +1511,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                     ) : (
                       <button
                         type="button"
-                        className="mobile-nav-pill-link"
+                        className="mobile-nav-pill-link mobile-nav-pill-link--forum-feed"
                         onClick={() => {
                           closeMobileDrawer();
                           triggerGuestAuthMode('signup');
@@ -1523,7 +1523,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                   </div>
 
                   <details
-                    className="mobile-nav-fold"
+                    className="mobile-nav-fold mobile-nav-fold--rooms"
                     open
                     onToggle={(e) => {
                       if (e.currentTarget.open) scrollFoldIntoView(e.currentTarget);
@@ -1534,12 +1534,13 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                       <span className="mobile-nav-fold__count">{activeLibraryLinks.length}</span>
                     </summary>
                     <div className="mobile-nav-grid mobile-nav-fold__list">
-                      {activeLibraryLinks.map((item) => (
+                      {activeLibraryLinks.map((item, idx) => (
                         <Link
                           key={item.href}
                           href={item.href}
                           prefetch={false}
-                          className={`mobile-nav-pill-link ${isActivePath(pathname, item.href) ? 'is-active' : ''}`}
+                          data-accent-idx={idx % 5}
+                          className={`mobile-nav-pill-link mobile-nav-room-pill ${isActivePath(pathname, item.href) ? 'is-active' : ''}`}
                           onClick={() => closeMobileDrawer()}
                         >
                           {item.label}
@@ -1556,7 +1557,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
 
                   {isSignedIn ? (
                     <details
-                      className="mobile-nav-fold"
+                      className="mobile-nav-fold mobile-nav-fold--account"
                       onToggle={(e) => {
                         if (e.currentTarget.open) scrollFoldIntoView(e.currentTarget);
                       }}
@@ -1597,7 +1598,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                 {isSignedIn && (isAdmin || user?.role === 'drip_nomad') ? (
                   <section className="mobile-nav-group mobile-nav-group--vault">
                     <h3 className="mobile-nav-group__title">Admin &amp; Nomads</h3>
-                    <a href="https://errl.wtf/assets/" className="mobile-nav-pill-link">
+                    <a href="https://errl.wtf/assets/" className="mobile-nav-pill-link mobile-nav-pill-link--vault">
                       <span>Element Vault</span>
                       <span className="mobile-nav-card__ext" aria-hidden="true">↗</span>
                     </a>
@@ -1605,46 +1606,60 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                 ) : null}
 
                 <div className="mobile-nav-foot-bar">
-                  {isSignedIn ? (
-                    <details
-                      className="mobile-nav-style"
-                      open={mobileStyleOpen}
-                      onToggle={(e) => setMobileStyleOpen(e.currentTarget.open)}
-                    >
-                      <summary className="mobile-nav-style__summary">
+                  <div className="mobile-nav-foot-bar__row">
+                    {isSignedIn ? (
+                      <button
+                        type="button"
+                        className={`mobile-nav-style__summary${mobileStyleOpen ? ' is-open' : ''}`}
+                        aria-expanded={mobileStyleOpen ? 'true' : 'false'}
+                        aria-controls="mobile-nav-style-panel"
+                        onClick={() => {
+                          if (mobileStyleOpen && quickStyleDirtyRef.current) {
+                            if (!window.confirm('You have unsaved style changes. Discard them and close?')) {
+                              return;
+                            }
+                            clearStylePreview();
+                            setQuickStyleDirty(false);
+                          }
+                          setMobileStyleOpen((prev) => !prev);
+                        }}
+                      >
                         Style · {styleSummaryLabel}
-                      </summary>
-                      <div className="mobile-nav-style__body errl-settings-compact errl-settings-compact--drawer">
-                        {(mobileMenuOpen && mobileStyleOpen) ? (
-                          <ForumStyleControls
-                            user={user}
-                            mode="quick"
-                            onDirtyChange={handleQuickDirtyChange}
-                          />
-                        ) : null}
-                        <div className="mobile-nav-style__links">
-                          <Link
-                            href="/account?tab=settings"
-                            prefetch={false}
-                            className="mobile-nav-style__lab-link"
-                            onClick={() => closeMobileDrawer()}
-                          >
-                            Full Studio →
-                          </Link>
-                        </div>
+                      </button>
+                    ) : (
+                      <span className="mobile-nav-guest-foot-note">Browse public rooms or sign in</span>
+                    )}
+                    <Link
+                      href="/devlog"
+                      prefetch={false}
+                      className="mobile-nav-changelog-btn"
+                      onClick={() => closeMobileDrawer()}
+                    >
+                      Changelog
+                    </Link>
+                  </div>
+                  {(isSignedIn && mobileMenuOpen && mobileStyleOpen) ? (
+                    <div
+                      id="mobile-nav-style-panel"
+                      className="mobile-nav-style__body errl-settings-compact errl-settings-compact--drawer"
+                    >
+                      <ForumStyleControls
+                        user={user}
+                        mode="quick"
+                        onDirtyChange={handleQuickDirtyChange}
+                      />
+                      <div className="mobile-nav-style__links">
+                        <Link
+                          href="/account?tab=settings"
+                          prefetch={false}
+                          className="mobile-nav-style__lab-link"
+                          onClick={() => closeMobileDrawer()}
+                        >
+                          Full Studio →
+                        </Link>
                       </div>
-                    </details>
-                  ) : (
-                    <span className="mobile-nav-guest-foot-note">Browse public rooms or sign in</span>
-                  )}
-                  <Link
-                    href="/devlog"
-                    prefetch={false}
-                    className="mobile-nav-changelog-btn"
-                    onClick={() => closeMobileDrawer()}
-                  >
-                    Changelog
-                  </Link>
+                    </div>
+                  ) : null}
                 </div>
               </div>
             </nav>

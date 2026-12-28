@@ -43,7 +43,7 @@ export async function PATCH(request, { params }) {
 
   const db = await getDb();
   const row = await db
-    .prepare('SELECT id, user_id FROM user_gallery_images WHERE id = ?')
+    .prepare('SELECT id, user_id, caption, is_cover FROM user_gallery_images WHERE id = ?')
     .bind(id)
     .first();
 
@@ -54,8 +54,35 @@ export async function PATCH(request, { params }) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
-  await db.prepare('UPDATE user_gallery_images SET is_cover = 0 WHERE user_id = ?').bind(user.id).run();
-  await db.prepare('UPDATE user_gallery_images SET is_cover = 1 WHERE id = ?').bind(id).run();
+  let body = null;
+  const contentType = request.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
+    try {
+      body = await request.json();
+    } catch {
+      body = null;
+    }
+  }
 
-  return NextResponse.json({ success: true, is_cover: true });
+  const hasCaption = body && Object.prototype.hasOwnProperty.call(body, 'caption');
+  const shouldSetCover = !body || !hasCaption || Boolean(body.setCover);
+
+  if (hasCaption) {
+    const nextCaption = String(body.caption || '').trim().slice(0, 500);
+    await db
+      .prepare('UPDATE user_gallery_images SET caption = ? WHERE id = ?')
+      .bind(nextCaption || null, id)
+      .run();
+  }
+
+  if (shouldSetCover) {
+    await db.prepare('UPDATE user_gallery_images SET is_cover = 0 WHERE user_id = ?').bind(user.id).run();
+    await db.prepare('UPDATE user_gallery_images SET is_cover = 1 WHERE id = ?').bind(id).run();
+  }
+
+  return NextResponse.json({
+    success: true,
+    is_cover: shouldSetCover ? true : Boolean(row.is_cover),
+    ...(hasCaption ? { caption: String(body.caption || '').trim().slice(0, 500) } : {}),
+  });
 }
