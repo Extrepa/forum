@@ -80,6 +80,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
   const mobileSheetRef = useRef(null);
   const mobileSearchInputRef = useRef(null);
   const mobileStudioRef = useRef(null);
+  const mobileStylePanelRef = useRef(null);
 
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [notifyUnreadCount, setNotifyUnreadCount] = useState(0);
@@ -1592,9 +1593,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                     </details>
                   ) : null}
                 </section>
-              </div>
 
-              <div className="mobile-nav-drawer__foot">
                 {isSignedIn && (isAdmin || user?.role === 'drip_nomad') ? (
                   <section className="mobile-nav-group mobile-nav-group--vault">
                     <h3 className="mobile-nav-group__title">Admin &amp; Nomads</h3>
@@ -1605,6 +1604,32 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                   </section>
                 ) : null}
 
+                {(isSignedIn && mobileMenuOpen && mobileStyleOpen) ? (
+                  <div
+                    id="mobile-nav-style-panel"
+                    ref={mobileStylePanelRef}
+                    className="mobile-nav-style__body errl-settings-compact errl-settings-compact--drawer"
+                  >
+                    <ForumStyleControls
+                      user={user}
+                      mode="quick"
+                      onDirtyChange={handleQuickDirtyChange}
+                    />
+                    <div className="mobile-nav-style__links">
+                      <Link
+                        href="/account?tab=settings"
+                        prefetch={false}
+                        className="mobile-nav-style__lab-link"
+                        onClick={() => closeMobileDrawer()}
+                      >
+                        Full Studio →
+                      </Link>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="mobile-nav-drawer__foot">
                 <div className="mobile-nav-foot-bar">
                   <div className="mobile-nav-foot-bar__row">
                     {isSignedIn ? (
@@ -1613,6 +1638,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                         className={`mobile-nav-style__summary${mobileStyleOpen ? ' is-open' : ''}`}
                         aria-expanded={mobileStyleOpen ? 'true' : 'false'}
                         aria-controls="mobile-nav-style-panel"
+                        title={`Style · ${styleSummaryLabel}`}
                         onClick={() => {
                           if (mobileStyleOpen && quickStyleDirtyRef.current) {
                             if (!window.confirm('You have unsaved style changes. Discard them and close?')) {
@@ -1621,10 +1647,21 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                             clearStylePreview();
                             setQuickStyleDirty(false);
                           }
-                          setMobileStyleOpen((prev) => !prev);
+                          setMobileStyleOpen((prev) => {
+                            const next = !prev;
+                            if (next) {
+                              window.requestAnimationFrame(() => {
+                                mobileStylePanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+                              });
+                            }
+                            return next;
+                          });
                         }}
                       >
-                        Style · {styleSummaryLabel}
+                        Style
+                        {(quickStyleDirty || drawerBorderFx !== 'off') ? (
+                          <span className="mobile-nav-style__dot" aria-hidden="true" />
+                        ) : null}
                       </button>
                     ) : (
                       <span className="mobile-nav-guest-foot-note">Browse public rooms or sign in</span>
@@ -1638,28 +1675,6 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                       Changelog
                     </Link>
                   </div>
-                  {(isSignedIn && mobileMenuOpen && mobileStyleOpen) ? (
-                    <div
-                      id="mobile-nav-style-panel"
-                      className="mobile-nav-style__body errl-settings-compact errl-settings-compact--drawer"
-                    >
-                      <ForumStyleControls
-                        user={user}
-                        mode="quick"
-                        onDirtyChange={handleQuickDirtyChange}
-                      />
-                      <div className="mobile-nav-style__links">
-                        <Link
-                          href="/account?tab=settings"
-                          prefetch={false}
-                          className="mobile-nav-style__lab-link"
-                          onClick={() => closeMobileDrawer()}
-                        >
-                          Full Studio →
-                        </Link>
-                      </div>
-                    </div>
-                  ) : null}
                 </div>
               </div>
             </nav>
