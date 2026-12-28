@@ -115,6 +115,7 @@ export function MobileSliderLockGroup({
   children,
   label = 'Sliders',
   compact = false,
+  lockControls = false,
   className = '',
 }) {
   const { isActive } = useMobileSliderLockPref();
@@ -238,7 +239,19 @@ export function MobileSliderLockGroup({
   const handlePointerDown = useCallback((e) => {
     if (!isActive || unlocked) return;
     const target = e.target instanceof Element ? e.target : null;
-    if (!target || target.closest(INTERACTIVE_EXCLUDE)) return;
+    if (!target) return;
+    if (lockControls) {
+      if (target.closest('.errl-slider-guard__btn')) return;
+      pointerRef.current = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        at: performance.now(),
+        moved: false,
+      };
+      return;
+    }
+    if (target.closest(INTERACTIVE_EXCLUDE)) return;
     const sliderRow = target.closest('.errl-studio-slider, .errl-boombox__wave-row, .errl-avatar-slider-row') ||
       (target.querySelector && target.querySelector('input[type="range"]') ? target : null);
     if (!sliderRow) return;
@@ -249,7 +262,7 @@ export function MobileSliderLockGroup({
       at: performance.now(),
       moved: false,
     };
-  }, [isActive, unlocked]);
+  }, [isActive, unlocked, lockControls]);
 
   const handlePointerMove = useCallback((e) => {
     const st = pointerRef.current;
@@ -280,6 +293,7 @@ export function MobileSliderLockGroup({
   const classes = [
     'errl-slider-guard',
     locked ? 'is-locked' : 'is-unlocked',
+    lockControls ? 'is-controls-locked' : '',
     compact ? 'is-compact' : '',
     justUnlocked ? 'is-just-unlocked' : '',
     className,

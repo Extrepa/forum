@@ -31,7 +31,7 @@ npx wrangler d1 migrations apply errl_forum_db --remote
 npm run db:migrations:pending
 ```
 
-## Files (85 files, 0001–0085)
+## Files (86 files, 0001–0086)
 
 | Range | Notes |
 |-------|--------|
@@ -43,6 +43,7 @@ npm run db:migrations:pending
 | **0079** | **`0079_add_user_names.sql`** — `first_name` / `last_name` on `users`. |
 | 0080–0084 | Portal state sync, perf indexes/telemetry, password reset & Google OAuth, trash retention & DM soft delete, portal presets. |
 | **0085** | **`0085_messaging_and_notification_overhaul.sql`** — `dm_participants.last_read_at`, `dm_messages.edited_at`, `users.notify_event_invite_enabled`, default notification normalization, DM/notification indexes. |
+| **0086** | **`0086_user_errl_designs.sql`** — `user_errl_designs` table for cloud-synced Errl Designer creations linked to profile Gallery. |
 
 There is **no** `0072` schema change in history except this placeholder; **0071 → 0073** was a jump in original numbering.
 

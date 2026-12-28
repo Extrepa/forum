@@ -164,7 +164,7 @@ export default function ForumBrowsePulse({ pulse, onNavigate, onFoldToggle }) {
   return (
     <>
       {latest.length > 0 ? (
-        <details className="mobile-nav-fold mobile-nav-pulse" onToggle={foldToggle}>
+        <details className="mobile-nav-fold mobile-nav-fold--pulse mobile-nav-pulse" onToggle={foldToggle}>
           <summary className="mobile-nav-fold__summary">
             <span className="mobile-nav-fold__label">Recent Forum Posts</span>
             <span className="mobile-nav-fold__count">
@@ -199,7 +199,7 @@ export default function ForumBrowsePulse({ pulse, onNavigate, onFoldToggle }) {
       ) : null}
 
       {hasActivityData ? (
-        <details className="mobile-nav-fold mobile-nav-pulse" onToggle={foldToggle}>
+        <details className="mobile-nav-fold mobile-nav-fold--pulse mobile-nav-pulse" onToggle={foldToggle}>
           <summary className="mobile-nav-fold__summary">
             <span className="mobile-nav-fold__label">Forum Activity</span>
             <span className="mobile-nav-fold__count">{activityBadge}</span>
@@ -254,7 +254,7 @@ export default function ForumBrowsePulse({ pulse, onNavigate, onFoldToggle }) {
       ) : null}
 
       {events.length > 0 ? (
-        <details className="mobile-nav-fold mobile-nav-pulse" onToggle={foldToggle}>
+        <details className="mobile-nav-fold mobile-nav-fold--events mobile-nav-pulse" onToggle={foldToggle}>
           <summary className="mobile-nav-fold__summary">
             <span className="mobile-nav-fold__label">Upcoming Events</span>
             <span className="mobile-nav-fold__count">{events.length}</span>

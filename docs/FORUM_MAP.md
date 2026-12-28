@@ -1,6 +1,6 @@
 # Errl Forum — Route & Component Map (`FORUM_MAP.md`)
 
-**Last updated:** 2026-12-26
+**Last updated:** 2026-12-27
 Jump directly to the exact page, component, API, and helper files for any Forum surface.
 
 ---
@@ -45,8 +45,8 @@ Jump directly to the exact page, component, API, and helper files for any Forum 
 | Surface | Routes / Pages | Components / Lib |
 |---------|----------------|------------------|
 | **Auth, OAuth & Reset** | `src/app/api/auth/**`, `src/app/api/claim/**` | `ClaimUsernameForm.js`, `src/lib/auth.js`, `src/lib/session.js`, `src/lib/passwords.js`, `src/lib/authTokens.js`, `src/lib/cors.js`, `src/lib/roles.js` (single source of truth for `Driplet`, `Drip Nomad`, `Drip Guardian`, `Drip Warden` labels and role colors) |
-| **Account Tabs & Settings** | `src/app/account/page.js`, `src/app/account/AccountTabsClient.js`, `src/app/account/AccountSettings.js` | `src/components/ForumStyleControls.js`, `src/lib/studioPresets.js`, `src/lib/stylePreviewBus.js` |
-| **Avatar Studio** | `src/app/account/page.js`, `src/app/api/account/avatar/route.js`, `src/app/api/media/**` | `AvatarCustomizer.js`, `AvatarImage.js`, `ErrlFaceSvg.js`, `ProfileAvatarHero.js`, `src/lib/media.js` |
+| **Account Tabs & Settings** | `src/app/account/page.js`, `src/app/account/AccountTabsClient.js`, `src/app/account/AccountSettings.js`, `src/app/api/account/posted-media/route.js` | `src/components/ForumStyleControls.js`, `src/components/AccountMediaLibraryModal.js`, `src/components/DeleteConfirmModal.js`, `src/lib/mediaLimits.js`, `src/lib/studioPresets.js`, `src/lib/stylePreviewBus.js` |
+| **Avatar Studio** | `src/app/account/page.js`, `src/app/api/account/avatar/route.js`, `src/app/api/account/errl-designs/**`, `src/app/api/media/**` | `AvatarCustomizer.js`, `AvatarImage.js`, `ErrlFaceSvg.js`, `ProfileAvatarHero.js`, `src/lib/media.js` |
 | **Public Profile** | `src/app/profile/[username]/page.js` | `ProfileTabsClient.js`, `ProfileMoodSongBlock.js`, `ProfileSongPlayer.js`, `Username.js`, `src/lib/usernameColor.js` |
 
 ---
@@ -58,7 +58,7 @@ Jump directly to the exact page, component, API, and helper files for any Forum 
 | **Post Admin Controls** | All 14 detail routes (`/[room]/[id]/page.js`) | `PageTopRow.js`, `PostActionMenu.js`, `HidePostButton.js`, `PinPostButton.js`, `LockPostButton.js`, `DeletePostButton.js` |
 | **Admin Console** | `src/app/admin/page.js`, `src/app/admin/moderation/page.js`, `src/app/admin/backups/page.js`, `src/app/api/admin/**` | `AdminConsole.js`, `AdminControlsBar.js`, `AdminStatCard.js`, `src/lib/admin.js`, `src/lib/adminNotifications.js`, `src/lib/audit.js` |
 | **Telemetry & Stats** | `src/app/api/telemetry/**`, `src/app/api/public/pulse/route.js` | `ActiveTimeTracker.js`, `ClickTracker.js`, `ViewTracker.js`, `ThreadViewTracker.js`, `src/lib/stats.js` |
-| **Portal Cloud Sync** | `src/app/api/account/portal-state/route.js`, `src/app/api/portal/presets/route.js` | `src/lib/cors.js`, `src/lib/session.js`, `src/lib/db.js` |
+| **Portal Cloud Sync** | `src/app/api/account/portal-state/route.js`, `src/app/api/account/errl-designs/**`, `src/app/api/portal/presets/route.js` | `src/lib/cors.js`, `src/lib/session.js`, `src/lib/db.js`, `src/lib/mediaLimits.js` |
 
 ---
 

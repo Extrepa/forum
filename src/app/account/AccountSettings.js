@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useBoomboxPrefs } from '../../components/BoomboxPrefsProvider';
 import Username from '../../components/Username';
 import CreatePostModal from '../../components/CreatePostModal';
+import DeleteConfirmModal from '../../components/DeleteConfirmModal';
 import ForumStyleControls from '../../components/ForumStyleControls';
 import { clearStylePreview, setStylePreview } from '../../lib/stylePreviewBus';
 import { getUsernameColorIndex } from '../../lib/usernameColor';
@@ -225,6 +226,15 @@ function EditSheet({ open, title, onClose, children, dirty = false }) {
       confirmOnUnsavedChanges={false}
     >
       {children}
+      <DeleteConfirmModal
+        isOpen={confirmUnlinkGoogle}
+        onClose={() => setConfirmUnlinkGoogle(false)}
+        onConfirm={handleDisconnectGoogle}
+        title="Disconnect Google Sign-In?"
+        message="You will need your username/email and password to sign in until you reconnect Google."
+        confirmLabel="Disconnect"
+        busy={saving}
+      />
       <style jsx global>{`
         .account-edit-modal {
           border-radius: 24px;
@@ -621,6 +631,7 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
   const bypassUnloadRef = useRef(false);
   const [googleOAuthEnabled, setGoogleOAuthEnabled] = useState(false);
   const [googleLinked, setGoogleLinked] = useState(Boolean(user?.google_sub));
+  const [confirmUnlinkGoogle, setConfirmUnlinkGoogle] = useState(false);
   const [hasLocalPassword, setHasLocalPassword] = useState(
     Boolean(user?.password_hash && user.password_hash !== 'oauth_google_only')
   );
@@ -683,6 +694,7 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
       const payload = await res.json();
       if (!res.ok) throw new Error(payload.error || 'Unable to disconnect Google.');
       setGoogleLinked(false);
+      setConfirmUnlinkGoogle(false);
       showAccountStatus('success', 'Google account disconnected.');
     } catch (err) {
       showAccountStatus('error', err.message, { autoClearMs: 0 });
@@ -1282,7 +1294,7 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
                         {hasLocalPassword ? (
                           <button
                             type="button"
-                            onClick={handleDisconnectGoogle}
+                            onClick={() => setConfirmUnlinkGoogle(true)}
                             disabled={saving}
                             style={{
                               fontSize: '11.5px',
@@ -1348,22 +1360,20 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
             </div>
           </SettingsCard>
 
-          <SettingsCard
-            title="Navigation"
-            subtitle="Choose where Forum opens first."
-          >
-            <label className="errl-studio-field">
-              <span>Default landing page</span>
-              <select
-                className="errl-studio-select"
-                value={landingDraft}
-                onChange={(e) => setLandingDraft(e.target.value)}
-              >
-                <option value="feed">Feed (Default)</option>
-                <option value="home">Home</option>
-              </select>
+          <section className="card errl-nav-pref-row" aria-label="Navigation settings">
+            <label htmlFor="account-default-landing" className="errl-nav-pref-row__label">
+              Default landing page
             </label>
-          </SettingsCard>
+            <select
+              id="account-default-landing"
+              className="errl-studio-select errl-nav-pref-row__select"
+              value={landingDraft}
+              onChange={(e) => setLandingDraft(e.target.value)}
+            >
+              <option value="feed">Feed (Default)</option>
+              <option value="home">Home</option>
+            </select>
+          </section>
 
           {/* SEPARATE FEATURE CARD: Errl Boombox */}
           <section className={`card errl-boombox-card${boomboxDraft.enabled ? ' is-active' : ''}`} aria-label="Errl Boombox settings">
@@ -1693,6 +1703,15 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
           }
         }
       `}</style>
+      <DeleteConfirmModal
+        isOpen={confirmUnlinkGoogle}
+        onClose={() => setConfirmUnlinkGoogle(false)}
+        onConfirm={handleDisconnectGoogle}
+        title="Disconnect Google Sign-In?"
+        message="You will need your username/email and password to sign in until you reconnect Google."
+        confirmLabel="Disconnect"
+        busy={saving}
+      />
       <style jsx global>{`
         .secondary-button {
           display: inline-flex;

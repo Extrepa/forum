@@ -272,7 +272,9 @@ export default function ProfileTabsClient({
           {displayedGalleryEntries.length > 0 ? (
             <>
               <div className="profile-gallery-grid" style={{ display: 'grid', gridTemplateColumns: `repeat(${GALLERY_COLS}, 1fr)`, gap: '12px', maxWidth: '100%' }}>
-                {displayedGalleryEntries.map((entry) => (
+                {displayedGalleryEntries.map((entry) => {
+                  const isSvg = String(entry.image_key || '').toLowerCase().endsWith('.svg');
+                  return (
                   <div
                     key={entry.id}
                     role="button"
@@ -283,10 +285,11 @@ export default function ProfileTabsClient({
                       borderRadius: '10px',
                       overflow: 'hidden',
                       border: '1px solid rgba(52, 225, 255, 0.2)',
-                      background: 'rgba(2, 7, 10, 0.35)',
+                      background: isSvg ? 'rgba(6, 16, 28, 0.78)' : 'rgba(2, 7, 10, 0.35)',
                       aspectRatio: '1',
                       cursor: 'pointer',
                       minWidth: 0,
+                      padding: isSvg ? '6px' : 0,
                     }}
                     aria-label="View full size"
                   >
@@ -294,12 +297,13 @@ export default function ProfileTabsClient({
                     <img
                       src={`/api/media/${entry.image_key}`}
                       alt={entry.caption || 'Gallery image'}
-                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                      style={{ width: '100%', height: '100%', objectFit: isSvg ? 'contain' : 'cover', display: 'block' }}
                     />
                     {entry.is_cover && <div style={{ fontSize: '11px', padding: '4px 8px', color: 'var(--accent)', fontWeight: '600' }}>Cover</div>}
                     {entry.caption && <p style={{ margin: 0, padding: '6px 8px', fontSize: '12px', color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{entry.caption}</p>}
                   </div>
-                ))}
+                  );
+                })}
               </div>
               {galleryModalEntry ? (
                 <CreatePostModal

@@ -101,7 +101,7 @@ export function ThemeSwatches({ value, onSelect, defaultValue = 0, ariaLabel = '
             onClick={() => onSelect(option.value)}
           >
             <span className={`errl-swatch-circle errl-swatch-circle--${option.swatch}`} aria-hidden="true" />
-            <span>{option.label}</span>
+            <span className="errl-swatch-label">{option.label}</span>
             {option.value === defaultValue ? <DefaultDot /> : null}
           </button>
         ))}
@@ -189,26 +189,23 @@ export function AvatarFramePicker({
       {showColorPicker ? (
         <div className="errl-avatar-color-bar">
           <div className="errl-avatar-color-bar__head">
-            <span>{value === 'ring' ? 'Ring color' : 'Glow color'}</span>
-            <span className="errl-avatar-color-bar__value">
-              <span
-                className="errl-avatar-color-bar__dot"
-                style={{ background: resolvedFrameColor, boxShadow: `0 0 8px ${resolvedFrameColor}` }}
-                aria-hidden="true"
-              />
-              <span>{normalizedSelected ? normalizedSelected.toUpperCase() : 'Matching username'}</span>
+            <span className="errl-avatar-color-bar__title">
+              <span>{value === 'ring' ? 'Ring color' : 'Glow color'}</span>
+              {normalizedSelected ? (
+                <span className="errl-avatar-color-bar__value">
+                  <span
+                    className="errl-avatar-color-bar__dot"
+                    style={{ background: resolvedFrameColor, boxShadow: `0 0 8px ${resolvedFrameColor}` }}
+                    aria-hidden="true"
+                  />
+                  <span>{normalizedSelected.toUpperCase()}</span>
+                </span>
+              ) : null}
             </span>
-          </div>
-          <div
-            className="errl-avatar-color-bar__swatches"
-            role="radiogroup"
-            aria-label={value === 'ring' ? 'Avatar ring color' : 'Avatar glow color'}
-          >
             <button
               type="button"
               className={`errl-avatar-color-auto${!normalizedSelected ? ' is-active' : ''}`}
-              role="radio"
-              aria-checked={!normalizedSelected}
+              aria-pressed={!normalizedSelected}
               title="Match your current username color"
               onClick={() => onColorSelect(null)}
             >
@@ -219,6 +216,12 @@ export function AvatarFramePicker({
               />
               <span>Match username</span>
             </button>
+          </div>
+          <div
+            className="errl-avatar-color-bar__swatches"
+            role="radiogroup"
+            aria-label={value === 'ring' ? 'Avatar ring color' : 'Avatar glow color'}
+          >
             {AVATAR_COLOR_SWATCHES.map((swatch) => {
               const hex = swatch.hex.toLowerCase();
               const isActive = normalizedSelected === hex;

@@ -44,6 +44,7 @@ import {
   ThemeSwatches,
 } from './CompactFxControls';
 import { MobileSliderLockGroup, useMobileSliderLockPref } from './MobileSliderGuard';
+import DeleteConfirmModal from './DeleteConfirmModal';
 
 const STUDIO_PREVIEW_KEYS = [
   'uiColorMode',
@@ -221,6 +222,7 @@ export default function ForumStyleControls({
   const [selectedPresetId, setSelectedPresetId] = useState('');
   const [saveFormOpen, setSaveFormOpen] = useState(false);
   const [presetNameInput, setPresetNameInput] = useState('');
+  const [pendingPresetDelete, setPendingPresetDelete] = useState(null);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState({ type: 'idle', message: null });
   const noticeTimerRef = useRef(null);
@@ -443,10 +445,18 @@ export default function ForumStyleControls({
   const handleDeletePreset = () => {
     if (!selectedPresetId) return;
     const found = savedPresets.find((p) => p.id === selectedPresetId);
-    const next = deleteStudioPreset(selectedPresetId);
+    if (!found) return;
+    setPendingPresetDelete(found);
+  };
+
+  const confirmDeletePreset = () => {
+    if (!pendingPresetDelete) return;
+    const target = pendingPresetDelete;
+    const next = deleteStudioPreset(target.id);
     setSavedPresets(next);
     setSelectedPresetId('');
-    if (found) showNotice('success', `Deleted preset "${found.name}".`);
+    setPendingPresetDelete(null);
+    showNotice('success', `Deleted preset "${target.name}".`);
   };
 
   const handleReset = () => {
@@ -737,9 +747,6 @@ export default function ForumStyleControls({
         <div className="errl-studio-head">
           <div className="errl-studio-head__titles">
             <h3 className="section-title errl-studio-title">Theme &amp; UI Studio</h3>
-            <span className="errl-studio-badge">
-              {colorModeLabel} · {activeBorderLabel}
-            </span>
             {isDirty ? (
               <span className="errl-studio-custom-pill">Unsaved</span>
             ) : null}
@@ -829,8 +836,10 @@ export default function ForumStyleControls({
         </div>
       ) : null}
 
-      <div className="errl-studio-section">
-        {/* COLOR MODE */}
+      {(() => {
+        const studioMainSection = (
+        <div className="errl-studio-section">
+          {/* COLOR MODE */}
         <div className="errl-studio-field">
           <span>Color mode</span>
           <ThemeSwatches value={draftColorMode} defaultValue={0} onSelect={handleColorTheme} />
@@ -1137,6 +1146,13 @@ export default function ForumStyleControls({
         {/* SAVED STYLES BAR (quick mode bottom) */}
         {!isFull ? presetsControls : null}
       </div>
+        );
+        return !isFull ? (
+          <MobileSliderLockGroup label="Style controls" compact={true} lockControls={true}>
+            {studioMainSection}
+          </MobileSliderLockGroup>
+        ) : studioMainSection;
+      })()}
 
       {/* ADVANCED ACCORDIONS (full mode only — closed by default) */}
       {isFull ? (
@@ -1382,6 +1398,15 @@ export default function ForumStyleControls({
           {status.message}
         </div>
       ) : null}
+
+      <DeleteConfirmModal
+        isOpen={Boolean(pendingPresetDelete)}
+        onClose={() => setPendingPresetDelete(null)}
+        onConfirm={confirmDeletePreset}
+        title="Delete saved preset?"
+        message={pendingPresetDelete ? `Delete "${pendingPresetDelete.name}" from your saved style presets? This cannot be undone.` : ''}
+        confirmLabel="Delete preset"
+      />
     </div>
   );
 }

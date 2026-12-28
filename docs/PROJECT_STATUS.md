@@ -1,6 +1,6 @@
 # Errl Forum — Project Status
 
-**Last updated:** 2026-12-26
+**Last updated:** 2026-12-27
 **Purpose:** Single entry point for what is live on `forum.errl.wtf`, D1 migration status, cross-site contracts, and the documentation map.
 **Companion repo:** [Extrepa/errl-portal](https://github.com/Extrepa/errl-portal) (`https://errl.wtf/`) — interactive landing scene, Errl Phone, Errl Designer, Gallery, Element Vault, Studio toys, and Errl lore archive.
 
@@ -25,6 +25,16 @@ API route groups live under `src/app/api/`: `account`, `admin`, `auth`, `claim`,
 ---
 
 ## Recent updates (December 2026)
+
+### `feat/mobile-ui-media-errls-12-27` (Dec 27 — merged & deployed)
+
+- **Mobile Browse drawer footer & quick Style lock:** Refactored `.mobile-nav-foot-bar` into a top row (`Style · ...` toggle + `Changelog` link) above a full-width `#mobile-nav-style-panel`; set Border FX chips to 3 non-wrapping columns (`text-overflow: ellipsis`). Added `lockControls` mode on `MobileSliderLockGroup` (`src/components/MobileSliderGuard.js`) and wrapped quick `ForumStyleControls` (`!isFull`) so the entire card is scroll-safe locked until unlocked.
+- **Swatch overflow, Profile spacing & compact Account cards:** Fixed `.errl-swatch-btn` overflow with absolute top-right `<DefaultDot />` on swatches and border chips (`CompactFxControls.js`). Added top spacing on `.profile-tabs-wrapper` so the song player clears the tabs pill. Condensed `Navigation` prefs (`AccountSettings.js`) to a single line, slimmed `.errl-studio-head` (`ForumStyleControls.js`), compacted the Avatar summary row with a `My Errls` button (`AccountTabsClient.js`), and deduplicated `AvatarFramePicker`'s `Match username` control into the header above a 9-column swatch row.
+- **Browse drawer color accents & dropdown reveals:** Added per-item `--nav-item-accent` tokens and colored open fold reveals (`--fold-accent`) across `SiteHeader.js`, `ForumBrowsePulse.js`, and `globals.css` with Mono (`data-ui-color-mode='1'`) and Neon (`'2'`) parity matching `errl.wtf`.
+- **Header Bubble Snake mobile GPU optimizations:** Updated `ForumBorderFxHost.js` with `IntersectionObserver` off-screen pause, `MutationObserver` pause while any `<dialog[open]>` is open, mobile trail cap (`22` vs `48`), mobile cadence throttling, distance-gated redraw skip (`1.6px`), 4-band perimeter `clearRect`, `contain: layout style`, and removed mobile `box-shadow` blur on `.errl-header-snake-head`.
+- **Consistent delete confirmations:** Upgraded `DeleteConfirmModal.js` (`title`, `message`, `confirmLabel`, `busy`) and wired confirmations into Account Notes, Gallery removals, Saved Presets, Disconnect Google, and `MessagesClient.js` (replacing `window.confirm`); added 2-tap inline `Delete?` confirm in `NotificationsMenu.js`.
+- **Connected Forum Photos & My Errls library:** Added `src/lib/mediaLimits.js` (`PROFILE_GALLERY_DISPLAY_LIMIT = 10`, `ERRL_DESIGNS_MAX = 30`, `POSTED_MEDIA_QUERY_LIMIT = 120`, `sanitizeErrlSvg`), migration `0086_user_errl_designs.sql`, `/api/account/posted-media`, `/api/account/errl-designs`, `/api/account/errl-designs/[id]`, and `src/components/AccountMediaLibraryModal.js` (2-tab Forum Photos + My Errls modal with caption edit, Set Cover, Display/Remove on Profile Gallery, `Open Post to Edit / Remove ↗`, `Open in Errl Designer ↗`, and confirmed Delete Saved Errl). Removed bare `×` corner delete buttons from Account Gallery tiles, added responsive 3-col mobile / 5-col desktop grid, and applied `objectFit: 'contain'` for SVG items in both `AccountTabsClient.js` and `ProfileTabsClient.js`. Extended `/api/media/[...key]/route.js` with `errl-designs/` CORS and SVG CSP sandbox header.
+- **Migrations:** Added **`0086_user_errl_designs.sql`** (86 total migrations, `0001`–`0086`).
 
 ### `feat/mobile-slider-scroll-lock` (Dec 26 — merged & deployed)
 
@@ -56,7 +66,7 @@ API route groups live under `src/app/api/`: `account`, `admin`, `auth`, `claim`,
 ## D1 migrations & bindings
 
 - **Database:** `errl_forum_db` (binding `DB`)
-- **Migrations:** 85 append-only SQL files (`0001`–`0085`). Latest: **`0085_messaging_and_notification_overhaul.sql`**. See [04-Migrations/MIGRATION_ORDER.md](./04-Migrations/MIGRATION_ORDER.md).
+- **Migrations:** 86 append-only SQL files (`0001`–`0086`). Latest: **`0086_user_errl_designs.sql`**. See [04-Migrations/MIGRATION_ORDER.md](./04-Migrations/MIGRATION_ORDER.md).
 - **Storage:** Cloudflare R2 bucket `errl-forum-uploads` (binding `UPLOADS`).
 - **Environment separation:** Preview deploys (`[env.preview]` in `wrangler.toml`) use `workers.dev` URLs with empty `routes` so they never claim `forum.errl.wtf`.
 
@@ -69,6 +79,7 @@ API route groups live under `src/app/api/`: `account`, `admin`, `auth`, `claim`,
 3. **Mood themes & backdrop parity:** `src/lib/moodThemes.js`, `src/components/PortalBackdrop.js` (reads `errl_fx_v1` cookie when Forum-isolated `errl_forum_backdrop_fx_v1` is unset).
 4. **Two-way Avatar ↔ Errl sync:** `src/components/AvatarCustomizer.js`, `src/components/ErrlFaceSvg.js`, `/api/account/avatar`.
 5. **Border FX parity:** `src/components/ForumBorderFxHost.js`, `src/components/CompactFxControls.js`, `src/lib/fxIntensityPresets.js`.
+6. **Cloud Errl Designer library sync:** `/api/account/errl-designs` (`0086_user_errl_designs.sql`), `/api/account/errl-designs/[id]`, `/api/media/errl-designs/*` (CORS + SVG CSP sandbox), `src/lib/mediaLimits.js`, and `src/components/AccountMediaLibraryModal.js` ↔ `errl-portal` `errl-session.mjs` & `errl-designer.js` (`?design=<id>`).
 
 ---
 
@@ -93,7 +104,7 @@ API route groups live under `src/app/api/`: `account`, `admin`, `auth`, `claim`,
 | [Development-Workflow.md](./Development-Workflow.md) | Feature branch & PR workflow |
 | [Errl-Forum_GitHub-Cloudflare-Workflow.md](./Errl-Forum_GitHub-Cloudflare-Workflow.md) | GitHub + Cloudflare Worker workflow |
 | [Quick-Reference.md](./Quick-Reference.md) | Command cheat sheet |
-| [04-Migrations/MIGRATION_ORDER.md](./04-Migrations/MIGRATION_ORDER.md) | Canonical D1 migration order (`0001`–`0085`) |
+| [04-Migrations/MIGRATION_ORDER.md](./04-Migrations/MIGRATION_ORDER.md) | Canonical D1 migration order (`0001`–`0086`) |
 | [03-Features/COMMUNITY_ROOMS_AND_CONTENT.md](./03-Features/COMMUNITY_ROOMS_AND_CONTENT.md) | 16 rooms, Feed, Search, uploads, drafts & Trash |
 | [03-Features/AUTH_ACCOUNTS_AND_ROLES.md](./03-Features/AUTH_ACCOUNTS_AND_ROLES.md) | Auth, Google OAuth, cookies, roles & Portal bridge |
 | [03-Features/MESSAGING_NOTIFICATIONS_AND_HEADER_UPDATE.md](./03-Features/MESSAGING_NOTIFICATIONS_AND_HEADER_UPDATE.md) | DMs, notifications, section bells & header menu |
