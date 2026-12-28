@@ -22729,8 +22729,14 @@ main .account-gallery-quick-actions button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 6px;
+  gap: 12px;
+  padding: 10px 2px 10px;
+  margin: 0;
+}
+
+.account-page-title-row .section-title {
+  font-size: clamp(19px, 4.8vw, 24px);
+  line-height: 1.2;
 }
 
 .profile-view-quick-btn {
@@ -22923,6 +22929,10 @@ main .account-gallery-quick-actions button {
 
 .account-preview-disclosure__body {
   padding: 0 10px 10px;
+}
+
+.account-stats-disclosure__body .profile-stats-block {
+  margin-top: 0;
 }
 
 .account-preview-disclosure__body .account-profile-preview {
