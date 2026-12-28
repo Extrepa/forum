@@ -85,7 +85,7 @@ export function DefaultDot({ label = 'Default' }) {
   return <span className="errl-default-dot" title={label} aria-label={label} />;
 }
 
-export function ThemeSwatches({ value, onSelect, defaultValue = 0, ariaLabel = 'Color theme' }) {
+export function ThemeSwatches({ value, onSelect, defaultValue = 0, neonColor = '#34e1ff', ariaLabel = 'Color theme' }) {
   return (
     <div className="errl-settings-compact">
       <div className="errl-swatch-row" role="radiogroup" aria-label={ariaLabel}>
@@ -100,7 +100,11 @@ export function ThemeSwatches({ value, onSelect, defaultValue = 0, ariaLabel = '
             title={option.value === defaultValue ? `${option.label} (Default)` : option.label}
             onClick={() => onSelect(option.value)}
           >
-            <span className={`errl-swatch-circle errl-swatch-circle--${option.swatch}`} aria-hidden="true" />
+            <span
+              className={`errl-swatch-circle errl-swatch-circle--${option.swatch}`}
+              style={option.swatch === 'neon' ? { '--neon-swatch-color': neonColor || '#34e1ff' } : undefined}
+              aria-hidden="true"
+            />
             <span className="errl-swatch-label">{option.label}</span>
             {option.value === defaultValue ? <DefaultDot /> : null}
           </button>

@@ -47,7 +47,13 @@ const getSongDescriptor = (sourceUrl) => {
     }
     const segments = parsed.pathname.split('/').filter(Boolean);
     if (segments.length) {
-      return segments[segments.length - 1];
+      let raw = segments[segments.length - 1];
+      try { raw = decodeURIComponent(raw); } catch {}
+      // Humanize dashed/underscored track slugs cleanly for display
+      return raw
+        .replace(/[-_]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
     }
     return parsed.host;
   } catch {
@@ -1485,6 +1491,30 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
               </div>
             </div>
 
+            <div className="account-default-tab-row">
+              <label htmlFor="account-default-profile-tab" className="account-default-tab-row__label">
+                Default profile tab
+                <span className="account-default-tab-row__hint">Opened first on your public profile</span>
+              </label>
+              <div className="account-default-tab-row__control">
+                <select
+                  id="account-default-profile-tab"
+                  className="errl-studio-select account-default-tab-row__select"
+                  value={defaultProfileTab || 'none'}
+                  disabled={defaultTabSaving}
+                  onChange={(e) => handleDefaultTabChange(e.target.value)}
+                >
+                  <option value="none">Collapsed (none)</option>
+                  <option value="activity">Activity</option>
+                  <option value="gallery">Gallery</option>
+                  <option value="guestbook">Notes</option>
+                  <option value="socials">Socials</option>
+                  <option value="stats">Stats</option>
+                </select>
+                {defaultTabSaving ? <span className="muted" style={{ fontSize: '11px' }}>Saving…</span> : null}
+              </div>
+            </div>
+
             <ErrlTabSwitcher
               tabs={EDIT_PROFILE_SUB_TABS}
               activeTab={editProfileSubTab}
@@ -1784,24 +1814,23 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
             <div className="account-edit-tab-content account-edit-tab-content--above">
               {editProfileSubTab === 'mood' && (
                 <div className="account-edit-panel">
-                <h2 className="section-title" style={{ margin: 0 }}>Mood & Song</h2>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', marginBottom: '2px' }}>
-                  <span className="muted" style={{ fontSize: '13px' }}>Shown on your public profile header.</span>
-                  <button
-                    type="button"
-                    onClick={() => { setIsEditingExtras(true); setIsEditingUsername(false); setIsEditingSocials(false); setUsernameStatus({ type: 'idle', message: null }); setColorStatus({ type: 'idle', message: null }); }}
-                    disabled={isEditingExtras}
-                    style={{ borderRadius: '999px', border: 'none', background: isEditingExtras ? 'rgba(52, 225, 255, 0.3)' : 'linear-gradient(135deg, rgba(52, 225, 255, 0.9), rgba(255, 52, 245, 0.9))', color: '#001018', cursor: isEditingExtras ? 'default' : 'pointer', fontSize: '12px', fontWeight: '600', padding: '2px 10px', lineHeight: '1.2', opacity: isEditingExtras ? 0.6 : 1 }}
-                  >
-                    {isEditingExtras ? 'Editing…' : 'Edit Mood & Song'}
-                  </button>
-                </div>
+                <h2 className="section-title" style={{ margin: 0 }}>Mood &amp; Song</h2>
+                <p className="muted" style={{ fontSize: '12px', margin: 0 }}>Shown on your public profile header.</p>
                 {!isEditingExtras ? (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '13px' }}>
-                    {(profileMoodText || profileMoodEmoji) && <div><span style={{ color: 'var(--muted)' }}>Mood:</span> <span>{profileMoodEmoji}{profileMoodEmoji ? ' ' : ''}{profileMoodText}</span></div>}
-                    {profileHeadline && <div><span style={{ color: 'var(--muted)' }}>Status:</span> <span>{profileHeadline}</span></div>}
-                    {(profileSongUrl || profileSongProvider) && <div><span style={{ color: 'var(--muted)' }}>Song:</span> <span>{profileSongProvider ? profileSongProviderLabelText : ''} {profileSongUrl ? <a href={profileSongUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)' }}>{profileSongUrl}</a> : ''}</span></div>}
-                    {!profileMoodText && !profileMoodEmoji && !profileHeadline && !profileSongUrl && <div className="muted" style={{ fontSize: '12px' }}>No mood or song set. Click Edit to add.</div>}
+                  <div className="account-summary-card">
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '13px', minWidth: 0 }}>
+                      {(profileMoodText || profileMoodEmoji) && <div><span style={{ color: 'var(--muted)' }}>Mood:</span> <span>{profileMoodEmoji}{profileMoodEmoji ? ' ' : ''}{profileMoodText}</span></div>}
+                      {profileHeadline && <div><span style={{ color: 'var(--muted)' }}>Status:</span> <span>{profileHeadline}</span></div>}
+                      {(profileSongUrl || profileSongProvider) && <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><span style={{ color: 'var(--muted)' }}>Song:</span> <span>{profileSongProvider ? `${profileSongProviderLabelText} · ` : ''}{profileSongUrl ? <a href={profileSongUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)' }}>{getSongDescriptor(profileSongUrl)}</a> : ''}</span></div>}
+                      {!profileMoodText && !profileMoodEmoji && !profileHeadline && !profileSongUrl && <div className="muted" style={{ fontSize: '12px' }}>No mood or song set yet.</div>}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => { setIsEditingExtras(true); setIsEditingUsername(false); setIsEditingSocials(false); setUsernameStatus({ type: 'idle', message: null }); setColorStatus({ type: 'idle', message: null }); }}
+                      className="account-edit-profile-btn account-summary-card__btn"
+                    >
+                      Edit Mood &amp; Song
+                    </button>
                   </div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -1863,21 +1892,13 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
 
               {editProfileSubTab === 'socials' && (
                 <div className="account-edit-panel">
-                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '2px' }}>
-                  <h2 className="section-title" style={{ margin: 0, marginBottom: 0 }}>Socials</h2>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--muted)', cursor: 'pointer' }}>
-                    <input type="checkbox" checked={defaultProfileTab === 'socials'} onChange={(e) => handleDefaultTabChange(e.target.checked ? 'socials' : 'none')} disabled={defaultTabSaving} style={{ margin: 0 }} />
-                    <span>Show expanded on your public profile by default</span>
-                  </label>
-                </div>
-                <p className="muted" style={{ fontSize: '12px', marginBottom: '2px' }}>These links appear on your profile in the Socials tab (Lately).</p>
-                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center', gap: '12px' }}>
+                <h2 className="section-title" style={{ margin: 0 }}>Socials</h2>
+                <p className="muted" style={{ fontSize: '12px', margin: 0 }}>Shown on your public profile&apos;s Socials tab.</p>
+                <div className={!isEditingSocials ? 'account-summary-card' : undefined} style={isEditingSocials ? { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '8px' } : undefined}>
                   <div style={{ minWidth: 0 }}>
                     {/* Social Links Display - only show when NOT editing socials */}
                     {!isEditingSocials && stats?.profileLinks && stats.profileLinks.length > 0 && (
-                      <div>
-                        <strong>Socials:</strong>
-                        <div style={{ marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '6px', alignItems: 'flex-start' }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
                         {stats.profileLinks.map((link) => {
                           if (typeof link !== 'object' || !link.platform || !link.url) return null;
                           const platformData = socialPlatforms.find(p => p.value === link.platform);
@@ -1940,8 +1961,10 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                             </a>
                           );
                         })}
-                        </div>
                       </div>
+                    )}
+                    {!isEditingSocials && (!stats?.profileLinks || stats.profileLinks.length === 0) && (
+                      <div className="muted" style={{ fontSize: '12px' }}>No social links added yet.</div>
                     )}
 
                     {/* Social Media Links - only show when editing socials */}
@@ -2185,17 +2208,14 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
 
               {editProfileSubTab === 'gallery' && (
                 <div className="account-edit-panel">
-                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '2px' }}>
-                    <h2 className="section-title" style={{ margin: 0, marginBottom: 0 }}>Gallery</h2>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--muted)', cursor: 'pointer' }}>
-                      <input type="checkbox" checked={defaultProfileTab === 'gallery'} onChange={(e) => handleDefaultTabChange(e.target.checked ? 'gallery' : 'none')} disabled={defaultTabSaving} style={{ margin: 0 }} />
-                      <span>Show expanded on your public profile by default</span>
-                    </label>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                    <h2 className="section-title" style={{ margin: 0 }}>Gallery</h2>
+                    <span className="muted" style={{ fontSize: '12px', whiteSpace: 'nowrap' }}>{galleryEntries.length} / {GALLERY_MAX} displayed</span>
                   </div>
-                  <p className="muted" style={{ fontSize: '12.5px', marginBottom: '8px' }}>
-                    Display up to {GALLERY_MAX} photos or saved Errl designs on your profile ({galleryEntries.length} / {GALLERY_MAX} used). Tap any tile to manage or remove safely.
+                  <p className="muted" style={{ fontSize: '12px', margin: 0 }}>
+                    Display photos or saved Errl designs on your profile. Tap any tile to manage or remove safely.
                   </p>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
+                  <div className="account-gallery-quick-actions">
                     <button
                       type="button"
                       className="errl-studio-reset-btn"
@@ -2204,7 +2224,7 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                         setMediaLibraryOpen(true);
                       }}
                     >
-                      Browse Forum Photos
+                      Forum Photos
                     </button>
                     <button
                       type="button"
@@ -2217,7 +2237,7 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                       My Errl Designs
                     </button>
                   </div>
-                  <form onSubmit={handleGalleryUpload} style={{ marginBottom: '16px' }}>
+                  <form onSubmit={handleGalleryUpload} style={{ marginBottom: '8px' }}>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'flex-end' }}>
                       <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px' }}>
                         <span style={{ color: '#F5FFB7', fontSize: '13px' }}>Image</span>
@@ -2437,14 +2457,8 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
 
               {editProfileSubTab === 'guestbook' && (
                 <div className="account-edit-panel">
-                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '2px' }}>
-                    <h2 className="section-title" style={{ margin: 0, marginBottom: 0 }}>Notes</h2>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--muted)', cursor: 'pointer' }}>
-                      <input type="checkbox" checked={defaultProfileTab === 'guestbook'} onChange={(e) => handleDefaultTabChange(e.target.checked ? 'guestbook' : 'none')} disabled={defaultTabSaving} style={{ margin: 0 }} />
-                      <span>Show expanded on your public profile by default</span>
-                    </label>
-                  </div>
-                  <p className="muted" style={{ fontSize: '13px', marginBottom: '2px', marginTop: '2px' }}>Messages from visitors appear in the Notes tab on your profile. You can delete any message here.</p>
+                  <h2 className="section-title" style={{ margin: 0 }}>Notes</h2>
+                  <p className="muted" style={{ fontSize: '12px', margin: 0 }}>Messages from visitors appear in the Notes tab on your profile. You can delete any message here.</p>
                   {guestbookEntries.length > 0 ? (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                       {guestbookEntries.map((entry) => (
@@ -2506,13 +2520,7 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
 
               {editProfileSubTab === 'stats' && (
                 <div className="account-edit-panel">
-                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '2px' }}>
-                    <h2 className="section-title" style={{ margin: 0 }}>Stats</h2>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--muted)', cursor: 'pointer' }}>
-                      <input type="checkbox" checked={defaultProfileTab === 'stats'} onChange={(e) => handleDefaultTabChange(e.target.checked ? 'stats' : 'none')} disabled={defaultTabSaving} style={{ margin: 0 }} />
-                      <span>Show expanded on your public profile by default</span>
-                    </label>
-                  </div>
+                  <h2 className="section-title" style={{ margin: 0 }}>Stats</h2>
                   {stats ? (
                     <div className="profile-stats-block profile-stats-block--grid" style={{ marginTop: '4px' }}>
                       <div className="profile-stats-grid">
@@ -2536,13 +2544,7 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
 
               {editProfileSubTab === 'activity' && (
                 <div className="account-edit-panel">
-                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '2px' }}>
-                    <h2 className="section-title" style={{ margin: 0 }}>Recent activity</h2>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--muted)', cursor: 'pointer' }}>
-                      <input type="checkbox" checked={defaultProfileTab === 'activity'} onChange={(e) => handleDefaultTabChange(e.target.checked ? 'activity' : 'none')} disabled={defaultTabSaving} style={{ margin: 0 }} />
-                      <span>Show expanded on your public profile by default</span>
-                    </label>
-                  </div>
+                  <h2 className="section-title" style={{ margin: 0 }}>Recent activity</h2>
                   {activityItems.length > 0 ? (
                     <div className={`profile-activity-list${activityItems.length >= 5 ? ' profile-activity-list--scrollable' : ''}`} style={{ marginTop: '4px' }}>
                       {activityItems.map(item => (

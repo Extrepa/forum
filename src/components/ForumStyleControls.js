@@ -746,7 +746,7 @@ export default function ForumStyleControls({
       {isFull ? (
         <div className="errl-studio-head">
           <div className="errl-studio-head__titles">
-            <h3 className="section-title errl-studio-title">Theme &amp; UI Studio</h3>
+            <h3 className="section-title errl-studio-title">Themes &amp; UI</h3>
             {isDirty ? (
               <span className="errl-studio-custom-pill">Unsaved</span>
             ) : null}
@@ -769,11 +769,44 @@ export default function ForumStyleControls({
       ) : null}
 
       {/* LIVE IDENTITY & THEME PREVIEW STRIP (full mode only) */}
-      {isFull && user?.username ? (
+      {isFull && user?.username ? (() => {
+        const diffPalette = DIFFRACTION_PALETTES[Number(draftBorderFxOpts.diffPalette) || 0] || DIFFRACTION_PALETTES[0];
+        const jumpStops = JUMPER_PALETTE_COLORS[draftBorderFxOpts.jumpPalette] || JUMPER_PALETTE_COLORS.rainbow;
+        const previewDiffStops = diffPalette.stops.join(', ');
+        const previewJumpStops = jumpStops
+          .map((c, idx) => {
+            const start = Math.round((idx / jumpStops.length) * 100);
+            const end = Math.round(((idx + 1) / jumpStops.length) * 100);
+            return `${c} ${start}% ${end}%`;
+          })
+          .join(', ');
+        const rawPreviewW = draftBorderFxMode === 'diffraction'
+          ? draftBorderFxOpts.diffWidth
+          : draftBorderFxMode === 'jumper'
+            ? draftBorderFxOpts.jumpWidth
+            : draftBorderFxMode === 'static'
+              ? draftBorderFxOpts.staticWidth
+              : draftBorderFxMode === 'snake-css'
+                ? draftBorderFxOpts.cssSnakeWidth
+                : 2;
+        const previewBorderW = `${Math.max(2, Math.min(5, Number(rawPreviewW) || 2))}px`;
+        const previewStaticColor = draftBorderFxOpts.staticMono ? '#e2e8f0' : (draftBorderFxOpts.staticColor || '#34e1ff');
+        const previewCrt = draftBorderFxMode === 'static' && draftBorderFxOpts.staticTarget === 'border-crt';
+        return (
         <div
           className="errl-studio-preview"
           data-preview-mode={String(draftColorMode)}
-          style={{ '--studio-preview-accent': studioAccent }}
+          data-preview-border={draftBorderFxMode}
+          data-preview-invert={draftInvertColors ? '1' : '0'}
+          data-preview-snake={draftHeaderSnakeEnabled ? '1' : '0'}
+          data-preview-crt={previewCrt ? '1' : '0'}
+          style={{
+            '--studio-preview-accent': studioAccent,
+            '--preview-diff-stops': previewDiffStops,
+            '--preview-jumper-stops': previewJumpStops,
+            '--preview-static-color': previewStaticColor,
+            '--preview-border-w': previewBorderW,
+          }}
         >
           <div
             className="errl-studio-preview__bg"
@@ -789,7 +822,9 @@ export default function ForumStyleControls({
               </span>
             ) : null}
             {draftPortalFxEnabled && draftBackdropFx.vignette ? <span className="errl-studio-preview__vignette" /> : null}
+            {previewCrt ? <span className="errl-studio-preview__crt" /> : null}
           </div>
+          {draftHeaderSnakeEnabled ? <span className="errl-studio-preview__snake-dot" aria-hidden="true" /> : null}
 
           <div className="errl-studio-preview__content">
             <div className={`errl-studio-preview__avatar is-${avatarFrameMode || 'glow'}`}>
@@ -834,7 +869,8 @@ export default function ForumStyleControls({
             </div>
           </div>
         </div>
-      ) : null}
+        );
+      })() : null}
 
       {(() => {
         const studioMainSection = (
@@ -842,7 +878,7 @@ export default function ForumStyleControls({
           {/* COLOR MODE */}
         <div className="errl-studio-field">
           <span>Color mode</span>
-          <ThemeSwatches value={draftColorMode} defaultValue={0} onSelect={handleColorTheme} />
+          <ThemeSwatches value={draftColorMode} defaultValue={0} neonColor={normalizeHexColor(draftBorderColor)} onSelect={handleColorTheme} />
         </div>
 
         {draftColorMode === 2 ? (
@@ -1135,10 +1171,13 @@ export default function ForumStyleControls({
             <div className="errl-mobile-only-pref">
               <StudioToggleRow
                 id={`${idPrefix}-mobile-slider-lock`}
-                label="Lock sliders while scrolling"
+                label="Lock controls while scrolling"
                 checked={mobileSliderLockEnabled}
                 onChange={setMobileSliderLockEnabled}
               />
+              <p className="errl-studio-pref-help">
+                Prevents accidental taps or drags while scrolling on touch screens. Tap Edit or tap a card to unlock.
+              </p>
             </div>
           ) : null}
         </div>
@@ -1161,7 +1200,14 @@ export default function ForumStyleControls({
           <div className="errl-studio-accordions">
             <h4 className="errl-settings-label" style={{ margin: '0 0 2px' }}>Advanced Controls</h4>
 
-            {/* ACCORDION 1: Header Bubble Snake */}
+            {!draftHeaderSnakeEnabled && !draftPortalFxEnabled ? (
+              <p className="errl-studio-note" style={{ margin: '2px 0 4px' }}>
+                Turn on Header Bubble Snake or Forum backdrop &amp; bubbles above to tune advanced options.
+              </p>
+            ) : null}
+
+            {/* ACCORDION 1: Header Bubble Snake (hidden when off) */}
+            {draftHeaderSnakeEnabled ? (
             <StudioAccordion summary="Header Bubble Snake" badge={snakeStatusBadge}>
               <div className="errl-studio-stack">
                 <div className="errl-studio-bar">
@@ -1245,8 +1291,10 @@ export default function ForumStyleControls({
                 </MobileSliderLockGroup>
               </div>
             </StudioAccordion>
+            ) : null}
 
-            {/* ACCORDION 2: Forum Backdrop & Bubbles */}
+            {/* ACCORDION 2: Forum Backdrop & Bubbles (hidden when off) */}
+            {draftPortalFxEnabled ? (
             <StudioAccordion summary="Forum Backdrop & Bubbles" badge={backdropStatusBadge}>
               <div className="errl-studio-stack">
                 <p className="errl-studio-note">
@@ -1352,6 +1400,7 @@ export default function ForumStyleControls({
                 </MobileSliderLockGroup>
               </div>
             </StudioAccordion>
+            ) : null}
           </div>
 
           <div className="errl-studio-divider" />

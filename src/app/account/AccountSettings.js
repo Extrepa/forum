@@ -317,7 +317,15 @@ function EditSheet({ open, title, onClose, children, dirty = false }) {
    EDITORS
 --------------------------------------------- */
 
-function ContactEditor({ draft, onChange, saving, onSave }) {
+function ContactEditor({
+  draft,
+  onChange,
+  saving,
+  onSave,
+  googleLinked = false,
+  hasLocalPassword = false,
+  onDisconnectGoogle = null,
+}) {
   return (
     <div className="stack" style={{ gap: '16px' }}>
       <label>
@@ -344,6 +352,43 @@ function ContactEditor({ draft, onChange, saving, onSave }) {
       <PrimaryButton disabled={saving || !draft.email.trim()} onClick={onSave}>
         {saving ? 'Saving...' : 'Save contact info'}
       </PrimaryButton>
+
+      {googleLinked && hasLocalPassword && typeof onDisconnectGoogle === 'function' ? (
+        <div
+          style={{
+            marginTop: '4px',
+            paddingTop: '14px',
+            borderTop: '1px solid rgba(255, 255, 255, 0.1)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px',
+          }}
+        >
+          <div style={{ fontSize: '12.5px', fontWeight: 600, color: 'rgba(255, 220, 228, 0.9)' }}>
+            Connected Sign-In
+          </div>
+          <p className="muted" style={{ margin: 0, fontSize: '12px', lineHeight: 1.4 }}>
+            Google Sign-In is currently linked. Disconnecting requires confirmation and leaves your email/password sign-in active.
+          </p>
+          <button
+            type="button"
+            onClick={onDisconnectGoogle}
+            disabled={saving}
+            style={{
+              alignSelf: 'flex-start',
+              fontSize: '12px',
+              padding: '6px 12px',
+              borderRadius: '999px',
+              border: '1px solid rgba(255, 130, 150, 0.42)',
+              background: 'rgba(255, 90, 120, 0.1)',
+              color: '#ffb4c2',
+              cursor: saving ? 'not-allowed' : 'pointer',
+            }}
+          >
+            Disconnect Google Sign-In
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -1280,27 +1325,7 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
                   label="Google Sign-In"
                   right={
                     googleLinked ? (
-                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{ color: '#7fffd4', fontSize: '12px', fontWeight: 600 }}>Connected</span>
-                        {hasLocalPassword ? (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmUnlinkGoogle(true)}
-                            disabled={saving}
-                            style={{
-                              fontSize: '11.5px',
-                              padding: '3px 8px',
-                              borderRadius: '999px',
-                              border: '1px solid rgba(255, 130, 150, 0.35)',
-                              background: 'rgba(255, 90, 120, 0.1)',
-                              color: '#ffb4c2',
-                              cursor: 'pointer',
-                            }}
-                          >
-                            Disconnect
-                          </button>
-                        ) : null}
-                      </div>
+                      <span style={{ color: '#7fffd4', fontSize: '12px', fontWeight: 600 }}>Connected</span>
                     ) : (
                       <a
                         href="/api/auth/google?intent=link&next=/account?tab=account"
@@ -1365,9 +1390,35 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
               <option value="home">Home</option>
             </select>
           </section>
+        </div>
 
-          {/* SEPARATE FEATURE CARD: Errl Boombox */}
-          <section className={`card errl-boombox-card${boomboxDraft.enabled ? ' is-active' : ''}`} aria-label="Errl Boombox settings">
+        {/* RIGHT COLUMN: UNIFIED THEMES & UI */}
+        <div className="stack" style={{ gap: '16px' }}>
+          <section id="theme-studio" className="card errl-studio-card" aria-label="Themes and UI">
+            <ForumStyleControls
+              user={user}
+              mode="full"
+              hideSaveBar={true}
+              controllerRef={studioControllerRef}
+              onDirtyChange={setStudioDirtyState}
+            />
+          </section>
+        </div>
+      </div>
+
+      {/* EXPERIMENTAL FEATURES (last card above Sign out, collapsed by default) */}
+      <details className="card errl-experimental-card" aria-label="Experimental features">
+        <summary className="errl-experimental-card__summary">
+          <span className="errl-experimental-card__title-wrap">
+            <span className="errl-studio-accordion__chevron" aria-hidden="true" />
+            <span className="errl-experimental-card__title">Experimental Features</span>
+          </span>
+          <span className={`errl-experimental-card__badge${boomboxDraft.enabled ? ' is-on' : ''}`}>
+            {boomboxDraft.enabled ? 'Boombox On' : 'Beta'}
+          </span>
+        </summary>
+        <div className="errl-experimental-card__body">
+          <section className={`errl-boombox-card errl-boombox-card--nested${boomboxDraft.enabled ? ' is-active' : ''}`} aria-label="Errl Boombox settings">
             <div className="errl-boombox-card__head">
               <div className="errl-boombox-card__brand">
                 <span className="errl-boombox-card__icon" aria-hidden="true">
@@ -1505,20 +1556,7 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
             )}
           </section>
         </div>
-
-        {/* RIGHT COLUMN: UNIFIED THEME & UI STUDIO */}
-        <div className="stack" style={{ gap: '16px' }}>
-          <section id="theme-studio" className="card errl-studio-card" aria-label="Theme and UI Studio">
-            <ForumStyleControls
-              user={user}
-              mode="full"
-              hideSaveBar={true}
-              controllerRef={studioControllerRef}
-              onDirtyChange={setStudioDirtyState}
-            />
-          </section>
-        </div>
-      </div>
+      </details>
 
       {/* Unified persistent footer: full-width Sign out, dirty Save bar, or single status confirmation (no layout shift) */}
       <div
@@ -1669,7 +1707,15 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
 
       {/* Sheets */}
       <EditSheet open={openPanel === 'editContact'} title="Edit contact info" onClose={() => setOpenPanel('none')} dirty={contactDirty}>
-        <ContactEditor draft={contactDraft} onChange={setContactDraft} saving={saving} onSave={handleSaveContact} />
+        <ContactEditor
+          draft={contactDraft}
+          onChange={setContactDraft}
+          saving={saving}
+          onSave={handleSaveContact}
+          googleLinked={googleLinked}
+          hasLocalPassword={hasLocalPassword}
+          onDisconnectGoogle={() => setConfirmUnlinkGoogle(true)}
+        />
       </EditSheet>
 
       <EditSheet open={openPanel === 'changePassword'} title="Change password" onClose={() => setOpenPanel('none')} dirty={passwordDirty}>
