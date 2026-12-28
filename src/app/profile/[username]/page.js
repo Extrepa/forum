@@ -419,6 +419,21 @@ export default async function ProfilePage({ params }) {
           data-cover-mode={coverEntry ? coverMode : undefined}
           style={coverEntry ? { '--profile-cover-image': `url(/api/media/${coverEntry.image_key})` } : undefined}
         >
+          {isOwnProfile ? (
+            <Link
+              href="/account?tab=profile"
+              prefetch={false}
+              className="profile-edit-quick-btn"
+              title="Edit your profile"
+            >
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z" />
+              </svg>
+              <span className="profile-edit-quick-btn__full">Edit profile</span>
+              <span className="profile-edit-quick-btn__short">Edit</span>
+            </Link>
+          ) : null}
           <div className="profile-card-header-avatar">
             <ProfileAvatarHero
               avatarKey={profileUser.avatar_key}
