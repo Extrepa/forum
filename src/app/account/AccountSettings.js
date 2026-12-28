@@ -226,15 +226,6 @@ function EditSheet({ open, title, onClose, children, dirty = false }) {
       confirmOnUnsavedChanges={false}
     >
       {children}
-      <DeleteConfirmModal
-        isOpen={confirmUnlinkGoogle}
-        onClose={() => setConfirmUnlinkGoogle(false)}
-        onConfirm={handleDisconnectGoogle}
-        title="Disconnect Google Sign-In?"
-        message="You will need your username/email and password to sign in until you reconnect Google."
-        confirmLabel="Disconnect"
-        busy={saving}
-      />
       <style jsx global>{`
         .account-edit-modal {
           border-radius: 24px;

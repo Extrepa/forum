@@ -26,6 +26,11 @@ API route groups live under `src/app/api/`: `account`, `admin`, `auth`, `claim`,
 
 ## Recent updates (December 2026)
 
+### `fix/account-crash-and-drawer-12-27` (Dec 27 — merged & deployed)
+
+- **Fixed `/account` client-side crash:** Removed stray duplicate `<DeleteConfirmModal />` placed inside top-level helper `EditSheet` in `src/app/account/AccountSettings.js` (out-of-scope state refs). Audited all 12 other edited files with `eslint --rule "no-undef: error"` (0 errors).
+- **Mobile Browse drawer layout, scroll & pills:** Collapsed vertical gap above `Hi, username` when search is closed; moved `Admin & Nomads` Vault and expandable `#mobile-nav-style-panel` inside the scrollable `.mobile-nav-drawer__body` (auto-scrolling into view on open) so the entire Style card scrolls cleanly; kept only a slim pinned `Style` (with active/dirty dot) + `Changelog` row in `.mobile-nav-drawer__foot`; vertically stacked `.errl-studio-quick .errl-swatch-btn` labels and tuned `.errl-border-chip` sizing so `"Rainbow"` and Border FX chips never truncate.
+
 ### `feat/mobile-ui-media-errls-12-27` (Dec 27 — merged & deployed)
 
 - **Mobile Browse drawer footer & quick Style lock:** Refactored `.mobile-nav-foot-bar` into a top row (`Style · ...` toggle + `Changelog` link) above a full-width `#mobile-nav-style-panel`; set Border FX chips to 3 non-wrapping columns (`text-overflow: ellipsis`). Added `lockControls` mode on `MobileSliderLockGroup` (`src/components/MobileSliderGuard.js`) and wrapped quick `ForumStyleControls` (`!isFull`) so the entire card is scroll-safe locked until unlocked.
