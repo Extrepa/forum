@@ -90,16 +90,6 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
   const [notifyItems, setNotifyItems] = useState([]);
   const [notifyStatus, setNotifyStatus] = useState('idle');
   const [signingOut, setSigningOut] = useState(false);
-  const [debugFlag, setDebugFlag] = useState(false);
-
-  useEffect(() => {
-    try {
-      const p = new URLSearchParams(window.location.search);
-      setDebugFlag(p.get('debug') === '1' || p.get('inspect') === '1');
-    } catch {
-      setDebugFlag(false);
-    }
-  }, [pathname]);
 
   const browseRef = useRef(null);
   const browseTriggerRef = useRef(null);
@@ -1109,7 +1099,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                           className="header-user-mini__row"
                           onClick={closeUserMiniMenu}
                         >
-                          <span>Edit Account</span>
+                          <span>Settings</span>
                         </Link>
                       </li>
                     </ul>
@@ -1390,7 +1380,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                           className="mobile-nav-mini__chip"
                           onClick={() => closeMobileDrawer()}
                         >
-                          Account
+                          Settings
                         </Link>
                         <a
                           href="https://errl.wtf/errl-designer/"
@@ -1579,7 +1569,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                       }}
                     >
                       <summary className="mobile-nav-fold__summary">
-                        <span className="mobile-nav-fold__label">Account &amp; Messages</span>
+                        <span className="mobile-nav-fold__label">Settings &amp; Messages</span>
                       </summary>
                       <div className="mobile-nav-grid mobile-nav-fold__list">
                         <Link
@@ -1590,6 +1580,9 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                         >
                           Messages{dmUnreadCount > 0 ? ` (${dmUnreadCount > 99 ? '99+' : dmUnreadCount})` : ''}
                         </Link>
+                        <button type="button" className="mobile-nav-pill-link" onClick={() => { closeMobileDrawer(); router.push('/account?tab=account'); }}>
+                          Account
+                        </button>
                         <button type="button" className="mobile-nav-pill-link" onClick={() => { closeMobileDrawer(); router.push('/account?tab=profile'); }}>
                           Edit Profile
                         </button>
@@ -1600,7 +1593,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                           Themes &amp; UI
                         </button>
                         <button type="button" className="mobile-nav-pill-link" onClick={() => { closeMobileDrawer(); router.push('/account?tab=settings'); }}>
-                          Settings
+                          Preferences
                         </button>
                         {isAdmin ? (
                           <button type="button" className="mobile-nav-pill-link" onClick={() => { closeMobileDrawer(); router.push('/admin'); }}>
@@ -1615,26 +1608,13 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                   ) : null}
                 </section>
 
-                {((isSignedIn && (isAdmin || user?.role === 'drip_nomad')) || debugFlag) ? (
+                {isSignedIn && (isAdmin || user?.role === 'drip_nomad') ? (
                   <section className="mobile-nav-group mobile-nav-group--vault">
                     <h3 className="mobile-nav-group__title">Admin &amp; Nomads</h3>
-                    {isSignedIn && (isAdmin || user?.role === 'drip_nomad') ? (
-                      <a href="https://errl.wtf/assets/" className="mobile-nav-pill-link mobile-nav-pill-link--vault">
-                        <span>Element Vault</span>
-                        <span className="mobile-nav-card__ext" aria-hidden="true">↗</span>
-                      </a>
-                    ) : null}
-                    <button
-                      type="button"
-                      className="mobile-nav-pill-link mobile-nav-pill-link--vault"
-                      onClick={() => {
-                        closeMobileDrawer();
-                        window.dispatchEvent(new Event(OPEN_SPOT_A_BUG_EVENT));
-                      }}
-                    >
-                      <span>Spot a Bug</span>
-                      <span className="mobile-nav-card__ext" aria-hidden="true">🪲</span>
-                    </button>
+                    <a href="https://errl.wtf/assets/" className="mobile-nav-pill-link mobile-nav-pill-link--vault">
+                      <span>Element Vault</span>
+                      <span className="mobile-nav-card__ext" aria-hidden="true">↗</span>
+                    </a>
                   </section>
                 ) : null}
 
@@ -1700,16 +1680,42 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                     ) : (
                       <span className="mobile-nav-guest-foot-note">Browse public rooms or sign in</span>
                     )}
-                    <button
-                      type="button"
-                      className="mobile-nav-changelog-btn"
-                      onClick={() => {
-                        closeMobileDrawer();
-                        window.dispatchEvent(new Event(OPEN_CHANGELOG_EVENT));
-                      }}
-                    >
-                      Changelog
-                    </button>
+                    <div className="mobile-nav-foot-bar__actions">
+                      <button
+                        type="button"
+                        className="mobile-nav-bug-btn"
+                        aria-label="Spot a Bug"
+                        title="Spot a Bug (Alt+Shift+B)"
+                        onClick={() => {
+                          closeMobileDrawer();
+                          window.dispatchEvent(new Event(OPEN_SPOT_A_BUG_EVENT));
+                        }}
+                      >
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M9 6.5a3 3 0 0 1 6 0" />
+                          <path d="M12 10v10" />
+                          <path d="M8 10h8a2 2 0 0 1 2 2v3a6 6 0 0 1-12 0v-3a2 2 0 0 1 2-2Z" />
+                          <path d="M9 3.5 10.5 5" />
+                          <path d="M15 3.5 13.5 5" />
+                          <path d="M4 13h2" />
+                          <path d="M18 13h2" />
+                          <path d="M4.5 9.5 6.5 11" />
+                          <path d="M19.5 9.5 17.5 11" />
+                          <path d="M4.5 17.5 6.5 16" />
+                          <path d="M19.5 17.5 17.5 16" />
+                        </svg>
+                      </button>
+                      <button
+                        type="button"
+                        className="mobile-nav-changelog-btn"
+                        onClick={() => {
+                          closeMobileDrawer();
+                          window.dispatchEvent(new Event(OPEN_CHANGELOG_EVENT));
+                        }}
+                      >
+                        Changelog
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>

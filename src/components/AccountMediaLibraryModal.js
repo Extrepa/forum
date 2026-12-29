@@ -5,6 +5,7 @@ import Link from 'next/link';
 import CreatePostModal from './CreatePostModal';
 import DeleteConfirmModal from './DeleteConfirmModal';
 import FormattedDate from './FormattedDate';
+import ErrlSelect from './ErrlSelect';
 import { PROFILE_GALLERY_DISPLAY_LIMIT } from '../lib/mediaLimits';
 
 function isSvgKey(key) {
@@ -272,17 +273,16 @@ export default function AccountMediaLibraryModal({
                 On Profile
               </button>
               {roomOptions.length > 1 ? (
-                <select
-                  className="errl-studio-select media-lib__room-select"
+                <ErrlSelect
+                  className="errl-select--compact errl-select--inline media-lib__room-select"
                   value={roomFilter}
-                  aria-label="Filter by forum room"
-                  onChange={(e) => setRoomFilter(e.target.value)}
-                >
-                  <option value="all">All rooms</option>
-                  {roomOptions.map((room) => (
-                    <option key={room} value={room}>{room}</option>
-                  ))}
-                </select>
+                  ariaLabel="Filter by forum room"
+                  options={[
+                    { value: 'all', label: 'All rooms' },
+                    ...roomOptions.map((room) => ({ value: room, label: room })),
+                  ]}
+                  onChange={(val) => setRoomFilter(val)}
+                />
               ) : null}
             </div>
           ) : null}

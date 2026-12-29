@@ -16,6 +16,7 @@ import { getMoodChipStyle, MOOD_OPTIONS } from '../../lib/moodThemes';
 import { getSongProviderMeta } from '../../lib/songProviders';
 import { detectProviderFromUrl } from '../../lib/embeds';
 import ErrlTabSwitcher from '../../components/ErrlTabSwitcher';
+import ErrlSelect from '../../components/ErrlSelect';
 import CreatePostModal from '../../components/CreatePostModal';
 import DeleteConfirmModal from '../../components/DeleteConfirmModal';
 import AccountMediaLibraryModal from '../../components/AccountMediaLibraryModal';
@@ -60,6 +61,13 @@ const getSongDescriptor = (sourceUrl) => {
     return sourceUrl;
   }
 };
+
+const SETTINGS_MAIN_TABS = [
+  { id: 'account', label: 'Account' },
+  { id: 'profile', label: 'Profile' },
+  { id: 'ui', label: 'Themes & UI' },
+  { id: 'settings', label: 'Preferences' },
+];
 
 const EDIT_PROFILE_SUB_TABS = [
   { id: 'basics', label: 'Basics' },
@@ -967,20 +975,6 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
     setSocialLinks(updated);
   };
 
-  const tabBase = {
-    padding: '8px 12px',
-    background: 'transparent',
-    border: '1px solid rgba(52, 225, 255, 0.2)',
-    borderRadius: '8px',
-    borderBottom: '1px solid rgba(52, 225, 255, 0.2)',
-    cursor: 'pointer',
-    fontSize: '15px',
-    whiteSpace: 'nowrap',
-    width: '100%',
-    textAlign: 'center',
-    boxSizing: 'border-box'
-  };
-
   useEffect(() => {
     if (profileSubTab) {
       setEditProfileSubTab(normalizeEditProfileSubTab(profileSubTab));
@@ -997,11 +991,6 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
       {tab.label}
     </span>
   );
-  const getTabClassName = (tab) => {
-    const classes = ['account-edit-tab'];
-    if (tab.id === editProfileSubTab) classes.push('account-edit-tab--active');
-    return classes.join(' ');
-  };
   const roleLabel = roleDisplayLabel(user?.role);
   const roleColor = roleColorVar(user?.role);
   const [defaultProfileTab, setDefaultProfileTab] = useState(stats?.defaultProfileTab ?? null);
@@ -1267,72 +1256,39 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
   return (
     <>
       <section className="card account-card neon-outline-card">
-      <div className="account-tabs account-tabs--quad">
-        <button
-          type="button"
-          onClick={() => handleTabChange('account')}
-          className={`account-tabs__btn${activeTab === 'account' ? ' is-active' : ''}`}
-          style={{
-            ...tabBase,
-            borderBottom: activeTab === 'account' ? '3px solid var(--accent)' : '1px solid rgba(52, 225, 255, 0.2)',
-            color: activeTab === 'account' ? 'var(--accent)' : 'var(--muted)',
-            fontWeight: activeTab === 'account' ? '600' : '400'
-          }}
-        >
-          Account
-        </button>
-        <button
-          type="button"
-          onClick={() => handleTabChange('profile')}
-          className={`account-tabs__btn${activeTab === 'profile' ? ' is-active' : ''}`}
-          style={{
-            ...tabBase,
-            borderBottom: activeTab === 'profile' ? '3px solid var(--accent)' : '1px solid rgba(52, 225, 255, 0.2)',
-            color: activeTab === 'profile' ? 'var(--accent)' : 'var(--muted)',
-            fontWeight: activeTab === 'profile' ? '600' : '400'
-          }}
-        >
-          Profile
-        </button>
-        <button
-          type="button"
-          onClick={() => handleTabChange('ui')}
-          className={`account-tabs__btn${activeTab === 'ui' ? ' is-active' : ''}`}
-          style={{
-            ...tabBase,
-            borderBottom: activeTab === 'ui' ? '3px solid var(--accent)' : '1px solid rgba(52, 225, 255, 0.2)',
-            color: activeTab === 'ui' ? 'var(--accent)' : 'var(--muted)',
-            fontWeight: activeTab === 'ui' ? '600' : '400'
-          }}
-        >
-          Themes &amp; UI
-        </button>
-        <button
-          type="button"
-          onClick={() => handleTabChange('settings')}
-          className={`account-tabs__btn${activeTab === 'settings' ? ' is-active' : ''}`}
-          style={{
-            ...tabBase,
-            borderBottom: activeTab === 'settings' ? '3px solid var(--accent)' : '1px solid rgba(52, 225, 255, 0.2)',
-            color: activeTab === 'settings' ? 'var(--accent)' : 'var(--muted)',
-            fontWeight: activeTab === 'settings' ? '600' : '400'
-          }}
-        >
-          Settings
-        </button>
+      <div className="settings-hub-head">
+        <h1 className="section-title settings-hub-head__title">Settings</h1>
+        {user ? (
+          <Link
+            href={`/profile/${encodeURIComponent(user.username)}`}
+            prefetch={false}
+            className="profile-view-quick-btn"
+            title="View your public profile"
+          >
+            <span className="profile-view-quick-btn__full">View profile ↗</span>
+            <span className="profile-view-quick-btn__short">View ↗</span>
+          </Link>
+        ) : null}
       </div>
 
+      <ErrlTabSwitcher
+        tabs={SETTINGS_MAIN_TABS}
+        activeTab={activeTab}
+        onTabChange={handleTabChange}
+        className="settings-main-tabs"
+        renderTabLabel={renderTabLabel}
+        getTabClassName={(tab) =>
+          tab.id === activeTab
+            ? 'account-edit-tab account-edit-tab--active'
+            : 'account-edit-tab'
+        }
+        colorSequence={TAB_COLOR_SEQUENCE}
+      />
 
+      <hr className="settings-hub-divider" />
 
       {(activeTab === 'account' || activeTab === 'ui' || activeTab === 'settings') && (
-        <div>
-          <div className="account-page-title-wrap">
-            <h2 className="section-title">
-              {activeTab === 'ui' ? 'Themes & UI' : activeTab === 'settings' ? 'Settings' : 'Account'}
-            </h2>
-          </div>
-<hr style={{ marginTop: 0, marginBottom: '12px', border: 'none', borderTop: '1px solid rgba(255, 255, 255, 0.1)' }} />
-
+        <div style={{ width: '100%', minWidth: 0 }}>
           {user ? (
             <AccountSettings user={user} section={activeTab} guardRef={accountSettingsGuardRef} />
           ) : (
@@ -1342,30 +1298,25 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
       )}
 
       {activeTab === 'profile' && user && stats && (
-        <div style={{ minWidth: 0, maxWidth: '100%' }}>
-          <div className="account-page-title-row">
-            <h2 className="section-title" style={{ margin: 0 }}>Profile Settings</h2>
-            <Link
-              href={`/profile/${encodeURIComponent(user.username)}`}
-              prefetch={false}
-              className="profile-view-quick-btn"
-              title="View your public profile"
-            >
-              <span className="profile-view-quick-btn__full">View profile ↗</span>
-              <span className="profile-view-quick-btn__short">View ↗</span>
-            </Link>
-          </div>
-          <hr style={{ marginTop: 0, marginBottom: '12px', border: 'none', borderTop: '1px solid rgba(255, 255, 255, 0.1)' }} />
+        <div style={{ minWidth: 0, maxWidth: '100%', width: '100%' }}>
           <div className="account-profile-flat">
-            <ErrlTabSwitcher
-              tabs={EDIT_PROFILE_SUB_TABS}
-              activeTab={editProfileSubTab}
-              onTabChange={handleSubTabChange}
-              className=""
-              renderTabLabel={renderTabLabel}
-              getTabClassName={getTabClassName}
-              colorSequence={TAB_COLOR_SEQUENCE}
-            />
+            <div className="account-tabs profile-subtabs-bar" role="tablist" aria-label="Profile sections">
+              {EDIT_PROFILE_SUB_TABS.map((tab) => {
+                const isActive = editProfileSubTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => handleSubTabChange(tab.id)}
+                    className={`profile-subtabs-bar__btn${isActive ? ' is-active' : ''}`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
 
             {editProfileSubTab === 'basics' && (
               <div className="account-edit-panel account-basics-panel">
@@ -1555,22 +1506,27 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                       <div>
                         <label style={{ fontSize: '11px', color: 'var(--muted)', display: 'block', marginBottom: '4px' }}>Mood</label>
-                        <select
-                          className="errl-studio-select"
+                        <ErrlSelect
+                          ariaLabel="Profile mood"
                           value={MOOD_OPTIONS.some(o => o.text === profileMoodText && o.emoji === profileMoodEmoji) ? MOOD_OPTIONS.find(o => o.text === profileMoodText && o.emoji === profileMoodEmoji).value : (profileMoodText || profileMoodEmoji ? 'custom' : '')}
-                          onChange={(e) => {
-                            const v = e.target.value;
+                          options={[
+                            { value: '', label: 'None' },
+                            ...(profileMoodText || profileMoodEmoji
+                              ? (MOOD_OPTIONS.every(o => o.text !== profileMoodText || o.emoji !== profileMoodEmoji)
+                                ? [{ value: 'custom', label: `${profileMoodEmoji}${profileMoodEmoji ? ' ' : ''}${profileMoodText || 'Custom'}` }]
+                                : [])
+                              : []),
+                            ...MOOD_OPTIONS.filter(o => o.value).map((opt) => ({
+                              value: opt.value,
+                              label: `${opt.emoji}${opt.emoji ? ' ' : ''}${opt.text}`,
+                            })),
+                          ]}
+                          onChange={(v) => {
                             if (v === 'custom') return;
                             const opt = MOOD_OPTIONS.find(o => o.value === v);
                             if (opt) { setProfileMoodText(opt.text); setProfileMoodEmoji(opt.emoji); }
                           }}
-                        >
-                          <option value="">None</option>
-                          {profileMoodText || profileMoodEmoji ? (MOOD_OPTIONS.every(o => o.text !== profileMoodText || o.emoji !== profileMoodEmoji) ? <option value="custom">{profileMoodEmoji}{profileMoodEmoji ? ' ' : ''}{profileMoodText || 'Custom'}</option> : null) : null}
-                          {MOOD_OPTIONS.filter(o => o.value).map((opt) => (
-                            <option key={opt.value} value={opt.value}>{opt.emoji}{opt.emoji ? ' ' : ''}{opt.text}</option>
-                          ))}
-                        </select>
+                        />
                       </div>
                       <div><label style={{ fontSize: '11px', color: 'var(--muted)', display: 'block', marginBottom: '4px' }}>Status (optional)</label><input type="text" value={profileHeadline} onChange={(e) => setProfileHeadline(e.target.value)} placeholder="Short tagline" maxLength={300} style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid rgba(52, 225, 255, 0.3)', background: 'rgba(2, 7, 10, 0.6)', color: 'var(--ink)', fontSize: '13px' }} /></div>
                       <div>
@@ -2347,20 +2303,22 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                   <span className="account-default-tab-row__hint">Opened first on your public profile</span>
                 </label>
                 <div className="account-default-tab-row__control">
-                  <select
+                  <ErrlSelect
                     id="account-default-profile-tab"
-                    className="errl-studio-select account-default-tab-row__select"
+                    className="errl-select--inline account-default-tab-row__select"
+                    ariaLabel="Default profile tab"
                     value={defaultProfileTab || 'none'}
                     disabled={defaultTabSaving}
-                    onChange={(e) => handleDefaultTabChange(e.target.value)}
-                  >
-                    <option value="none">Collapsed (none)</option>
-                    <option value="activity">Activity</option>
-                    <option value="gallery">Gallery</option>
-                    <option value="guestbook">Notes</option>
-                    <option value="socials">Socials</option>
-                    <option value="stats">Stats</option>
-                  </select>
+                    options={[
+                      { value: 'none', label: 'Collapsed (none)' },
+                      { value: 'activity', label: 'Activity' },
+                      { value: 'gallery', label: 'Gallery' },
+                      { value: 'guestbook', label: 'Notes' },
+                      { value: 'socials', label: 'Socials' },
+                      { value: 'stats', label: 'Stats' },
+                    ]}
+                    onChange={(val) => handleDefaultTabChange(val)}
+                  />
                   {defaultTabSaving ? <span className="muted" style={{ fontSize: '11px' }}>Saving…</span> : null}
                 </div>
               </div>

@@ -650,7 +650,7 @@ export function createForumBubbleLabEngine({
     rafId = 0;
     if (!running || !ctx || document.hidden || isScrolling) return;
 
-    if (document.querySelector('dialog[open]')) {
+    if (document.querySelector('dialog[open]:not(.mobile-nav-drawer):not(#errl-browse-drawer)')) {
       if (!dialogPauseTimerId) {
         dialogPauseTimerId = window.setTimeout(() => {
           dialogPauseTimerId = 0;

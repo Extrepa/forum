@@ -8,17 +8,20 @@ import {
   BORDER_FX_MIC_TOGGLE_EVENT,
   DEFAULT_BORDER_FX_OPTS,
   DEFAULT_BORDER_FX_TARGETS,
+  DEFAULT_SNAKE_TARGETS,
   DIFFRACTION_PALETTES,
   FORUM_BORDER_FX_KEY,
   FORUM_HEADER_SNAKE_KEY,
   JUMPER_PALETTE_COLORS,
   borderFxOptsEqual,
   normalizeBorderFxTargets,
+  normalizeSnakeTargets,
   readBorderFxOpts,
   readHeaderSnakeEnabled,
   saveBorderFxOpts,
   writeBorderFxCookie,
 } from './ForumBorderFxHost';
+import ErrlSelect from './ErrlSelect';
 import AvatarImage from './AvatarImage';
 import ErrlFaceSvg from './ErrlFaceSvg';
 import Username from './Username';
@@ -42,9 +45,7 @@ import {
   LAB_INTERACTION_MODES,
   PALETTES,
   PALETTE_IDS,
-  QUICK_COMBOS,
   bubbleLabEqual,
-  findMatchingQuickComboId,
   normalizeBubbleLabConfig,
 } from '../lib/bubbleLabConfig';
 import {
@@ -102,6 +103,14 @@ const BORDER_FX_TARGET_ITEMS = [
   { key: 'drawer', label: 'Browse Drawer' },
   { key: 'divider', label: 'Drawer Divider' },
   { key: 'background', label: 'Background' },
+  { key: 'boombox', label: 'Boombox' },
+];
+
+const SNAKE_TARGET_ITEMS = [
+  { key: 'header', label: 'Header' },
+  { key: 'cards', label: 'Cards' },
+  { key: 'drawer', label: 'Browse Drawer' },
+  { key: 'background', label: 'Viewport' },
   { key: 'boombox', label: 'Boombox' },
 ];
 
@@ -413,6 +422,19 @@ export default function ForumStyleControls({
     });
   };
 
+  const toggleSnakeTarget = (targetKey) => {
+    updateDraft((prev) => {
+      const curTargets = normalizeSnakeTargets(prev.borderFxOpts.snakeTargets);
+      return {
+        ...prev,
+        borderFxOpts: {
+          ...prev.borderFxOpts,
+          snakeTargets: { ...curTargets, [targetKey]: !curTargets[targetKey] },
+        },
+      };
+    });
+  };
+
   const patchBackdropFx = (patch) => {
     updateDraft((prev) => ({
       ...prev,
@@ -655,7 +677,7 @@ export default function ForumStyleControls({
           saveBorderFxOpts(draft.borderFxOpts);
         }
         if (borderChanged) {
-          writeBorderFxCookie(draft.borderFxMode, draft.borderFxOpts);
+          writeBorderFxCookie(draft.borderFxMode, draft.borderFxOpts, draft.headerSnakeEnabled);
         }
         if (isAmbientDefault(draft)) {
           window.localStorage.setItem(FX_INTENSITY_KEY, 'ambient');
@@ -758,6 +780,7 @@ export default function ForumStyleControls({
   };
 
   const activeTargets = normalizeBorderFxTargets(draftBorderFxOpts.targets, draftBorderFxOpts.staticTarget);
+  const activeSnakeTargets = normalizeSnakeTargets(draftBorderFxOpts.snakeTargets);
 
   const colorModeLabel = draftColorMode === 1 ? 'Mono' : draftColorMode === 2 ? 'Neon' : 'Rainbow';
   const activeBorderLabel = BORDER_FX_LABELS[draftBorderFxMode] || 'Border Off';
@@ -773,7 +796,6 @@ export default function ForumStyleControls({
       ? 'Paused'
       : (SNAKE_GROWTH_LABELS[growthMode] || '60m Fill');
   const bubbleLab = draftBackdropFx.bubbleLab || DEFAULT_BUBBLE_LAB_CONFIG;
-  const activeComboId = findMatchingQuickComboId(bubbleLab);
   const activePaletteMeta = PALETTES[bubbleLab.palette] || PALETTES['soap-pearl'];
   const backdropStatusBadge = !draftPortalFxEnabled
     ? 'Off'
@@ -795,19 +817,16 @@ export default function ForumStyleControls({
   const presetsControls = (
     <>
       <div className="errl-studio-presets-bar">
-        <select
-          className="errl-studio-select"
-          aria-label="Saved styles"
+        <ErrlSelect
+          ariaLabel="Saved styles"
           value={selectedPresetId}
-          onChange={(e) => handleApplyPreset(e.target.value)}
-        >
-          <option value="">
-            {savedPresets.length > 0 ? 'Saved styles…' : 'No saved styles yet'}
-          </option>
-          {savedPresets.map((preset) => (
-            <option key={preset.id} value={preset.id}>{preset.name}</option>
-          ))}
-        </select>
+          placeholder={savedPresets.length > 0 ? 'Saved styles…' : 'No saved styles yet'}
+          options={[
+            { value: '', label: savedPresets.length > 0 ? 'Saved styles…' : 'No saved styles yet' },
+            ...savedPresets.map((preset) => ({ value: preset.id, label: preset.name })),
+          ]}
+          onChange={(val) => handleApplyPreset(val)}
+        />
         <button
           type="button"
           className="errl-studio-reset-btn"
@@ -1330,45 +1349,48 @@ export default function ForumStyleControls({
               {draftBorderFxMode === 'audio' ? (
                 <>
                   <div className={isFull ? 'errl-blab-select-grid' : 'errl-studio-stack'}>
-                    <label className="errl-studio-field">
+                    <div className="errl-studio-field">
                       <span>Wave shape</span>
-                      <select
-                        className="errl-studio-select"
+                      <ErrlSelect
+                        ariaLabel="Wave shape"
                         value={draftBorderFxOpts.audioShape || 'sine'}
-                        onChange={(e) => patchBorderFxOpts({ audioShape: e.target.value })}
-                      >
-                        <option value="sine">Sine</option>
-                        <option value="triangle">Triangle</option>
-                        <option value="sawtooth">Sawtooth</option>
-                        <option value="square">Square</option>
-                        <option value="pulse">Pulse</option>
-                      </select>
-                    </label>
-                    <label className="errl-studio-field">
+                        options={[
+                          { value: 'sine', label: 'Sine' },
+                          { value: 'triangle', label: 'Triangle' },
+                          { value: 'sawtooth', label: 'Sawtooth' },
+                          { value: 'square', label: 'Square' },
+                          { value: 'pulse', label: 'Pulse' },
+                        ]}
+                        onChange={(val) => patchBorderFxOpts({ audioShape: val })}
+                      />
+                    </div>
+                    <div className="errl-studio-field">
                       <span>Band</span>
-                      <select
-                        className="errl-studio-select"
+                      <ErrlSelect
+                        ariaLabel="Wave band"
                         value={draftBorderFxOpts.audioBand || 'mid'}
-                        onChange={(e) => patchBorderFxOpts({ audioBand: e.target.value })}
-                      >
-                        <option value="bass">Bass (slow)</option>
-                        <option value="mid">Mid</option>
-                        <option value="treble">Treble (fast)</option>
-                      </select>
-                    </label>
-                    <label className="errl-studio-field">
+                        options={[
+                          { value: 'bass', label: 'Bass (slow)' },
+                          { value: 'mid', label: 'Mid' },
+                          { value: 'treble', label: 'Treble (fast)' },
+                        ]}
+                        onChange={(val) => patchBorderFxOpts({ audioBand: val })}
+                      />
+                    </div>
+                    <div className="errl-studio-field">
                       <span>Color</span>
-                      <select
-                        className="errl-studio-select"
+                      <ErrlSelect
+                        ariaLabel="Wave color"
                         value={draftBorderFxOpts.audioStyle || 'rainbow'}
-                        onChange={(e) => patchBorderFxOpts({ audioStyle: e.target.value })}
-                      >
-                        <option value="rainbow">Rainbow</option>
-                        <option value="cyan">Cyan</option>
-                        <option value="magenta">Magenta</option>
-                        <option value="neon">Neon Accent</option>
-                      </select>
-                    </label>
+                        options={[
+                          { value: 'rainbow', label: 'Rainbow' },
+                          { value: 'cyan', label: 'Cyan' },
+                          { value: 'magenta', label: 'Magenta' },
+                          { value: 'neon', label: 'Neon Accent' },
+                        ]}
+                        onChange={(val) => patchBorderFxOpts({ audioStyle: val })}
+                      />
+                    </div>
                   </div>
                   <div className="errl-studio-slider-grid errl-studio-slider-grid--3">
                     <StudioStepSlider
@@ -1449,7 +1471,7 @@ export default function ForumStyleControls({
           />
           <StudioToggleRow
             id={`${idPrefix}-header-orbit`}
-            label="Header Bubble Snake"
+            label="Bubble Snake Orbit"
             checked={draftHeaderSnakeEnabled}
             onChange={handleHeaderSnake}
           />
@@ -1468,9 +1490,112 @@ export default function ForumStyleControls({
           ) : null}
         </div>
 
+        {/* TARGETABLE BUBBLE SNAKE QUICK CONTROLS (quick mode) */}
+        {!isFull && draftHeaderSnakeEnabled ? (
+          <StudioAccordion summary="Bubble Snake Orbit" badge={snakeStatusBadge}>
+            <div className="errl-studio-stack">
+              <div className="errl-studio-field">
+                <span>Orbit on</span>
+                <div className="errl-bfx-targets" role="group" aria-label="Bubble Snake targets">
+                  {SNAKE_TARGET_ITEMS.map((item) => {
+                    const checked = Boolean(activeSnakeTargets[item.key] ?? DEFAULT_SNAKE_TARGETS[item.key]);
+                    return (
+                      <label
+                        key={item.key}
+                        className={`errl-bfx-target-chip${checked ? ' is-checked' : ''}`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleSnakeTarget(item.key)}
+                        />
+                        <span>{item.label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="errl-studio-bar">
+                <div className="errl-studio-field" style={{ flex: 1 }}>
+                  <span>Orbit head</span>
+                  <ErrlSelect
+                    ariaLabel="Orbit head"
+                    value={draftBorderFxOpts.snakeHead || 'auto'}
+                    options={[
+                      { value: 'auto', label: 'Auto (Avatar / Errl)' },
+                      { value: 'avatar', label: 'My Avatar' },
+                      { value: 'errl', label: 'Errl SVG' },
+                      { value: 'both', label: 'Errl + Avatar' },
+                      { value: 'bubbles', label: 'Bubbles only' },
+                    ]}
+                    onChange={(val) => handleHeaderHeadSelect(val)}
+                  />
+                </div>
+                <button
+                  type="button"
+                  className={`errl-fx-play-btn${draftBorderFxOpts.snakePaused ? ' is-paused' : ' is-playing'}`}
+                  onClick={() => patchBorderFxOpts({ snakePaused: !draftBorderFxOpts.snakePaused })}
+                >
+                  <span aria-hidden="true">{draftBorderFxOpts.snakePaused ? '▶' : '⏸'}</span>
+                  <span>{draftBorderFxOpts.snakePaused ? 'Play' : 'Pause'}</span>
+                </button>
+              </div>
+              <div className="errl-studio-field">
+                <span>Growth / fill</span>
+                <SegmentedPills
+                  options={SNAKE_GROWTH_OPTIONS}
+                  defaultValue="session60m"
+                  value={growthMode}
+                  onSelect={(v) => patchBorderFxOpts({ snakeGrowthMode: v })}
+                  ariaLabel="Bubble Snake growth mode"
+                />
+              </div>
+              <MobileSliderLockGroup label="Snake sliders" compact={true}>
+                <div className="errl-studio-slider-grid">
+                  <StudioStepSlider
+                    id={`${idPrefix}-q-snake-speed`}
+                    label="Speed"
+                    value={draftBorderFxOpts.snakeSpeed}
+                    min={0.05}
+                    max={5.0}
+                    step={0.05}
+                    formatValue={(v) => `${v.toFixed(2)}×`}
+                    accentColor="#e879f9"
+                    onChange={(v) => patchBorderFxOpts({ snakeSpeed: v })}
+                  />
+                  <StudioStepSlider
+                    id={`${idPrefix}-q-snake-rail`}
+                    label="Rail"
+                    value={draftBorderFxOpts.snakeRailWidth}
+                    min={0}
+                    max={8}
+                    step={1}
+                    formatValue={(v) => (v === 0 ? 'Off' : `${v}px`)}
+                    accentColor="#00f5a0"
+                    onChange={(v) => patchBorderFxOpts({ snakeRailWidth: v })}
+                  />
+                </div>
+                {growthMode === 'manual' ? (
+                  <StudioStepSlider
+                    id={`${idPrefix}-q-snake-trail`}
+                    label="Manual fill"
+                    value={draftBorderFxOpts.snakeCount}
+                    min={0}
+                    max={100}
+                    step={1}
+                    formatValue={(v) => (v === 0 ? 'Solo' : `${v}%`)}
+                    accentColor={studioAccent}
+                    onChange={(v) => patchBorderFxOpts({ snakeCount: v })}
+                  />
+                ) : null}
+              </MobileSliderLockGroup>
+            </div>
+          </StudioAccordion>
+        ) : null}
+
         {/* COMPACT BACKDROP & BUBBLES TUNER (quick mode) */}
         {!isFull && draftPortalFxEnabled ? (
-          <StudioAccordion summary="Backdrop & Bubbles" badge={backdropStatusBadge}>
+          <StudioAccordion summary="Background & Bubbles" badge={backdropStatusBadge}>
             <div className="errl-studio-stack">
               <div className="errl-studio-list">
                 <StudioToggleRow
@@ -1495,63 +1620,68 @@ export default function ForumStyleControls({
                   onChange={(checked) => patchBackdropFx({ rbEnabled: checked })}
                 />
               </div>
-              <label className="errl-studio-field">
-                <span>Bubble preset</span>
-                <select
-                  className="errl-studio-select"
-                  value={activeComboId}
-                  disabled={!draftBackdropFx.rbEnabled}
-                  onChange={(e) => {
-                    const combo = QUICK_COMBOS.find((c) => c.id === e.target.value);
-                    if (combo) patchBubbleLab(combo.config);
-                  }}
-                >
-                  <option value="">Custom</option>
-                  {QUICK_COMBOS.map((combo) => (
-                    <option key={combo.id} value={combo.id}>{combo.name}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="errl-studio-field">
+              <div className="errl-studio-field">
                 <span>Bubble motion</span>
-                <select
-                  className="errl-studio-select"
+                <ErrlSelect
+                  ariaLabel="Bubble motion"
                   value={bubbleLab.interaction}
                   disabled={!draftBackdropFx.rbEnabled}
-                  onChange={(e) => patchBubbleLab({ interaction: e.target.value })}
-                >
-                  {LAB_INTERACTION_MODES.map((m) => (
-                    <option key={m.id} value={m.id}>{m.name}</option>
-                  ))}
-                </select>
-              </label>
+                  options={LAB_INTERACTION_MODES.map((m) => ({ value: m.id, label: m.name }))}
+                  onChange={(val) => patchBubbleLab({ interaction: val })}
+                />
+              </div>
               <div className="errl-studio-slider-grid">
-                <label className="errl-studio-field">
+                <div className="errl-studio-field">
                   <span>Form</span>
-                  <select
-                    className="errl-studio-select"
+                  <ErrlSelect
+                    ariaLabel="Bubble form"
                     value={bubbleLab.form}
                     disabled={!draftBackdropFx.rbEnabled}
-                    onChange={(e) => patchBubbleLab({ form: e.target.value, activeForms: [e.target.value], mixForms: false })}
-                  >
-                    {BUBBLE_FORMS.map((f) => (
-                      <option key={f.id} value={f.id}>{f.name}</option>
-                    ))}
-                  </select>
-                </label>
-                <label className="errl-studio-field">
+                    options={BUBBLE_FORMS.map((f) => ({ value: f.id, label: f.name }))}
+                    onChange={(val) => patchBubbleLab({ form: val, activeForms: [val], mixForms: false })}
+                  />
+                </div>
+                <div className="errl-studio-field">
+                  <span>Fill</span>
+                  <ErrlSelect
+                    ariaLabel="Bubble fill"
+                    value={bubbleLab.fillStyle}
+                    disabled={!draftBackdropFx.rbEnabled}
+                    options={FILL_STYLES.map((f) => ({ value: f.id, label: f.name }))}
+                    onChange={(val) => patchBubbleLab({ fillStyle: val, activeFills: [val], blendFills: false })}
+                  />
+                </div>
+              </div>
+              <div className="errl-studio-slider-grid">
+                <div className="errl-studio-field">
+                  <span>Finish</span>
+                  <ErrlSelect
+                    ariaLabel="Bubble finish"
+                    value={bubbleLab.finish}
+                    disabled={!draftBackdropFx.rbEnabled}
+                    options={BUBBLE_FINISHES.map((fn) => ({ value: fn.id, label: fn.name }))}
+                    onChange={(val) => patchBubbleLab({ finish: val, activeFinishes: [val], mixFinishes: false })}
+                  />
+                </div>
+                <div className="errl-studio-field">
                   <span>Palette</span>
-                  <select
-                    className="errl-studio-select"
+                  <ErrlSelect
+                    ariaLabel="Bubble palette"
                     value={bubbleLab.palette}
                     disabled={!draftBackdropFx.rbEnabled}
-                    onChange={(e) => patchBubbleLab({ palette: e.target.value, activePalettes: [e.target.value], mixPalettes: false })}
-                  >
-                    {PALETTE_IDS.map((pid) => (
-                      <option key={pid} value={pid}>{PALETTES[pid].name}</option>
-                    ))}
-                  </select>
-                </label>
+                    options={PALETTE_IDS.map((pid) => ({ value: pid, label: PALETTES[pid].name }))}
+                    onChange={(val) => patchBubbleLab({ palette: val, activePalettes: [val], mixPalettes: false })}
+                  />
+                </div>
+              </div>
+              <div className="errl-studio-field">
+                <span>Backdrop</span>
+                <ErrlSelect
+                  ariaLabel="Backdrop style"
+                  value={bubbleLab.backdrop}
+                  options={BACKDROPS.map((b) => ({ value: b.id, label: b.name }))}
+                  onChange={(val) => patchBubbleLab({ backdrop: val })}
+                />
               </div>
               <MobileSliderLockGroup label="Bubble sliders" compact={true}>
                 <div className="errl-studio-slider-grid">
@@ -1605,29 +1735,51 @@ export default function ForumStyleControls({
 
             {!draftHeaderSnakeEnabled && !draftPortalFxEnabled ? (
               <p className="errl-studio-note" style={{ margin: '2px 0 4px' }}>
-                Turn on Header Bubble Snake or Forum backdrop &amp; bubbles above to tune advanced options.
+                Turn on Bubble Snake Orbit or Forum backdrop &amp; bubbles above to tune advanced options.
               </p>
             ) : null}
 
-            {/* ACCORDION 1: Header Bubble Snake (hidden when off) */}
+            {/* ACCORDION 1: Bubble Snake Orbit (hidden when off) */}
             {draftHeaderSnakeEnabled ? (
-            <StudioAccordion summary="Header Bubble Snake" badge={snakeStatusBadge}>
+            <StudioAccordion summary="Bubble Snake Orbit" badge={snakeStatusBadge}>
               <div className="errl-studio-stack">
+                <div className="errl-studio-field">
+                  <span>Orbit on</span>
+                  <div className="errl-bfx-targets" role="group" aria-label="Bubble Snake targets">
+                    {SNAKE_TARGET_ITEMS.map((item) => {
+                      const checked = Boolean(activeSnakeTargets[item.key] ?? DEFAULT_SNAKE_TARGETS[item.key]);
+                      return (
+                        <label
+                          key={item.key}
+                          className={`errl-bfx-target-chip${checked ? ' is-checked' : ''}`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleSnakeTarget(item.key)}
+                          />
+                          <span>{item.label}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
                 <div className="errl-studio-bar">
-                  <label className="errl-studio-field" style={{ flex: 1 }}>
+                  <div className="errl-studio-field" style={{ flex: 1 }}>
                     <span>Orbit head</span>
-                    <select
-                      className="errl-studio-select"
+                    <ErrlSelect
+                      ariaLabel="Orbit head"
                       value={draftBorderFxOpts.snakeHead || 'auto'}
-                      onChange={(e) => handleHeaderHeadSelect(e.target.value)}
-                    >
-                      <option value="auto">Auto (Avatar / Errl) — Default</option>
-                      <option value="avatar">My Avatar</option>
-                      <option value="errl">Errl SVG</option>
-                      <option value="both">Errl + Avatar</option>
-                      <option value="bubbles">Bubbles only</option>
-                    </select>
-                  </label>
+                      options={[
+                        { value: 'auto', label: 'Auto (Avatar / Errl) — Default' },
+                        { value: 'avatar', label: 'My Avatar' },
+                        { value: 'errl', label: 'Errl SVG' },
+                        { value: 'both', label: 'Errl + Avatar' },
+                        { value: 'bubbles', label: 'Bubbles only' },
+                      ]}
+                      onChange={(val) => handleHeaderHeadSelect(val)}
+                    />
+                  </div>
                   {draftHeaderSnakeEnabled ? (
                     <button
                       type="button"
@@ -1746,28 +1898,6 @@ export default function ForumStyleControls({
                     checked={bubbleLab.ripples}
                     onChange={(checked) => patchBubbleLab({ ripples: checked })}
                   />
-                </div>
-
-                {/* QUICK COMBOS */}
-                <div className="errl-blab-section">
-                  <div className="errl-blab-head">
-                    <span>Quick Combos</span>
-                  </div>
-                  <div className="errl-blab-grid errl-blab-grid--combos" role="group" aria-label="Bubble Lab quick combos">
-                    {QUICK_COMBOS.map((combo) => (
-                      <button
-                        key={combo.id}
-                        type="button"
-                        className={`errl-blab-chip${activeComboId === combo.id ? ' is-active' : ''}`}
-                        aria-pressed={activeComboId === combo.id ? 'true' : 'false'}
-                        title={combo.summary}
-                        disabled={!draftBackdropFx.rbEnabled}
-                        onClick={() => patchBubbleLab(combo.config)}
-                      >
-                        {combo.name}
-                      </button>
-                    ))}
-                  </div>
                 </div>
 
                 {/* FORMS */}
@@ -1921,46 +2051,38 @@ export default function ForumStyleControls({
 
                 {/* SCENE & MOTION SELECTS */}
                 <div className="errl-blab-select-grid">
-                  <label className="errl-studio-field">
+                  <div className="errl-studio-field">
                     <span>Interaction</span>
-                    <select
-                      className="errl-studio-select"
+                    <ErrlSelect
+                      ariaLabel="Bubble interaction mode"
                       value={bubbleLab.interaction}
                       disabled={!draftBackdropFx.rbEnabled}
-                      onChange={(e) => patchBubbleLab({ interaction: e.target.value })}
-                    >
-                      {LAB_INTERACTION_MODES.map((m) => (
-                        <option key={m.id} value={m.id}>{m.name}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="errl-studio-field">
+                      options={LAB_INTERACTION_MODES.map((m) => ({ value: m.id, label: m.name }))}
+                      onChange={(val) => patchBubbleLab({ interaction: val })}
+                    />
+                  </div>
+                  <div className="errl-studio-field">
                     <span>Backdrop</span>
-                    <select
-                      className="errl-studio-select"
+                    <ErrlSelect
+                      ariaLabel="Backdrop style"
                       value={bubbleLab.backdrop}
-                      onChange={(e) => patchBubbleLab({ backdrop: e.target.value })}
-                    >
-                      {BACKDROPS.map((b) => (
-                        <option key={b.id} value={b.id}>{b.name}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="errl-studio-field">
+                      options={BACKDROPS.map((b) => ({ value: b.id, label: b.name }))}
+                      onChange={(val) => patchBubbleLab({ backdrop: val })}
+                    />
+                  </div>
+                  <div className="errl-studio-field">
                     <span>Blend</span>
-                    <select
-                      className="errl-studio-select"
+                    <ErrlSelect
+                      ariaLabel="Bubble blend mode"
                       value={bubbleLab.blendMode}
                       disabled={!draftBackdropFx.rbEnabled}
-                      onChange={(e) => patchBubbleLab({ blendMode: e.target.value })}
-                    >
-                      {BLEND_MODES.map((bm) => (
-                        <option key={bm.id} value={bm.id}>{bm.name}</option>
-                      ))}
-                    </select>
-                  </label>
+                      options={BLEND_MODES.map((bm) => ({ value: bm.id, label: bm.name }))}
+                      onChange={(val) => patchBubbleLab({ blendMode: val })}
+                    />
+                  </div>
                 </div>
 
+                <StudioAccordion summary="Motion & Size Tuning">
                 <MobileSliderLockGroup label="Bubble Lab sliders">
                   <div className="errl-studio-slider-grid">
                     <StudioStepSlider
@@ -2103,6 +2225,7 @@ export default function ForumStyleControls({
                     />
                   </div>
                 </MobileSliderLockGroup>
+                </StudioAccordion>
               </div>
             </StudioAccordion>
             ) : null}
