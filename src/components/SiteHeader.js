@@ -83,6 +83,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
   const mobileSearchInputRef = useRef(null);
   const mobileStudioRef = useRef(null);
   const mobileStylePanelRef = useRef(null);
+  const closeFallbackTimerRef = useRef(0);
 
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [notifyUnreadCount, setNotifyUnreadCount] = useState(0);
@@ -392,10 +393,29 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
     return 'Messages';
   }, [dmUnreadCount]);
 
+  const finishMobileDrawerClose = useCallback(() => {
+    if (closeFallbackTimerRef.current) {
+      window.clearTimeout(closeFallbackTimerRef.current);
+      closeFallbackTimerRef.current = 0;
+    }
+    const drawer = mobileDrawerRef.current;
+    if (drawer?.open) {
+      try { drawer.close(); } catch (_) {}
+    }
+    setMobileMenuOpen(false);
+    setMobileSearchOpen(false);
+    setMobileStudioOpen(false);
+    setMobileStyleOpen(false);
+  }, []);
+
   const openMobileDrawer = useCallback(async () => {
     const drawer = mobileDrawerRef.current;
     const scroller = mobileScrollerRef.current;
     if (!drawer || !scroller) return;
+    if (closeFallbackTimerRef.current) {
+      window.clearTimeout(closeFallbackTimerRef.current);
+      closeFallbackTimerRef.current = 0;
+    }
     setNotifyOpen(false);
     closeBrowsePreview();
     closeUserMiniMenu();
@@ -414,25 +434,23 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
     const drawer = mobileDrawerRef.current;
     const scroller = mobileScrollerRef.current;
     if (!drawer?.open) return;
-    if (quickStyleDirtyRef.current) {
-      if (!window.confirm('You have unsaved style changes. Discard them and close?')) {
-        return;
+    if (closeFallbackTimerRef.current) {
+      window.clearTimeout(closeFallbackTimerRef.current);
+      closeFallbackTimerRef.current = 0;
+    }
+    const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (!scroller || reduced) {
+      finishMobileDrawerClose();
+      return;
+    }
+    scroller.scrollTo({ left: scroller.offsetWidth, behavior: 'auto' });
+    closeFallbackTimerRef.current = window.setTimeout(() => {
+      closeFallbackTimerRef.current = 0;
+      if (mobileDrawerRef.current?.open) {
+        finishMobileDrawerClose();
       }
-      clearStylePreview();
-      setQuickStyleDirty(false);
-      setMobileStyleOpen(false);
-    }
-    if (scroller) {
-      scroller.scrollTo({ left: scroller.offsetWidth, behavior: 'auto' });
-    } else {
-      try { drawer.close(); } catch (_) {}
-      setMobileMenuOpen(false);
-      setMobileSearchOpen(false);
-      setMobileStudioOpen(false);
-      setMobileStyleOpen(false);
-      setQuickStyleDirty(false);
-    }
-  }, []);
+    }, 260);
+  }, [finishMobileDrawerClose]);
 
   useEffect(() => {
     const drawer = mobileDrawerRef.current;
@@ -446,13 +464,12 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
         const entry = entries[entries.length - 1];
         if (!entry || !drawer.open) return;
         if (entry.intersectionRatio < visibleThreshold) {
-          try { drawer.close(); } catch (_) {}
-          setMobileMenuOpen(false);
-          setMobileSearchOpen(false);
-          setMobileStudioOpen(false);
-          setMobileStyleOpen(false);
-          setQuickStyleDirty(false);
+          finishMobileDrawerClose();
         } else if (entry.intersectionRatio >= 0.99) {
+          if (closeFallbackTimerRef.current) {
+            window.clearTimeout(closeFallbackTimerRef.current);
+            closeFallbackTimerRef.current = 0;
+          }
           setMobileMenuOpen(true);
         }
       },
@@ -473,8 +490,12 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
     return () => {
       observer.disconnect();
       if (needsBackdropFallback) scroller.removeEventListener('scroll', onScrollFallback);
+      if (closeFallbackTimerRef.current) {
+        window.clearTimeout(closeFallbackTimerRef.current);
+        closeFallbackTimerRef.current = 0;
+      }
     };
-  }, [isSignedIn]);
+  }, [isSignedIn, finishMobileDrawerClose]);
 
   const scrollFoldIntoView = useCallback((el) => {
     if (!el || typeof window === 'undefined') return;
@@ -1260,10 +1281,12 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
           ref={mobileDrawerRef}
           aria-label="Errl Ecosystem Browse menu"
           onClick={(event) => {
+            const target = event.target;
+            if (target instanceof Node && !target.isConnected) return;
             if (
               mobileSheetRef.current &&
-              !mobileSheetRef.current.contains(event.target) &&
-              !event.target?.closest?.('.user-popover')
+              !mobileSheetRef.current.contains(target) &&
+              !target?.closest?.('.user-popover')
             ) {
               closeMobileDrawer();
             }
@@ -1636,8 +1659,16 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                         className="mobile-nav-style__lab-link"
                         onClick={() => closeMobileDrawer()}
                       >
-                        All Theme Settings →
+                        All Theme Settings ↗
                       </Link>
+                      <a
+                        href="https://errl.wtf/fx/hue-examples.html"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mobile-nav-style__lab-link mobile-nav-style__lab-link--ghost"
+                      >
+                        Theme Lab ↗
+                      </a>
                     </div>
                   </div>
                 ) : null}
@@ -1654,13 +1685,6 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                         aria-controls="mobile-nav-style-panel"
                         title={`Style · ${styleSummaryLabel}`}
                         onClick={() => {
-                          if (mobileStyleOpen && quickStyleDirtyRef.current) {
-                            if (!window.confirm('You have unsaved style changes. Discard them and close?')) {
-                              return;
-                            }
-                            clearStylePreview();
-                            setQuickStyleDirty(false);
-                          }
                           setMobileStyleOpen((prev) => {
                             const next = !prev;
                             if (next) {

@@ -495,8 +495,9 @@ export function createForumBubbleLabEngine({
   }
 
   function effectiveCount() {
-    const cap = width < 640 ? Math.min(20, maxCount) : maxCount;
-    return Math.max(4, Math.min(cap, Math.round(cfg.count || 26)));
+    const isSmallOrTouch = width < 640 || Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+    const cap = isSmallOrTouch ? Math.min(14, maxCount) : Math.min(22, maxCount);
+    return Math.max(4, Math.min(cap, Math.round(cfg.count || 14)));
   }
 
   function isMotionReduced() {
@@ -512,7 +513,9 @@ export function createForumBubbleLabEngine({
     width = Math.max(300, Math.floor(window.innerWidth));
     height = Math.max(300, Math.floor(window.innerHeight));
     const rawDpr = window.devicePixelRatio || 1;
-    const dpr = cfg.blur > 0.05 ? 1 : Math.min(rawDpr, maxDpr);
+    const isSmallOrTouch = width < 640 || Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+    const targetDprCap = isSmallOrTouch ? 1.0 : Math.min(1.25, maxDpr);
+    const dpr = cfg.blur > 0.05 ? 1 : Math.min(rawDpr, targetDprCap);
     canvas.width = Math.floor(width * dpr);
     canvas.height = Math.floor(height * dpr);
     canvas.style.width = `${width}px`;

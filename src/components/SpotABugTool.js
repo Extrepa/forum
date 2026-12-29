@@ -130,10 +130,21 @@ export default function SpotABugTool({ role = null }) {
   const [note, setNote] = useState('');
   const [picked, setPicked] = useState(null);
   const [screenshot, setScreenshot] = useState(null);
-  const [statusMsg, setStatusMsg] = useState('PII-safe auto-context (no cookies, tokens, emails, or phone numbers).');
+  const [statusMsg, setStatusMsg] = useState('');
   const [uiMapOn, setUiMapOn] = useState(false);
   const [reportText, setReportText] = useState('');
-  const [copyLabel, setCopyLabel] = useState('Copy Markdown Report');
+  const [copyLabel, setCopyLabel] = useState('Copy Report');
+  const [showUiMap, setShowUiMap] = useState(false);
+
+  useEffect(() => {
+    try {
+      const q = new URLSearchParams(window.location.search);
+      const r = String(role || '').toLowerCase();
+      setShowUiMap(q.get('debug') === '1' || q.get('inspect') === '1' || r === 'admin' || r === 'drip_nomad');
+    } catch {
+      setShowUiMap(false);
+    }
+  }, [role]);
 
   const isAllowed = useCallback(() => true, []);
 
@@ -422,7 +433,7 @@ export default function SpotABugTool({ role = null }) {
     try {
       await navigator.clipboard.writeText(buildReport());
       setCopyLabel('Copied!');
-      window.setTimeout(() => setCopyLabel('Copy Markdown Report'), 1600);
+      window.setTimeout(() => setCopyLabel('Copy Report'), 1600);
     } catch {
       setCopyLabel('Copy failed');
     }
@@ -433,7 +444,7 @@ export default function SpotABugTool({ role = null }) {
       ref={dialogRef}
       id="errl-forum-spot-a-bug-dialog"
       className="errl-sab-dialog"
-      aria-label="Spot a Bug diagnostic tool"
+      aria-label="Spot a Bug feedback reporter"
       onClick={(ev) => {
         if (ev.target === dialogRef.current) dialogRef.current?.close();
       }}
@@ -441,7 +452,7 @@ export default function SpotABugTool({ role = null }) {
       <div className="errl-sab__sheet">
         <div className="errl-sab__head">
           <div>
-            <span className="errl-sab__kicker">Dev &amp; Diagnostics · Alt+Shift+B</span>
+            <span className="errl-sab__kicker">Errl Feedback</span>
             <h2 className="errl-sab__title">Spot a Bug</h2>
           </div>
           <button type="button" className="errl-cl__close" aria-label="Close Spot a Bug" onClick={() => dialogRef.current?.close()}>
@@ -449,31 +460,51 @@ export default function SpotABugTool({ role = null }) {
           </button>
         </div>
 
-        <div className="errl-sab__actions">
-          <button type="button" className="errl-sab__btn" onClick={startPicker}>Pick Element</button>
-          <button type="button" className="errl-sab__btn" onClick={captureScreenshot}>Capture Screenshot</button>
-          <button type="button" className="errl-sab__btn" onClick={toggleUiMap}>
-            {uiMapOn ? 'Hide UI Map' : 'Toggle UI Map'}
+        <p className="errl-sab__intro">
+          Hey, see something that you&apos;d like to report? Use the quick tools below to point at the spot, grab a screenshot if helpful, and copy the report to share with us.
+        </p>
+
+        <div className="errl-sab__tool-grid">
+          <button type="button" className="errl-sab__tool-card" onClick={startPicker}>
+            <strong>Pick Element</strong>
+            <span>Tap anything on the page that looks weird so we know the exact spot.</span>
           </button>
+          <button type="button" className="errl-sab__tool-card" onClick={captureScreenshot}>
+            <strong>Capture Screenshot</strong>
+            <span>Snap &amp; crop the current screen to show what you&apos;re seeing (optional).</span>
+          </button>
+          {showUiMap ? (
+            <button type="button" className="errl-sab__tool-card" onClick={toggleUiMap}>
+              <strong>{uiMapOn ? 'Hide UI Map' : 'Toggle UI Map'}</strong>
+              <span>Admin/dev overlay showing layout part labels.</span>
+            </button>
+          ) : null}
         </div>
 
-        <textarea
-          className="errl-sab__note"
-          placeholder="What looks wrong or what did you expect?"
-          value={note}
-          onChange={(e) => {
-            setNote(e.target.value);
-            setReportText(buildReport(picked, e.target.value));
-          }}
-        />
+        {picked ? (
+          <div className="errl-sab__picked-pill">Selected: {picked.selector || 'element'}</div>
+        ) : null}
+
+        <label className="errl-sab__note-label" htmlFor="errl-forum-sab-note">
+          <span>What happened, or what did you expect?</span>
+          <textarea
+            id="errl-forum-sab-note"
+            className="errl-sab__note"
+            placeholder="Tell us what looks off or what you were trying to do…"
+            value={note}
+            onChange={(e) => {
+              setNote(e.target.value);
+              setReportText(buildReport(picked, e.target.value));
+            }}
+          />
+        </label>
 
         {screenshot ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={screenshot} alt="Captured tab screenshot" className="errl-sab__shot-preview" />
         ) : null}
 
-        <p className="errl-sab__status">{statusMsg}</p>
-        <pre className="errl-sab__pre">{reportText}</pre>
+        {statusMsg ? <p className="errl-sab__status">{statusMsg}</p> : null}
 
         <div className="errl-sab__actions">
           <button type="button" className="errl-sab__btn errl-sab__btn--primary" onClick={handleCopy}>{copyLabel}</button>
@@ -489,9 +520,18 @@ export default function SpotABugTool({ role = null }) {
               a.click();
             }}
           >
-            Download PNG
+            Download Screenshot
           </button>
         </div>
+
+        <details className="errl-sab__tech">
+          <summary>Technical details (auto-collected, no private info)</summary>
+          <pre className="errl-sab__pre">{reportText}</pre>
+        </details>
+
+        <p className="errl-sab__future-note">
+          Direct one-click send to the Errl team is coming next — for now, Copy Report saves everything cleanly for sharing.
+        </p>
       </div>
     </dialog>
   );

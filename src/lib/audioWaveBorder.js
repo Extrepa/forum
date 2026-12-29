@@ -133,6 +133,9 @@ export function createAudioWaveController({ getTargetElements, getOpts, onEnergy
     }
   };
 
+  const isInsetTarget = (el) =>
+    Boolean(el?.classList?.contains('mobile-nav-drawer__sheet') || el?.classList?.contains('errl-browse-drawer__sheet'));
+
   const measureEntry = (entry) => {
     const el = entry.el;
     const w = el.clientWidth;
@@ -140,16 +143,26 @@ export function createAudioWaveController({ getTargetElements, getOpts, onEnergy
     const r = parseFloat(window.getComputedStyle(el).borderTopLeftRadius) || 0;
     entry.w = w;
     entry.h = h;
-    if (w > 20 && h > 20) {
-      entry.svg.setAttribute('viewBox', `${-CANVAS_PAD} ${-CANVAS_PAD} ${w + CANVAS_PAD * 2} ${h + CANVAS_PAD * 2}`);
+    if (entry.inset > 0) {
+      const iw = Math.max(20, w - entry.inset * 2);
+      const ih = Math.max(20, h - entry.inset * 2);
+      if (w > 20 && h > 20) {
+        entry.svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+      }
+      entry.geom = buildPerimeterPoints(iw, ih, Math.max(0, r - entry.inset * 0.5), step);
+    } else {
+      if (w > 20 && h > 20) {
+        entry.svg.setAttribute('viewBox', `${-CANVAS_PAD} ${-CANVAS_PAD} ${w + CANVAS_PAD * 2} ${h + CANVAS_PAD * 2}`);
+      }
+      entry.geom = buildPerimeterPoints(w, h, r, step);
     }
-    entry.geom = buildPerimeterPoints(w, h, r, step);
   };
 
   const createEntry = (el) => {
+    const inset = isInsetTarget(el) ? 8 : 0;
     const gradId = `errl-aw-grad-${uidCounter++}`;
     const svg = document.createElementNS(SVG_NS, 'svg');
-    svg.setAttribute('class', 'errl-audio-wave-svg');
+    svg.setAttribute('class', inset > 0 ? 'errl-audio-wave-svg errl-audio-wave-svg--inset' : 'errl-audio-wave-svg');
     svg.setAttribute('aria-hidden', 'true');
     svg.setAttribute('focusable', 'false');
 
@@ -181,7 +194,7 @@ export function createAudioWaveController({ getTargetElements, getOpts, onEnergy
     path.setAttribute('stroke-linecap', 'round');
     svg.appendChild(path);
 
-    const entry = { el, svg, path, grad, gradId, w: 0, h: 0, geom: { pts: [], dists: [], totalDist: 0 }, ro: null };
+    const entry = { el, svg, path, grad, gradId, inset, w: 0, h: 0, geom: { pts: [], dists: [], totalDist: 0 }, ro: null };
     el.appendChild(svg);
     measureEntry(entry);
 
@@ -247,12 +260,13 @@ export function createAudioWaveController({ getTargetElements, getOpts, onEnergy
       }
       const cycles = Math.max(1, Math.round((totalDist * baseFreq) / (2 * Math.PI)));
       const adjFreq = (cycles * 2 * Math.PI) / Math.max(1, totalDist);
+      const off = entry.inset || 0;
       let d = '';
       for (let i = 0; i < pts.length; i += 1) {
         const localAmp = !pulseCorners && pts[i].c ? 0 : amp;
         const w = getWaveY(shape, dists[i] * adjFreq + time, localAmp);
-        const fx = pts[i].x + pts[i].nx * w;
-        const fy = pts[i].y + pts[i].ny * w;
+        const fx = off + pts[i].x + pts[i].nx * w;
+        const fy = off + pts[i].y + pts[i].ny * w;
         d += i === 0 ? `M ${fx.toFixed(1)},${fy.toFixed(1)} ` : `L ${fx.toFixed(1)},${fy.toFixed(1)} `;
       }
       d += 'Z';
