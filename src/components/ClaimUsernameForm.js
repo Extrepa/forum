@@ -1221,10 +1221,11 @@ export default function ClaimUsernameForm({ noCardWrapper = false }) {
                 <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                   <span>Landing page</span>
                   <select
+                    className="errl-studio-select"
                     value={defaultLandingPage}
                     onChange={(e) => setDefaultLandingPage(e.target.value)}
                     disabled={status.type === 'loading'}
-                    style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid rgba(52, 225, 255, 0.2)', background: 'rgba(2, 7, 10, 0.4)', color: 'var(--ink)' }}
+                    style={{ width: 'auto', minWidth: '150px' }}
                   >
                     <option value="feed">Feed</option>
                     <option value="home">Home</option>
@@ -1268,10 +1269,11 @@ export default function ClaimUsernameForm({ noCardWrapper = false }) {
                     <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                       <span>Color theme</span>
                       <select
+                        className="errl-studio-select"
                         value={uiColorMode}
                         onChange={(e) => setUiColorMode(parseInt(e.target.value))}
                         disabled={status.type === 'loading'}
-                        style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid rgba(52, 225, 255, 0.2)', background: 'rgba(2, 7, 10, 0.4)', color: 'var(--ink)', width: 'auto' }}
+                        style={{ width: 'auto', minWidth: '150px' }}
                       >
                         <option value="0">Rainbow (Default)</option>
                         <option value="1">Black & White</option>

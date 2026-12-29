@@ -89,19 +89,25 @@ export default function BoomboxWidget() {
     const syncWave = () => {
       const next = readBoomboxWavePrefs();
       const preview = getStylePreview();
-      setWaveEnabled(
-        preview?.boomboxWaveEnabled !== undefined ? Boolean(preview.boomboxWaveEnabled) : next.enabled
-      );
+      const globalAudioOn =
+        typeof document !== 'undefined' &&
+        document.documentElement.getAttribute('data-border-fx') === 'audio' &&
+        document.documentElement.getAttribute('data-bfx-boombox') === '1';
+      const localEnabled =
+        preview?.boomboxWaveEnabled !== undefined ? Boolean(preview.boomboxWaveEnabled) : next.enabled;
+      setWaveEnabled(Boolean(localEnabled || globalAudioOn));
       setWaveOpts(
         preview?.boomboxWaveOpts ? { ...DEFAULT_WAVE_OPTS, ...preview.boomboxWaveOpts } : next.opts
       );
     };
     syncWave();
     window.addEventListener(BOOMBOX_WAVE_EVENT, syncWave);
+    window.addEventListener('errl:border-fx-changed', syncWave);
     window.addEventListener(STYLE_PREVIEW_EVENT, syncWave);
     window.addEventListener('storage', syncWave);
     return () => {
       window.removeEventListener(BOOMBOX_WAVE_EVENT, syncWave);
+      window.removeEventListener('errl:border-fx-changed', syncWave);
       window.removeEventListener(STYLE_PREVIEW_EVENT, syncWave);
       window.removeEventListener('storage', syncWave);
     };

@@ -23,6 +23,8 @@ import {
 import { STYLE_PREVIEW_EVENT, clearStylePreview, getStylePreview } from '../lib/stylePreviewBus';
 import ForumStyleControls, { BORDER_FX_LABELS } from './ForumStyleControls';
 import ForumBrowsePulse from './ForumBrowsePulse';
+import { OPEN_CHANGELOG_EVENT } from './ChangelogModal';
+import { OPEN_SPOT_A_BUG_EVENT } from './SpotABugTool';
 
 const USERNAME_HEX_PALETTE = [
   '#34E1FF',
@@ -88,6 +90,16 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
   const [notifyItems, setNotifyItems] = useState([]);
   const [notifyStatus, setNotifyStatus] = useState('idle');
   const [signingOut, setSigningOut] = useState(false);
+  const [debugFlag, setDebugFlag] = useState(false);
+
+  useEffect(() => {
+    try {
+      const p = new URLSearchParams(window.location.search);
+      setDebugFlag(p.get('debug') === '1' || p.get('inspect') === '1');
+    } catch {
+      setDebugFlag(false);
+    }
+  }, [pathname]);
 
   const browseRef = useRef(null);
   const browseTriggerRef = useRef(null);
@@ -1170,14 +1182,17 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                     ) : null}
 
                     <div className="header-user-mini__foot">
-                      <Link
-                        href="/devlog"
-                        prefetch={false}
+                      <button
+                        type="button"
                         className="header-user-mini__foot-link"
-                        onClick={closeUserMiniMenu}
+                        style={{ background: 'none', border: 0, padding: 0, font: 'inherit', cursor: 'pointer' }}
+                        onClick={() => {
+                          closeUserMiniMenu();
+                          window.dispatchEvent(new Event(OPEN_CHANGELOG_EVENT));
+                        }}
                       >
                         Changelog
-                      </Link>
+                      </button>
                       <button
                         type="button"
                         className="header-user-mini__signout"
@@ -1581,6 +1596,12 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                         <button type="button" className="mobile-nav-pill-link" onClick={() => { closeMobileDrawer(); router.push('/account?tab=profile&subtab=avatar'); }}>
                           Edit Avatar
                         </button>
+                        <button type="button" className="mobile-nav-pill-link" onClick={() => { closeMobileDrawer(); router.push('/account?tab=ui'); }}>
+                          Themes &amp; UI
+                        </button>
+                        <button type="button" className="mobile-nav-pill-link" onClick={() => { closeMobileDrawer(); router.push('/account?tab=settings'); }}>
+                          Settings
+                        </button>
                         {isAdmin ? (
                           <button type="button" className="mobile-nav-pill-link" onClick={() => { closeMobileDrawer(); router.push('/admin'); }}>
                             Admin Panel
@@ -1594,13 +1615,26 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                   ) : null}
                 </section>
 
-                {isSignedIn && (isAdmin || user?.role === 'drip_nomad') ? (
+                {((isSignedIn && (isAdmin || user?.role === 'drip_nomad')) || debugFlag) ? (
                   <section className="mobile-nav-group mobile-nav-group--vault">
                     <h3 className="mobile-nav-group__title">Admin &amp; Nomads</h3>
-                    <a href="https://errl.wtf/assets/" className="mobile-nav-pill-link mobile-nav-pill-link--vault">
-                      <span>Element Vault</span>
-                      <span className="mobile-nav-card__ext" aria-hidden="true">↗</span>
-                    </a>
+                    {isSignedIn && (isAdmin || user?.role === 'drip_nomad') ? (
+                      <a href="https://errl.wtf/assets/" className="mobile-nav-pill-link mobile-nav-pill-link--vault">
+                        <span>Element Vault</span>
+                        <span className="mobile-nav-card__ext" aria-hidden="true">↗</span>
+                      </a>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="mobile-nav-pill-link mobile-nav-pill-link--vault"
+                      onClick={() => {
+                        closeMobileDrawer();
+                        window.dispatchEvent(new Event(OPEN_SPOT_A_BUG_EVENT));
+                      }}
+                    >
+                      <span>Spot a Bug</span>
+                      <span className="mobile-nav-card__ext" aria-hidden="true">🪲</span>
+                    </button>
                   </section>
                 ) : null}
 
@@ -1617,7 +1651,7 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                     />
                     <div className="mobile-nav-style__links">
                       <Link
-                        href="/account?tab=settings"
+                        href="/account?tab=ui"
                         prefetch={false}
                         className="mobile-nav-style__lab-link"
                         onClick={() => closeMobileDrawer()}
@@ -1666,14 +1700,16 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                     ) : (
                       <span className="mobile-nav-guest-foot-note">Browse public rooms or sign in</span>
                     )}
-                    <Link
-                      href="/devlog"
-                      prefetch={false}
+                    <button
+                      type="button"
                       className="mobile-nav-changelog-btn"
-                      onClick={() => closeMobileDrawer()}
+                      onClick={() => {
+                        closeMobileDrawer();
+                        window.dispatchEvent(new Event(OPEN_CHANGELOG_EVENT));
+                      }}
                     >
                       Changelog
-                    </Link>
+                    </button>
                   </div>
                 </div>
               </div>

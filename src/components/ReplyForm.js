@@ -44,7 +44,7 @@ export default function ReplyForm({ threadId, initialQuotes = [], action }) {
             <div key={quote.id} style={{ marginBottom: '8px', padding: '8px', background: 'rgba(4, 16, 23, 0.5)', borderRadius: '4px', fontSize: '13px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                 <div style={{ flex: 1 }}>
-                  <strong>@{quote.author_name}</strong>
+                  <strong>{quote.author_name}</strong>
                   <div style={{ marginTop: '4px', opacity: 0.8 }}>{quote.body.substring(0, 100)}{quote.body.length > 100 ? '...' : ''}</div>
                 </div>
                 <button 

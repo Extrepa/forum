@@ -24,7 +24,7 @@ export default function CommentActions({
       onQuote({ author: commentAuthor, body: commentBody });
     } else {
       // Default quote behavior - could open a quote modal or scroll to form
-      const quoteText = `> @${commentAuthor} said:\n${commentBody.split('\n').slice(0, 8).map(l => `> ${l}`).join('\n')}\n\n`;
+      const quoteText = `> ${commentAuthor} said:\n${commentBody.split('\n').slice(0, 8).map(l => `> ${l}`).join('\n')}\n\n`;
       // You could dispatch an event or use a context to populate a form
       console.log('Quote:', quoteText);
     }
