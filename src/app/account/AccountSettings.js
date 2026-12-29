@@ -36,7 +36,7 @@ import {
   StudioCheckbox,
   StudioStepSlider,
 } from '../../components/CompactFxControls';
-import { MobileSliderLockGroup } from '../../components/MobileSliderGuard';
+import { MobileSliderLockGroup, useMobileSliderLockPref } from '../../components/MobileSliderGuard';
 
 /* ---------------------------------------------
    BOOMBOX OPTION SETS
@@ -651,7 +651,8 @@ function NotificationsEditor({ user, draft, setDraft, validation, saving, onSave
    MAIN COMPONENT
 --------------------------------------------- */
 
-export default function AccountSettings({ user: initialUser, onDirtyChange = null, guardRef = null }) {
+export default function AccountSettings({ user: initialUser, section = 'account', onDirtyChange = null, guardRef = null }) {
+  const { enabled: mobileSliderLockEnabled, setEnabled: setMobileSliderLockEnabled } = useMobileSliderLockPref();
   const router = useRouter();
   const { boomboxEnabled, setBoomboxEnabled } = useBoomboxPrefs();
 
@@ -1309,12 +1310,11 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
 
   return (
     <div style={{ width: '100%', maxWidth: '100%', margin: '0 auto' }}>
-      <div className="account-grid">
-        {/* LEFT COLUMN */}
-        <div className="stack" style={{ gap: '16px' }}>
+      {section === 'account' ? (
+        <div className="stack" style={{ gap: '16px', maxWidth: '640px' }}>
           <SettingsCard
-            title="Account"
-            subtitle="At-a-glance info + quick edits."
+            title="Identity & Security"
+            subtitle="Sign-in info, contact details, and password."
           >
             <div className="stack" style={{ gap: '0' }}>
               <Row label="Signed in as" right={<Username name={user.username} colorIndex={colorIndex} />} />
@@ -1356,7 +1356,24 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
               <SecondaryButton onClick={() => setOpenPanel('changePassword')} style={{ width: '100%', textAlign: 'center' }}>Change password</SecondaryButton>
             </div>
           </SettingsCard>
+        </div>
+      ) : null}
 
+      {/* THEMES & UI TAB (stays mounted hidden when on other tabs so unsaved studio drafts persist) */}
+      <div style={{ display: section === 'ui' ? 'block' : 'none' }}>
+        <section id="theme-studio" className="card errl-studio-card" aria-label="Themes and UI">
+          <ForumStyleControls
+            user={user}
+            mode="full"
+            hideSaveBar={true}
+            controllerRef={studioControllerRef}
+            onDirtyChange={setStudioDirtyState}
+          />
+        </section>
+      </div>
+
+      {section === 'settings' ? (
+        <div className="stack" style={{ gap: '16px', maxWidth: '720px' }}>
           <SettingsCard
             title="Notifications"
             subtitle="Summary first. Edit when you feel the need."
@@ -1390,24 +1407,27 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
               <option value="home">Home</option>
             </select>
           </section>
-        </div>
 
-        {/* RIGHT COLUMN: UNIFIED THEMES & UI */}
-        <div className="stack" style={{ gap: '16px' }}>
-          <section id="theme-studio" className="card errl-studio-card" aria-label="Themes and UI">
-            <ForumStyleControls
-              user={user}
-              mode="full"
-              hideSaveBar={true}
-              controllerRef={studioControllerRef}
-              onDirtyChange={setStudioDirtyState}
-            />
-          </section>
-        </div>
-      </div>
+          <SettingsCard
+            title="Touch & Scroll Comfort"
+            subtitle="Applies on phones, tablets, and touch screens."
+          >
+            <label className="errl-studio-list-row" style={{ cursor: 'pointer', padding: '4px 0' }}>
+              <span>Lock sliders while scrolling</span>
+              <input
+                type="checkbox"
+                className="errl-studio-check__input"
+                checked={mobileSliderLockEnabled}
+                onChange={(e) => setMobileSliderLockEnabled(e.target.checked)}
+              />
+            </label>
+            <p className="errl-studio-pref-help" style={{ marginTop: '4px' }}>
+              Prevents accidental taps or drags while scrolling. Tap Edit or tap a card to unlock.
+            </p>
+          </SettingsCard>
 
-      {/* EXPERIMENTAL FEATURES (last card above Sign out, collapsed by default) */}
-      <details className="card errl-experimental-card" aria-label="Experimental features">
+          {/* EXPERIMENTAL FEATURES (collapsed by default) */}
+          <details className="card errl-experimental-card" style={{ marginTop: 0 }} aria-label="Experimental features">
         <summary className="errl-experimental-card__summary">
           <span className="errl-experimental-card__title-wrap">
             <span className="errl-studio-accordion__chevron" aria-hidden="true" />
@@ -1557,8 +1577,11 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
           </section>
         </div>
       </details>
+        </div>
+      ) : null}
 
-      {/* Unified persistent footer: full-width Sign out, dirty Save bar, or single status confirmation (no layout shift) */}
+      {/* Unified persistent footer: Sign out (on Account), dirty Save bar (any tab), or status confirmation */}
+      {(hasPageDirty || hasStatusFeedback || section === 'account') ? (
       <div
         className={`errl-account-footer${hasPageDirty ? ' is-dirty' : ''}${!hasPageDirty && hasStatusFeedback ? ` is-feedback is-feedback--${status.type}` : ''}`}
         role="region"
@@ -1600,18 +1623,22 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
               >
                 {anySaving ? 'Saving…' : 'Save changes'}
               </button>
-              <span className="errl-account-footer__sep" aria-hidden="true" />
-              <button
-                type="button"
-                onClick={() => {
-                  setLeaveError(null);
-                  setPendingExit({ kind: 'callback', onProceed: handleSignOut });
-                }}
-                className="errl-signout-btn errl-signout-btn--compact"
-                disabled={anySaving}
-              >
-                Sign out
-              </button>
+              {section === 'account' ? (
+                <>
+                  <span className="errl-account-footer__sep" aria-hidden="true" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLeaveError(null);
+                      setPendingExit({ kind: 'callback', onProceed: handleSignOut });
+                    }}
+                    className="errl-signout-btn errl-signout-btn--compact"
+                    disabled={anySaving}
+                  >
+                    Sign out
+                  </button>
+                </>
+              ) : null}
             </div>
           </>
         ) : hasStatusFeedback ? (
@@ -1635,14 +1662,18 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
               >
                 Dismiss
               </button>
-              <span className="errl-account-footer__sep" aria-hidden="true" />
-              <button
-                type="button"
-                onClick={handleSignOut}
-                className="errl-signout-btn errl-signout-btn--compact"
-              >
-                Sign out
-              </button>
+              {section === 'account' ? (
+                <>
+                  <span className="errl-account-footer__sep" aria-hidden="true" />
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    className="errl-signout-btn errl-signout-btn--compact"
+                  >
+                    Sign out
+                  </button>
+                </>
+              ) : null}
             </div>
           </>
         ) : (
@@ -1655,6 +1686,7 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
           </button>
         )}
       </div>
+      ) : null}
 
       {/* Native leave-page confirmation modal */}
       <dialog
@@ -1787,23 +1819,6 @@ export default function AccountSettings({ user: initialUser, onDirtyChange = nul
             padding: 6px 12px;
             font-size: 11px;
           }
-        }
-        .account-native-select {
-          appearance: auto;
-          background: transparent;
-          border: 1px solid rgba(255, 255, 255, 0.25);
-          border-radius: 4px;
-          padding: 4px 8px;
-          font: inherit;
-          color: inherit;
-          box-shadow: none;
-          cursor: pointer;
-          min-width: 0;
-          max-width: 100%;
-        }
-        .account-native-select:focus-visible {
-          outline: 2px solid rgba(52, 225, 255, 0.8);
-          outline-offset: 1px;
         }
       `}</style>
     </div>

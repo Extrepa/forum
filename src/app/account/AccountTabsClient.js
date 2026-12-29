@@ -230,9 +230,10 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
   const accountSettingsGuardRef = useRef(null);
 
   const handleTabChange = (tab) => {
+    const isSettingsTab = (t) => t === 'account' || t === 'ui' || t === 'settings';
     if (
-      activeTab === 'account' &&
-      tab !== 'account' &&
+      isSettingsTab(activeTab) &&
+      !isSettingsTab(tab) &&
       accountSettingsGuardRef.current?.hasUnsaved?.()
     ) {
       accountSettingsGuardRef.current.confirmLeave(() => {
@@ -1266,20 +1267,11 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
   return (
     <>
       <section className="card account-card neon-outline-card">
-      <div
-        className="account-tabs"
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
-          gap: '12px',
-          marginBottom: '10px',
-          width: '100%',
-          minWidth: 0
-        }}
-      >
+      <div className="account-tabs account-tabs--quad">
         <button
           type="button"
           onClick={() => handleTabChange('account')}
+          className={`account-tabs__btn${activeTab === 'account' ? ' is-active' : ''}`}
           style={{
             ...tabBase,
             borderBottom: activeTab === 'account' ? '3px solid var(--accent)' : '1px solid rgba(52, 225, 255, 0.2)',
@@ -1292,6 +1284,7 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
         <button
           type="button"
           onClick={() => handleTabChange('profile')}
+          className={`account-tabs__btn${activeTab === 'profile' ? ' is-active' : ''}`}
           style={{
             ...tabBase,
             borderBottom: activeTab === 'profile' ? '3px solid var(--accent)' : '1px solid rgba(52, 225, 255, 0.2)',
@@ -1299,21 +1292,49 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
             fontWeight: activeTab === 'profile' ? '600' : '400'
           }}
         >
-          Edit profile
+          Profile
+        </button>
+        <button
+          type="button"
+          onClick={() => handleTabChange('ui')}
+          className={`account-tabs__btn${activeTab === 'ui' ? ' is-active' : ''}`}
+          style={{
+            ...tabBase,
+            borderBottom: activeTab === 'ui' ? '3px solid var(--accent)' : '1px solid rgba(52, 225, 255, 0.2)',
+            color: activeTab === 'ui' ? 'var(--accent)' : 'var(--muted)',
+            fontWeight: activeTab === 'ui' ? '600' : '400'
+          }}
+        >
+          Themes &amp; UI
+        </button>
+        <button
+          type="button"
+          onClick={() => handleTabChange('settings')}
+          className={`account-tabs__btn${activeTab === 'settings' ? ' is-active' : ''}`}
+          style={{
+            ...tabBase,
+            borderBottom: activeTab === 'settings' ? '3px solid var(--accent)' : '1px solid rgba(52, 225, 255, 0.2)',
+            color: activeTab === 'settings' ? 'var(--accent)' : 'var(--muted)',
+            fontWeight: activeTab === 'settings' ? '600' : '400'
+          }}
+        >
+          Settings
         </button>
       </div>
 
 
 
-      {activeTab === 'account' && (
+      {(activeTab === 'account' || activeTab === 'ui' || activeTab === 'settings') && (
         <div>
           <div className="account-page-title-wrap">
-            <h2 className="section-title">Account Settings</h2>
+            <h2 className="section-title">
+              {activeTab === 'ui' ? 'Themes & UI' : activeTab === 'settings' ? 'Settings' : 'Account'}
+            </h2>
           </div>
-<hr style={{ marginTop: 0, marginBottom: '10px', border: 'none', borderTop: '1px solid rgba(255, 255, 255, 0.1)' }} />
+<hr style={{ marginTop: 0, marginBottom: '12px', border: 'none', borderTop: '1px solid rgba(255, 255, 255, 0.1)' }} />
 
           {user ? (
-            <AccountSettings user={user} guardRef={accountSettingsGuardRef} />
+            <AccountSettings user={user} section={activeTab} guardRef={accountSettingsGuardRef} />
           ) : (
             <ClaimUsernameForm noCardWrapper={true} />
           )}
@@ -1535,7 +1556,7 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                       <div>
                         <label style={{ fontSize: '11px', color: 'var(--muted)', display: 'block', marginBottom: '4px' }}>Mood</label>
                         <select
-                          className="account-basic-select"
+                          className="errl-studio-select"
                           value={MOOD_OPTIONS.some(o => o.text === profileMoodText && o.emoji === profileMoodEmoji) ? MOOD_OPTIONS.find(o => o.text === profileMoodText && o.emoji === profileMoodEmoji).value : (profileMoodText || profileMoodEmoji ? 'custom' : '')}
                           onChange={(e) => {
                             const v = e.target.value;
@@ -2634,29 +2655,6 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
         confirmLabel="Remove"
         busy={Boolean(galleryDeletingId)}
       />
-      <style jsx global>{`
-        .account-basic-select {
-          width: auto;
-          min-height: auto;
-          appearance: auto;
-          background: transparent;
-          border: 1px solid rgba(255, 255, 255, 0.25);
-          border-radius: 4px;
-          padding: 4px 8px;
-          font: inherit;
-          color: inherit;
-          cursor: pointer;
-          box-shadow: none;
-        }
-        .account-basic-select:focus-visible {
-          outline: none;
-          border-color: rgba(52, 225, 255, 0.8);
-        }
-        .account-basic-select option {
-          background: var(--card);
-          color: inherit;
-        }
-      `}</style>
     </>
   );
 }

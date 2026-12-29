@@ -1,6 +1,6 @@
 # Errl Forum — Project Status
 
-**Last updated:** 2026-12-27
+**Last updated:** 2026-12-29
 **Purpose:** Single entry point for what is live on `forum.errl.wtf`, D1 migration status, cross-site contracts, and the documentation map.
 **Companion repo:** [Extrepa/errl-portal](https://github.com/Extrepa/errl-portal) (`https://errl.wtf/`) — interactive landing scene, Errl Phone, Errl Designer, Gallery, Element Vault, Studio toys, and Errl lore archive.
 
@@ -25,6 +25,15 @@ API route groups live under `src/app/api/`: `account`, `admin`, `auth`, `claim`,
 ---
 
 ## Recent updates (December 2026)
+
+### `feat/ecosystem-unification-fx-12-29` (Dec 29 — ready to deploy)
+
+- **Universal `<select>` dropdown styling fix:** Replaced broken Chromium `appearance: base-select` with universal `appearance: none`, `color-scheme: dark`, cyan SVG chevron, dark `<option>` styling, and single-line ellipsis truncation across viewports (`globals.css`, `BoomboxWidget.css`, `AccountTabsClient.js`, `AccountSettings.js`, `ClaimUsernameForm.js`). Fixed mobile `main button { width: 100%; }` and `label { width: 100%; }` leaks and `:where(:not(...))` specificity collisions.
+- **4-tab `/account` split & Theme Lab merge:** Split `/account` into **`Account | Profile | Themes & UI | Settings`** (`page.js`, `AccountTabsClient.js`, `AccountSettings.js`; `themes` alias redirects to `ui`), keeping `ForumStyleControls` mounted hidden when off `ui` so drafts persist. Merged the 7 Theme Lab Quick Presets into `Themes & UI` (`ForumStyleControls.js`, `globals.css`) and updated `SiteHeader.js` links.
+- **Global `@` removal outside markdown mentions:** Removed leading `@` before displayed usernames across UI components (`HomeWelcomeHero.js`, `ReplyForm.js`, `CommentActions.js`, `ThreadedCommentsSection.js`, `quotes.js`), keeping `@username` strictly inside Forum markdown mentions (`MentionableTextarea.js` & `markdown.js`).
+- **Ecosystem-wide Bubble Lab 2D:** Added `src/lib/bubbleLabConfig.js` and `src/lib/bubbleLabRenderer.js` (8 forms, 8 fills incl. cached Errl face & user avatar, 4 finishes, 12 palettes, 5 interaction modes, trails, ripples, pop bursts, scroll/dialog/hidden/reduced-motion pauses). Updated `backdropFxPrefs.js` and `PortalBackdrop.js` to read `bubbleLab` → `errl_fx_v1.bl` cookie → legacy `rb*` fallback. Upgraded `ForumStyleControls.js` with full **Backdrop & Bubble Lab** accordion in `Themes & UI` and compact controls in Browse drawer, plus `backdropFxEqual` dirty tracking and symmetric `.errl-blab-*` grids.
+- **Target-aware Border FX, shared Audio Wave & animated divider:** Added `src/lib/audioWaveBorder.js` (Safari-safe `16px` expanded SVG viewBox, optional Mic reactivity, `--audio-wave-energy`). Upgraded `ForumBorderFxHost.js` with `'audio'` mode, per-target checkboxes (`Header`, `Cards`, `Browse Drawer`, `Drawer Divider`, `Background`, `Boombox`), `borderFxOptsEqual`, `errl_bfx_v1` cross-site cookie sync, `.errl-bg-border-frame`, and `BoomboxWidget.js` harmony. Animated `.mobile-nav-group--community::before` divider across all Border FX modes and themed unchecked checkboxes with `color-scheme: dark`.
+- **Rich `ChangelogModal` & `SpotABugTool`:** Added `src/lib/ecosystemChangelog.js` and guest-accessible `src/components/ChangelogModal.js` (wired from both Browse drawer footer and desktop user mini-menu). Added `src/components/SpotABugTool.js` (`Alt+Shift+B`, role/`?debug=1`/`?inspect=1`-gated, hydration-safe `debugFlag` in `SiteHeader.js`) with Element Picker, interactive drag/resize screenshot crop (`Use Crop`, `Full View`, `Cancel`), `?inspect=1` `[data-ui-part]` UI Map parity, PII-safe error/context buffer, Download PNG, and AI-ready Markdown report.
 
 ### `feat/profile-header-spacing-and-stats-12-27` (Dec 27 — merged & deployed)
 
@@ -139,15 +148,14 @@ API route groups live under `src/app/api/`: `account`, `admin`, `auth`, `claim`,
 | [FORUM_MAP.md](./FORUM_MAP.md) | Visual-to-code route & component map |
 | [Guide.md](./Guide.md) | Local setup, Cloudflare bindings, deploy & formatting |
 | [Workflow-Rules.md](./Workflow-Rules.md) | Enforced branch, preview & deploy rules |
-| [Development-Workflow.md](./Development-Workflow.md) | Feature branch & PR workflow |
-| [Errl-Forum_GitHub-Cloudflare-Workflow.md](./Errl-Forum_GitHub-Cloudflare-Workflow.md) | GitHub + Cloudflare Worker workflow |
+| [Development-Workflow.md](./Development-Workflow.md) | Feature branch, preview & Cloudflare Workers deploy workflow |
 | [Quick-Reference.md](./Quick-Reference.md) | Command cheat sheet |
 | [04-Migrations/MIGRATION_ORDER.md](./04-Migrations/MIGRATION_ORDER.md) | Canonical D1 migration order (`0001`–`0086`) |
 | [03-Features/COMMUNITY_ROOMS_AND_CONTENT.md](./03-Features/COMMUNITY_ROOMS_AND_CONTENT.md) | 16 rooms, Feed, Search, uploads, drafts & Trash |
 | [03-Features/AUTH_ACCOUNTS_AND_ROLES.md](./03-Features/AUTH_ACCOUNTS_AND_ROLES.md) | Auth, Google OAuth, cookies, roles & Portal bridge |
 | [03-Features/MESSAGING_NOTIFICATIONS_AND_HEADER_UPDATE.md](./03-Features/MESSAGING_NOTIFICATIONS_AND_HEADER_UPDATE.md) | DMs, notifications, section bells & header menu |
-| [03-Features/AVATAR_SYSTEM.md](./03-Features/AVATAR_SYSTEM.md) | Avatar Studio, Split/Fullscreen, border picker & sync |
-| [03-Features/Border-FX-Experiments.md](./03-Features/Border-FX-Experiments.md) | Theme Studio, Saved Styles, Border FX, Bubble Snake & Boombox |
+| [03-Features/AVATAR_SYSTEM.md](./03-Features/AVATAR_SYSTEM.md) | Avatar Studio, Split/Fullscreen, border picker, Cloud Errls (`0086`) & sync |
+| [03-Features/Border-FX-Experiments.md](./03-Features/Border-FX-Experiments.md) | Themes & UI, live FX preview, `Lock controls while scrolling`, Saved Styles, Border FX, Bubble Snake & Boombox |
 | [03-Features/ADMIN_AND_MODERATION.md](./03-Features/ADMIN_AND_MODERATION.md) | Admin console, moderation, backups, audit & telemetry |
 | [03-Features/RECENT_ACTIVITY_DISPLAY_AND_LOGGING.md](./03-Features/RECENT_ACTIVITY_DISPLAY_AND_LOGGING.md) | User activity log (`0078`) and display |
 | [VIEW-COUNT-SYSTEM.md](./VIEW-COUNT-SYSTEM.md) | View tracking system |

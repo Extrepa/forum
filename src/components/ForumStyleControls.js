@@ -4,14 +4,20 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useUiPrefs } from './UiPrefsProvider';
 import {
   BORDER_FX_EVENT,
+  BORDER_FX_MIC_STATUS_EVENT,
+  BORDER_FX_MIC_TOGGLE_EVENT,
   DEFAULT_BORDER_FX_OPTS,
+  DEFAULT_BORDER_FX_TARGETS,
   DIFFRACTION_PALETTES,
   FORUM_BORDER_FX_KEY,
   FORUM_HEADER_SNAKE_KEY,
   JUMPER_PALETTE_COLORS,
+  borderFxOptsEqual,
+  normalizeBorderFxTargets,
   readBorderFxOpts,
   readHeaderSnakeEnabled,
   saveBorderFxOpts,
+  writeBorderFxCookie,
 } from './ForumBorderFxHost';
 import AvatarImage from './AvatarImage';
 import ErrlFaceSvg from './ErrlFaceSvg';
@@ -26,6 +32,21 @@ import {
   resetForumBackdropFxPrefs,
   saveBackdropFxPrefs,
 } from '../lib/backdropFxPrefs';
+import {
+  BACKDROPS,
+  BLEND_MODES,
+  BUBBLE_FINISHES,
+  BUBBLE_FORMS,
+  DEFAULT_BUBBLE_LAB_CONFIG,
+  FILL_STYLES,
+  LAB_INTERACTION_MODES,
+  PALETTES,
+  PALETTE_IDS,
+  QUICK_COMBOS,
+  bubbleLabEqual,
+  findMatchingQuickComboId,
+  normalizeBubbleLabConfig,
+} from '../lib/bubbleLabConfig';
 import {
   STUDIO_PRESETS_EVENT,
   deleteStudioPreset,
@@ -63,6 +84,7 @@ export const BORDER_FX_MODE_OPTIONS = [
   { value: 'jumper', label: 'Jumper' },
   { value: 'static', label: 'Static' },
   { value: 'snake-css', label: 'Neon Snake' },
+  { value: 'audio', label: 'Audio Wave' },
 ];
 
 export const BORDER_FX_LABELS = {
@@ -71,7 +93,27 @@ export const BORDER_FX_LABELS = {
   jumper: 'Jumper',
   static: 'Static',
   'snake-css': 'Neon Snake',
+  audio: 'Audio Wave',
 };
+
+const BORDER_FX_TARGET_ITEMS = [
+  { key: 'header', label: 'Header' },
+  { key: 'cards', label: 'Cards' },
+  { key: 'drawer', label: 'Browse Drawer' },
+  { key: 'divider', label: 'Drawer Divider' },
+  { key: 'background', label: 'Background' },
+  { key: 'boombox', label: 'Boombox' },
+];
+
+const QUICK_THEME_PRESETS = [
+  { id: 'rainbow', label: 'Errl Rainbow', colorMode: 0, borderColor: '#34e1ff', invertColors: false, bar: 'linear-gradient(90deg,#34e1ff,#ff34f5,#f5ffb7,#00f5a0)' },
+  { id: 'mono', label: 'Calm Mono', colorMode: 1, borderColor: '#e5eef7', invertColors: false, bar: 'linear-gradient(90deg,#e5eef7,#9aa5b4,#e5eef7)' },
+  { id: 'cyber-cyan', label: 'Cyber Cyan', colorMode: 2, borderColor: '#34e1ff', invertColors: false, bar: 'linear-gradient(90deg,#00d9ff,#34e1ff,#9bf3ff)' },
+  { id: 'ultraviolet', label: 'Ultraviolet', colorMode: 2, borderColor: '#b76cff', invertColors: false, bar: 'linear-gradient(90deg,#7c3aed,#b76cff,#e879f9)' },
+  { id: 'acid-lime', label: 'Acid Lime', colorMode: 2, borderColor: '#00f5a0', invertColors: false, bar: 'linear-gradient(90deg,#00f5a0,#a3e635,#34e1ff)' },
+  { id: 'sunset-ember', label: 'Sunset Ember', colorMode: 2, borderColor: '#ff7a3d', invertColors: false, bar: 'linear-gradient(90deg,#ff4d4d,#ff7a3d,#fbbf24)' },
+  { id: 'inverted-light', label: 'Inverted Light', colorMode: 0, borderColor: '#34e1ff', invertColors: true, bar: 'linear-gradient(90deg,#e2e8f0,#34e1ff,#ff34f5)' },
+];
 
 const DIFFRACTION_PALETTE_OPTIONS = DIFFRACTION_PALETTES.map((palette) => ({
   value: palette.id,
@@ -154,6 +196,20 @@ function buildSnapshot({
   };
 }
 
+function backdropFxEqual(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const k of keys) {
+    if (k === 'bubbleLab') {
+      if (!bubbleLabEqual(a.bubbleLab, b.bubbleLab)) return false;
+    } else if (a[k] !== b[k]) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function getDirtyKeys(draft, saved) {
   const keys = [];
   if (draft.colorMode !== saved.colorMode) keys.push('colorMode');
@@ -162,8 +218,8 @@ function getDirtyKeys(draft, saved) {
   if (Boolean(draft.portalFxEnabled) !== Boolean(saved.portalFxEnabled)) keys.push('portalFxEnabled');
   if (draft.borderFxMode !== saved.borderFxMode) keys.push('borderFxMode');
   if (Boolean(draft.headerSnakeEnabled) !== Boolean(saved.headerSnakeEnabled)) keys.push('headerSnakeEnabled');
-  if (!shallowEqualObj(draft.borderFxOpts, saved.borderFxOpts)) keys.push('borderFxOpts');
-  if (!shallowEqualObj(draft.backdropFx, saved.backdropFx)) keys.push('backdropFx');
+  if (!borderFxOptsEqual(draft.borderFxOpts, saved.borderFxOpts)) keys.push('borderFxOpts');
+  if (!backdropFxEqual(draft.backdropFx, saved.backdropFx)) keys.push('backdropFx');
   return keys;
 }
 
@@ -175,8 +231,8 @@ function isAmbientDefault(snap) {
     Boolean(snap.portalFxEnabled) &&
     snap.borderFxMode === 'off' &&
     !snap.headerSnakeEnabled &&
-    shallowEqualObj(snap.borderFxOpts, DEFAULT_BORDER_FX_OPTS) &&
-    shallowEqualObj(snap.backdropFx, DEFAULT_BACKDROP_FX)
+    borderFxOptsEqual(snap.borderFxOpts, DEFAULT_BORDER_FX_OPTS) &&
+    backdropFxEqual(snap.backdropFx, DEFAULT_BACKDROP_FX)
   );
 }
 
@@ -225,7 +281,18 @@ export default function ForumStyleControls({
   const [pendingPresetDelete, setPendingPresetDelete] = useState(null);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState({ type: 'idle', message: null });
+  const [micState, setMicState] = useState({ active: false, error: null });
   const noticeTimerRef = useRef(null);
+
+  useEffect(() => {
+    const onMicStatus = (ev) => {
+      if (ev?.detail) {
+        setMicState({ active: Boolean(ev.detail.active), error: ev.detail.error || null });
+      }
+    };
+    window.addEventListener(BORDER_FX_MIC_STATUS_EVENT, onMicStatus);
+    return () => window.removeEventListener(BORDER_FX_MIC_STATUS_EVENT, onMicStatus);
+  }, []);
 
   const dirtyKeys = useMemo(() => getDirtyKeys(draft, savedSnapshot), [draft, savedSnapshot]);
   const isDirty = dirtyKeys.length > 0;
@@ -333,11 +400,59 @@ export default function ForumStyleControls({
     }));
   };
 
+  const toggleBorderFxTarget = (targetKey) => {
+    updateDraft((prev) => {
+      const curTargets = normalizeBorderFxTargets(prev.borderFxOpts.targets, prev.borderFxOpts.staticTarget);
+      return {
+        ...prev,
+        borderFxOpts: {
+          ...prev.borderFxOpts,
+          targets: { ...curTargets, [targetKey]: !curTargets[targetKey] },
+        },
+      };
+    });
+  };
+
   const patchBackdropFx = (patch) => {
     updateDraft((prev) => ({
       ...prev,
       backdropFx: { ...prev.backdropFx, ...patch },
     }));
+  };
+
+  const patchBubbleLab = (patch) => {
+    updateDraft((prev) => {
+      const curBl = prev.backdropFx.bubbleLab || DEFAULT_BUBBLE_LAB_CONFIG;
+      const nextBl = normalizeBubbleLabConfig({ ...curBl, ...patch });
+      return {
+        ...prev,
+        backdropFx: {
+          ...prev.backdropFx,
+          bubbleLab: nextBl,
+          rbSpeed: Math.min(2.5, Math.max(0.25, nextBl.riseSpeed)),
+          rbWobble: Math.min(2.5, Math.max(0, nextBl.wobble)),
+          rbAttract: nextBl.attract,
+          rbRipples: nextBl.ripples,
+          rbMode: nextBl.interaction === 'fling' ? 'classic' : 'ambient',
+        },
+      };
+    });
+  };
+
+  const toggleBubbleLabMulti = (listKey, singleKey, mixFlag, itemId) => {
+    const curBl = draft.backdropFx.bubbleLab || DEFAULT_BUBBLE_LAB_CONFIG;
+    if (!curBl[mixFlag]) {
+      patchBubbleLab({ [singleKey]: itemId, [listKey]: [itemId] });
+      return;
+    }
+    const existing = Array.isArray(curBl[listKey]) ? curBl[listKey] : [curBl[singleKey]];
+    let nextList;
+    if (existing.includes(itemId)) {
+      nextList = existing.length > 1 ? existing.filter((x) => x !== itemId) : existing;
+    } else {
+      nextList = [...existing, itemId];
+    }
+    patchBubbleLab({ [listKey]: nextList, [singleKey]: nextList[0] });
   };
 
   const handleColorTheme = (nextMode) => {
@@ -512,14 +627,14 @@ export default function ForumStyleControls({
 
       const fxChanged =
         Boolean(draft.portalFxEnabled) !== Boolean(savedSnapshot.portalFxEnabled) ||
-        !shallowEqualObj(draft.backdropFx, savedSnapshot.backdropFx);
+        !backdropFxEqual(draft.backdropFx, savedSnapshot.backdropFx);
       const borderChanged =
         draft.borderFxMode !== savedSnapshot.borderFxMode ||
         Boolean(draft.headerSnakeEnabled) !== Boolean(savedSnapshot.headerSnakeEnabled) ||
-        !shallowEqualObj(draft.borderFxOpts, savedSnapshot.borderFxOpts);
+        !borderFxOptsEqual(draft.borderFxOpts, savedSnapshot.borderFxOpts);
 
-      if (draft.backdropFx !== savedSnapshot.backdropFx && !shallowEqualObj(draft.backdropFx, savedSnapshot.backdropFx)) {
-        if (shallowEqualObj(draft.backdropFx, DEFAULT_BACKDROP_FX)) {
+      if (draft.backdropFx !== savedSnapshot.backdropFx && !backdropFxEqual(draft.backdropFx, savedSnapshot.backdropFx)) {
+        if (backdropFxEqual(draft.backdropFx, DEFAULT_BACKDROP_FX)) {
           resetForumBackdropFxPrefs();
         } else {
           saveBackdropFxPrefs(draft.backdropFx);
@@ -536,8 +651,11 @@ export default function ForumStyleControls({
         if (Boolean(draft.headerSnakeEnabled) !== Boolean(savedSnapshot.headerSnakeEnabled)) {
           window.localStorage.setItem(FORUM_HEADER_SNAKE_KEY, draft.headerSnakeEnabled ? '1' : '0');
         }
-        if (!shallowEqualObj(draft.borderFxOpts, savedSnapshot.borderFxOpts)) {
+        if (!borderFxOptsEqual(draft.borderFxOpts, savedSnapshot.borderFxOpts)) {
           saveBorderFxOpts(draft.borderFxOpts);
+        }
+        if (borderChanged) {
+          writeBorderFxCookie(draft.borderFxMode, draft.borderFxOpts);
         }
         if (isAmbientDefault(draft)) {
           window.localStorage.setItem(FX_INTENSITY_KEY, 'ambient');
@@ -627,14 +745,19 @@ export default function ForumStyleControls({
           ? !draftBorderFxOpts.staticAnimated
           : draftBorderFxMode === 'snake-css'
             ? Boolean(draftBorderFxOpts.cssSnakePaused)
-            : false;
+            : draftBorderFxMode === 'audio'
+              ? Boolean(draftBorderFxOpts.audioPaused)
+              : false;
 
   const toggleActiveBorderPause = () => {
     if (draftBorderFxMode === 'diffraction') patchBorderFxOpts({ diffPaused: !draftBorderFxOpts.diffPaused });
     else if (draftBorderFxMode === 'jumper') patchBorderFxOpts({ jumpPaused: !draftBorderFxOpts.jumpPaused });
     else if (draftBorderFxMode === 'static') patchBorderFxOpts({ staticAnimated: !draftBorderFxOpts.staticAnimated });
     else if (draftBorderFxMode === 'snake-css') patchBorderFxOpts({ cssSnakePaused: !draftBorderFxOpts.cssSnakePaused });
+    else if (draftBorderFxMode === 'audio') patchBorderFxOpts({ audioPaused: !draftBorderFxOpts.audioPaused });
   };
+
+  const activeTargets = normalizeBorderFxTargets(draftBorderFxOpts.targets, draftBorderFxOpts.staticTarget);
 
   const colorModeLabel = draftColorMode === 1 ? 'Mono' : draftColorMode === 2 ? 'Neon' : 'Rainbow';
   const activeBorderLabel = BORDER_FX_LABELS[draftBorderFxMode] || 'Border Off';
@@ -649,10 +772,13 @@ export default function ForumStyleControls({
     : draftBorderFxOpts.snakePaused
       ? 'Paused'
       : (SNAKE_GROWTH_LABELS[growthMode] || '60m Fill');
+  const bubbleLab = draftBackdropFx.bubbleLab || DEFAULT_BUBBLE_LAB_CONFIG;
+  const activeComboId = findMatchingQuickComboId(bubbleLab);
+  const activePaletteMeta = PALETTES[bubbleLab.palette] || PALETTES['soap-pearl'];
   const backdropStatusBadge = !draftPortalFxEnabled
     ? 'Off'
     : draftBackdropFx.rbEnabled
-      ? `Bubbles · ${draftBackdropFx.rbMode}`
+      ? `${activePaletteMeta.name} · ${bubbleLab.interaction}`
       : 'Calm';
 
   const avatarSrc = user?.avatarUrl || (user?.avatar_key ? getAvatarUrl(user.avatar_key) : null);
@@ -875,6 +1001,41 @@ export default function ForumStyleControls({
       {(() => {
         const studioMainSection = (
         <div className="errl-studio-section">
+          {isFull ? (
+            <div className="errl-studio-field">
+              <span>Quick Themes</span>
+              <div className="errl-theme-preset-grid" role="group" aria-label="One-click theme presets">
+                {QUICK_THEME_PRESETS.map((preset) => {
+                  const active =
+                    draftColorMode === preset.colorMode &&
+                    Boolean(draftInvertColors) === preset.invertColors &&
+                    (preset.colorMode !== 2 ||
+                      normalizeHexColor(draftBorderColor).toLowerCase() === preset.borderColor.toLowerCase());
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      className={`errl-theme-preset-chip${active ? ' is-active' : ''}`}
+                      aria-pressed={active ? 'true' : 'false'}
+                      style={{ '--preset-bar': preset.bar, '--preset-accent': preset.borderColor }}
+                      onClick={() => {
+                        setCustomNeonHexInput(preset.borderColor);
+                        updateDraft({
+                          colorMode: preset.colorMode,
+                          borderColor: preset.borderColor,
+                          invertColors: preset.invertColors,
+                        });
+                      }}
+                    >
+                      <span className="errl-theme-preset-chip__bar" aria-hidden="true" />
+                      <span className="errl-theme-preset-chip__label">{preset.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+
           {/* COLOR MODE */}
         <div className="errl-studio-field">
           <span>Color mode</span>
@@ -927,7 +1088,31 @@ export default function ForumStyleControls({
           />
         </div>
 
-        {isFull && draftBorderFxMode !== 'off' ? (
+        {draftBorderFxMode !== 'off' ? (
+          <div className="errl-studio-field">
+            <span>Apply Border FX to</span>
+            <div className="errl-bfx-targets" role="group" aria-label="Border FX targets">
+              {BORDER_FX_TARGET_ITEMS.map((item) => {
+                const checked = Boolean(activeTargets[item.key] ?? DEFAULT_BORDER_FX_TARGETS[item.key]);
+                return (
+                  <label
+                    key={item.key}
+                    className={`errl-bfx-target-chip${checked ? ' is-checked' : ''}`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleBorderFxTarget(item.key)}
+                    />
+                    <span>{item.label}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+
+        {draftBorderFxMode !== 'off' ? (
           <StudioAccordion summary={`Customize ${activeBorderLabel}`} badge={activeBorderPaused ? 'Paused' : 'Playing'}>
             <MobileSliderLockGroup label="Border FX sliders">
             <div className="errl-studio-stack">
@@ -1141,6 +1326,107 @@ export default function ForumStyleControls({
                   </div>
                 </>
               ) : null}
+
+              {draftBorderFxMode === 'audio' ? (
+                <>
+                  <div className={isFull ? 'errl-blab-select-grid' : 'errl-studio-stack'}>
+                    <label className="errl-studio-field">
+                      <span>Wave shape</span>
+                      <select
+                        className="errl-studio-select"
+                        value={draftBorderFxOpts.audioShape || 'sine'}
+                        onChange={(e) => patchBorderFxOpts({ audioShape: e.target.value })}
+                      >
+                        <option value="sine">Sine</option>
+                        <option value="triangle">Triangle</option>
+                        <option value="sawtooth">Sawtooth</option>
+                        <option value="square">Square</option>
+                        <option value="pulse">Pulse</option>
+                      </select>
+                    </label>
+                    <label className="errl-studio-field">
+                      <span>Band</span>
+                      <select
+                        className="errl-studio-select"
+                        value={draftBorderFxOpts.audioBand || 'mid'}
+                        onChange={(e) => patchBorderFxOpts({ audioBand: e.target.value })}
+                      >
+                        <option value="bass">Bass (slow)</option>
+                        <option value="mid">Mid</option>
+                        <option value="treble">Treble (fast)</option>
+                      </select>
+                    </label>
+                    <label className="errl-studio-field">
+                      <span>Color</span>
+                      <select
+                        className="errl-studio-select"
+                        value={draftBorderFxOpts.audioStyle || 'rainbow'}
+                        onChange={(e) => patchBorderFxOpts({ audioStyle: e.target.value })}
+                      >
+                        <option value="rainbow">Rainbow</option>
+                        <option value="cyan">Cyan</option>
+                        <option value="magenta">Magenta</option>
+                        <option value="neon">Neon Accent</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div className="errl-studio-slider-grid errl-studio-slider-grid--3">
+                    <StudioStepSlider
+                      id={`${idPrefix}-audio-gain`}
+                      label="Gain"
+                      value={draftBorderFxOpts.audioGain ?? 1}
+                      min={0.3}
+                      max={2.2}
+                      step={0.1}
+                      formatValue={(v) => `${v.toFixed(1)}×`}
+                      accentColor={studioAccent}
+                      onChange={(v) => patchBorderFxOpts({ audioGain: v })}
+                    />
+                    <StudioStepSlider
+                      id={`${idPrefix}-audio-freq`}
+                      label="Freq"
+                      value={draftBorderFxOpts.audioFreq ?? 1}
+                      min={0.4}
+                      max={2.4}
+                      step={0.1}
+                      formatValue={(v) => `${v.toFixed(1)}×`}
+                      accentColor="#e879f9"
+                      onChange={(v) => patchBorderFxOpts({ audioFreq: v })}
+                    />
+                    <StudioStepSlider
+                      id={`${idPrefix}-audio-width`}
+                      label="Width"
+                      value={draftBorderFxOpts.audioWidth ?? 2}
+                      min={1}
+                      max={5}
+                      step={0.5}
+                      formatValue={(v) => `${v}px`}
+                      accentColor="#00f5a0"
+                      onChange={(v) => patchBorderFxOpts({ audioWidth: v })}
+                    />
+                  </div>
+                  <div className="errl-studio-list">
+                    <StudioToggleRow
+                      id={`${idPrefix}-audio-corners`}
+                      label="Pulse corners"
+                      checked={draftBorderFxOpts.audioPulseCorners !== false}
+                      onChange={(c) => patchBorderFxOpts({ audioPulseCorners: c })}
+                    />
+                  </div>
+                  <div className="errl-bfx-mic-row">
+                    <button
+                      type="button"
+                      className={`errl-fx-play-btn${micState.active ? ' is-playing' : ''}`}
+                      onClick={() => window.dispatchEvent(new Event(BORDER_FX_MIC_TOGGLE_EVENT))}
+                    >
+                      <span>{micState.active ? 'Stop Mic' : 'Use Mic'}</span>
+                    </button>
+                    <span className="errl-studio-note">
+                      {micState.error || (micState.active ? 'Reacting live to microphone input.' : 'Ambient wave by default — optionally react to mic.')}
+                    </span>
+                  </div>
+                </>
+              ) : null}
             </div>
             </MobileSliderLockGroup>
           </StudioAccordion>
@@ -1181,6 +1467,123 @@ export default function ForumStyleControls({
             </div>
           ) : null}
         </div>
+
+        {/* COMPACT BACKDROP & BUBBLES TUNER (quick mode) */}
+        {!isFull && draftPortalFxEnabled ? (
+          <StudioAccordion summary="Backdrop & Bubbles" badge={backdropStatusBadge}>
+            <div className="errl-studio-stack">
+              <div className="errl-studio-list">
+                <StudioToggleRow
+                  id={`${idPrefix}-q-bg-stars`}
+                  label="Starfield"
+                  isDefault={true}
+                  checked={draftBackdropFx.stars}
+                  onChange={(checked) => patchBackdropFx({ stars: checked })}
+                />
+                <StudioToggleRow
+                  id={`${idPrefix}-q-bg-vignette`}
+                  label="Cosmic vignette"
+                  isDefault={true}
+                  checked={draftBackdropFx.vignette}
+                  onChange={(checked) => patchBackdropFx({ vignette: checked })}
+                />
+                <StudioToggleRow
+                  id={`${idPrefix}-q-bg-bubbles`}
+                  label="Rising bubbles"
+                  isDefault={true}
+                  checked={draftBackdropFx.rbEnabled}
+                  onChange={(checked) => patchBackdropFx({ rbEnabled: checked })}
+                />
+              </div>
+              <label className="errl-studio-field">
+                <span>Bubble preset</span>
+                <select
+                  className="errl-studio-select"
+                  value={activeComboId}
+                  disabled={!draftBackdropFx.rbEnabled}
+                  onChange={(e) => {
+                    const combo = QUICK_COMBOS.find((c) => c.id === e.target.value);
+                    if (combo) patchBubbleLab(combo.config);
+                  }}
+                >
+                  <option value="">Custom</option>
+                  {QUICK_COMBOS.map((combo) => (
+                    <option key={combo.id} value={combo.id}>{combo.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="errl-studio-field">
+                <span>Bubble motion</span>
+                <select
+                  className="errl-studio-select"
+                  value={bubbleLab.interaction}
+                  disabled={!draftBackdropFx.rbEnabled}
+                  onChange={(e) => patchBubbleLab({ interaction: e.target.value })}
+                >
+                  {LAB_INTERACTION_MODES.map((m) => (
+                    <option key={m.id} value={m.id}>{m.name}</option>
+                  ))}
+                </select>
+              </label>
+              <div className="errl-studio-slider-grid">
+                <label className="errl-studio-field">
+                  <span>Form</span>
+                  <select
+                    className="errl-studio-select"
+                    value={bubbleLab.form}
+                    disabled={!draftBackdropFx.rbEnabled}
+                    onChange={(e) => patchBubbleLab({ form: e.target.value, activeForms: [e.target.value], mixForms: false })}
+                  >
+                    {BUBBLE_FORMS.map((f) => (
+                      <option key={f.id} value={f.id}>{f.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="errl-studio-field">
+                  <span>Palette</span>
+                  <select
+                    className="errl-studio-select"
+                    value={bubbleLab.palette}
+                    disabled={!draftBackdropFx.rbEnabled}
+                    onChange={(e) => patchBubbleLab({ palette: e.target.value, activePalettes: [e.target.value], mixPalettes: false })}
+                  >
+                    {PALETTE_IDS.map((pid) => (
+                      <option key={pid} value={pid}>{PALETTES[pid].name}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <MobileSliderLockGroup label="Bubble sliders" compact={true}>
+                <div className="errl-studio-slider-grid">
+                  <StudioStepSlider
+                    id={`${idPrefix}-q-bg-count`}
+                    label="Count"
+                    min={8}
+                    max={42}
+                    step={1}
+                    value={bubbleLab.count}
+                    disabled={!draftBackdropFx.rbEnabled}
+                    formatValue={(v) => `${Math.round(v)}`}
+                    accentColor={studioAccent}
+                    onChange={(v) => patchBubbleLab({ count: Math.round(v) })}
+                  />
+                  <StudioStepSlider
+                    id={`${idPrefix}-q-bg-speed`}
+                    label="Speed"
+                    min={0.1}
+                    max={2.4}
+                    step={0.05}
+                    value={bubbleLab.riseSpeed}
+                    disabled={!draftBackdropFx.rbEnabled}
+                    formatValue={(v) => `${v.toFixed(2)}×`}
+                    accentColor={studioAccent}
+                    onChange={(v) => patchBubbleLab({ riseSpeed: v })}
+                  />
+                </div>
+              </MobileSliderLockGroup>
+            </div>
+          </StudioAccordion>
+        ) : null}
 
         {/* SAVED STYLES BAR (quick mode bottom) */}
         {!isFull ? presetsControls : null}
@@ -1293,12 +1696,12 @@ export default function ForumStyleControls({
             </StudioAccordion>
             ) : null}
 
-            {/* ACCORDION 2: Forum Backdrop & Bubbles (hidden when off) */}
+            {/* ACCORDION 2: Backdrop & Bubble Lab (hidden when off) */}
             {draftPortalFxEnabled ? (
-            <StudioAccordion summary="Forum Backdrop & Bubbles" badge={backdropStatusBadge}>
+            <StudioAccordion summary="Backdrop & Bubble Lab" badge={backdropStatusBadge}>
               <div className="errl-studio-stack">
                 <p className="errl-studio-note">
-                  Forum backdrop only — won&apos;t overwrite your errl.wtf Portal settings.
+                  Forum backdrop &amp; Bubble Lab — live preview updates immediately; click Save to keep.
                 </p>
 
                 <div className="errl-studio-list">
@@ -1329,74 +1732,376 @@ export default function ForumStyleControls({
                     checked={draftBackdropFx.rbEnabled}
                     onChange={(checked) => patchBackdropFx({ rbEnabled: checked })}
                   />
-                </div>
-
-                <label className="errl-studio-field">
-                  <span>Bubble interaction</span>
-                  <select
-                    className="errl-studio-select"
-                    value={draftBackdropFx.rbMode}
-                    disabled={!draftBackdropFx.rbEnabled}
-                    onChange={(e) => patchBackdropFx({ rbMode: e.target.value })}
-                  >
-                    <option value="ambient">Ambient Drift (Default)</option>
-                    <option value="classic">Drag &amp; Fling</option>
-                    <option value="pop">Pop Bubbles</option>
-                  </select>
-                </label>
-
-                <MobileSliderLockGroup label="Backdrop sliders">
-                <div className="errl-studio-slider-grid">
-                  <StudioStepSlider
-                    id={`${idPrefix}-bg-hue`}
-                    label="Hue"
-                    value={draftBackdropFx.hueDeg}
-                    min={0}
-                    max={360}
-                    step={5}
-                    formatValue={(v) => `${Math.round(v)}°`}
-                    accentColor={studioAccent}
-                    onChange={(v) => patchBackdropFx({ hueDeg: v, hueEnabled: true })}
+                  <StudioToggleRow
+                    id={`${idPrefix}-bg-attract`}
+                    label="Pointer attract"
+                    isDefault={true}
+                    checked={bubbleLab.attract}
+                    onChange={(checked) => patchBubbleLab({ attract: checked })}
                   />
-                  <StudioStepSlider
-                    id={`${idPrefix}-bg-sat`}
-                    label="Saturation"
-                    value={draftBackdropFx.satPct}
-                    min={0}
-                    max={200}
-                    step={5}
-                    formatValue={(v) => `${Math.round(v)}%`}
-                    accentColor="#e879f9"
-                    onChange={(v) => patchBackdropFx({ satPct: v, hueEnabled: true })}
+                  <StudioToggleRow
+                    id={`${idPrefix}-bg-ripples`}
+                    label="Tap ripples"
+                    isDefault={true}
+                    checked={bubbleLab.ripples}
+                    onChange={(checked) => patchBubbleLab({ ripples: checked })}
                   />
                 </div>
 
-                <div className="errl-studio-slider-grid">
-                  <StudioStepSlider
-                    id={`${idPrefix}-bg-density`}
-                    label="Bubble density"
-                    min={0.3}
-                    max={2.0}
-                    step={0.1}
-                    value={draftBackdropFx.rbDensity}
-                    disabled={!draftBackdropFx.rbEnabled}
-                    formatValue={(v) => `${v.toFixed(1)}×`}
-                    accentColor={studioAccent}
-                    onChange={(v) => patchBackdropFx({ rbDensity: v })}
-                  />
-                  <StudioStepSlider
-                    id={`${idPrefix}-bg-speed`}
-                    label="Rise speed"
-                    min={0.25}
-                    max={2.5}
-                    step={0.05}
-                    value={draftBackdropFx.rbSpeed}
-                    disabled={!draftBackdropFx.rbEnabled}
-                    formatValue={(v) => `${v.toFixed(2)}×`}
-                    accentColor={studioAccent}
-                    onChange={(v) => patchBackdropFx({ rbSpeed: v })}
-                  />
+                {/* QUICK COMBOS */}
+                <div className="errl-blab-section">
+                  <div className="errl-blab-head">
+                    <span>Quick Combos</span>
+                  </div>
+                  <div className="errl-blab-grid errl-blab-grid--combos" role="group" aria-label="Bubble Lab quick combos">
+                    {QUICK_COMBOS.map((combo) => (
+                      <button
+                        key={combo.id}
+                        type="button"
+                        className={`errl-blab-chip${activeComboId === combo.id ? ' is-active' : ''}`}
+                        aria-pressed={activeComboId === combo.id ? 'true' : 'false'}
+                        title={combo.summary}
+                        disabled={!draftBackdropFx.rbEnabled}
+                        onClick={() => patchBubbleLab(combo.config)}
+                      >
+                        {combo.name}
+                      </button>
+                    ))}
+                  </div>
                 </div>
+
+                {/* FORMS */}
+                <div className="errl-blab-section">
+                  <div className="errl-blab-head">
+                    <span>Form</span>
+                    <button
+                      type="button"
+                      className={`errl-blab-mix-btn${bubbleLab.mixForms ? ' is-active' : ''}`}
+                      aria-pressed={bubbleLab.mixForms ? 'true' : 'false'}
+                      disabled={!draftBackdropFx.rbEnabled}
+                      onClick={() => patchBubbleLab({ mixForms: !bubbleLab.mixForms })}
+                    >
+                      Mix
+                    </button>
+                  </div>
+                  <div className="errl-blab-grid" role="group" aria-label="Bubble forms">
+                    {BUBBLE_FORMS.map((f) => {
+                      const active = bubbleLab.mixForms
+                        ? bubbleLab.activeForms.includes(f.id)
+                        : bubbleLab.form === f.id;
+                      return (
+                        <button
+                          key={f.id}
+                          type="button"
+                          className={`errl-blab-chip${active ? ' is-active' : ''}`}
+                          aria-pressed={active ? 'true' : 'false'}
+                          title={f.description}
+                          disabled={!draftBackdropFx.rbEnabled}
+                          onClick={() => toggleBubbleLabMulti('activeForms', 'form', 'mixForms', f.id)}
+                        >
+                          {f.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* INTERIOR FILLS */}
+                <div className="errl-blab-section">
+                  <div className="errl-blab-head">
+                    <span>Interior Fill</span>
+                    <button
+                      type="button"
+                      className={`errl-blab-mix-btn${bubbleLab.blendFills ? ' is-active' : ''}`}
+                      aria-pressed={bubbleLab.blendFills ? 'true' : 'false'}
+                      disabled={!draftBackdropFx.rbEnabled}
+                      onClick={() => patchBubbleLab({ blendFills: !bubbleLab.blendFills })}
+                    >
+                      Blend
+                    </button>
+                  </div>
+                  <div className="errl-blab-grid" role="group" aria-label="Bubble interior fills">
+                    {FILL_STYLES.map((f) => {
+                      const active = bubbleLab.blendFills
+                        ? bubbleLab.activeFills.includes(f.id)
+                        : bubbleLab.fillStyle === f.id;
+                      return (
+                        <button
+                          key={f.id}
+                          type="button"
+                          className={`errl-blab-chip${active ? ' is-active' : ''}`}
+                          aria-pressed={active ? 'true' : 'false'}
+                          title={f.description}
+                          disabled={!draftBackdropFx.rbEnabled}
+                          onClick={() => toggleBubbleLabMulti('activeFills', 'fillStyle', 'blendFills', f.id)}
+                        >
+                          {f.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* FINISH */}
+                <div className="errl-blab-section">
+                  <div className="errl-blab-head">
+                    <span>Finish</span>
+                    <button
+                      type="button"
+                      className={`errl-blab-mix-btn${bubbleLab.mixFinishes ? ' is-active' : ''}`}
+                      aria-pressed={bubbleLab.mixFinishes ? 'true' : 'false'}
+                      disabled={!draftBackdropFx.rbEnabled}
+                      onClick={() => patchBubbleLab({ mixFinishes: !bubbleLab.mixFinishes })}
+                    >
+                      Mix
+                    </button>
+                  </div>
+                  <div className="errl-blab-grid" role="group" aria-label="Bubble finishes">
+                    {BUBBLE_FINISHES.map((fn) => {
+                      const active = bubbleLab.mixFinishes
+                        ? bubbleLab.activeFinishes.includes(fn.id)
+                        : bubbleLab.finish === fn.id;
+                      return (
+                        <button
+                          key={fn.id}
+                          type="button"
+                          className={`errl-blab-chip${active ? ' is-active' : ''}`}
+                          aria-pressed={active ? 'true' : 'false'}
+                          title={fn.description}
+                          disabled={!draftBackdropFx.rbEnabled}
+                          onClick={() => toggleBubbleLabMulti('activeFinishes', 'finish', 'mixFinishes', fn.id)}
+                        >
+                          {fn.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* PALETTES */}
+                <div className="errl-blab-section">
+                  <div className="errl-blab-head">
+                    <span>Palette</span>
+                    <button
+                      type="button"
+                      className={`errl-blab-mix-btn${bubbleLab.mixPalettes ? ' is-active' : ''}`}
+                      aria-pressed={bubbleLab.mixPalettes ? 'true' : 'false'}
+                      disabled={!draftBackdropFx.rbEnabled}
+                      onClick={() => patchBubbleLab({ mixPalettes: !bubbleLab.mixPalettes })}
+                    >
+                      Mix
+                    </button>
+                  </div>
+                  <div className="errl-blab-grid errl-blab-grid--palettes" role="group" aria-label="Bubble color palettes">
+                    {PALETTE_IDS.map((pid) => {
+                      const pal = PALETTES[pid];
+                      const active = bubbleLab.mixPalettes
+                        ? bubbleLab.activePalettes.includes(pid)
+                        : bubbleLab.palette === pid;
+                      return (
+                        <button
+                          key={pid}
+                          type="button"
+                          className={`errl-blab-chip errl-blab-chip--palette${active ? ' is-active' : ''}`}
+                          aria-pressed={active ? 'true' : 'false'}
+                          disabled={!draftBackdropFx.rbEnabled}
+                          onClick={() => toggleBubbleLabMulti('activePalettes', 'palette', 'mixPalettes', pid)}
+                        >
+                          <span className="errl-blab-dots" aria-hidden="true">
+                            {pal.colors.slice(0, 4).map((hex, idx) => (
+                              <i key={idx} className="errl-blab-dot" style={{ backgroundColor: hex }} />
+                            ))}
+                          </span>
+                          <span>{pal.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* SCENE & MOTION SELECTS */}
+                <div className="errl-blab-select-grid">
+                  <label className="errl-studio-field">
+                    <span>Interaction</span>
+                    <select
+                      className="errl-studio-select"
+                      value={bubbleLab.interaction}
+                      disabled={!draftBackdropFx.rbEnabled}
+                      onChange={(e) => patchBubbleLab({ interaction: e.target.value })}
+                    >
+                      {LAB_INTERACTION_MODES.map((m) => (
+                        <option key={m.id} value={m.id}>{m.name}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="errl-studio-field">
+                    <span>Backdrop</span>
+                    <select
+                      className="errl-studio-select"
+                      value={bubbleLab.backdrop}
+                      onChange={(e) => patchBubbleLab({ backdrop: e.target.value })}
+                    >
+                      {BACKDROPS.map((b) => (
+                        <option key={b.id} value={b.id}>{b.name}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="errl-studio-field">
+                    <span>Blend</span>
+                    <select
+                      className="errl-studio-select"
+                      value={bubbleLab.blendMode}
+                      disabled={!draftBackdropFx.rbEnabled}
+                      onChange={(e) => patchBubbleLab({ blendMode: e.target.value })}
+                    >
+                      {BLEND_MODES.map((bm) => (
+                        <option key={bm.id} value={bm.id}>{bm.name}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                <MobileSliderLockGroup label="Bubble Lab sliders">
+                  <div className="errl-studio-slider-grid">
+                    <StudioStepSlider
+                      id={`${idPrefix}-bl-count`}
+                      label="Count"
+                      min={8}
+                      max={42}
+                      step={1}
+                      value={bubbleLab.count}
+                      disabled={!draftBackdropFx.rbEnabled}
+                      formatValue={(v) => `${Math.round(v)}`}
+                      accentColor={studioAccent}
+                      onChange={(v) => patchBubbleLab({ count: Math.round(v) })}
+                    />
+                    <StudioStepSlider
+                      id={`${idPrefix}-bl-scale`}
+                      label="Scale"
+                      min={0.5}
+                      max={1.85}
+                      step={0.05}
+                      value={bubbleLab.scale}
+                      disabled={!draftBackdropFx.rbEnabled}
+                      formatValue={(v) => `${v.toFixed(2)}×`}
+                      accentColor="#e879f9"
+                      onChange={(v) => patchBubbleLab({ scale: v })}
+                    />
+                  </div>
+                  <div className="errl-studio-slider-grid">
+                    <StudioStepSlider
+                      id={`${idPrefix}-bl-speed`}
+                      label="Rise speed"
+                      min={0}
+                      max={2.6}
+                      step={0.05}
+                      value={bubbleLab.riseSpeed}
+                      disabled={!draftBackdropFx.rbEnabled}
+                      formatValue={(v) => `${v.toFixed(2)}×`}
+                      accentColor={studioAccent}
+                      onChange={(v) => patchBubbleLab({ riseSpeed: v })}
+                    />
+                    <StudioStepSlider
+                      id={`${idPrefix}-bl-wobble`}
+                      label="Wobble"
+                      min={0}
+                      max={2.0}
+                      step={0.05}
+                      value={bubbleLab.wobble}
+                      disabled={!draftBackdropFx.rbEnabled}
+                      formatValue={(v) => `${v.toFixed(2)}×`}
+                      accentColor="#00f5a0"
+                      onChange={(v) => patchBubbleLab({ wobble: v })}
+                    />
+                  </div>
+                  <div className="errl-studio-slider-grid errl-studio-slider-grid--3">
+                    <StudioStepSlider
+                      id={`${idPrefix}-bl-opacity`}
+                      label="Opacity"
+                      min={0.2}
+                      max={1.0}
+                      step={0.05}
+                      value={bubbleLab.opacity}
+                      disabled={!draftBackdropFx.rbEnabled}
+                      formatValue={(v) => `${Math.round(v * 100)}%`}
+                      accentColor={studioAccent}
+                      onChange={(v) => patchBubbleLab({ opacity: v })}
+                    />
+                    <StudioStepSlider
+                      id={`${idPrefix}-bl-rim`}
+                      label="Rim"
+                      min={0.5}
+                      max={3.0}
+                      step={0.1}
+                      value={bubbleLab.rimThickness}
+                      disabled={!draftBackdropFx.rbEnabled}
+                      formatValue={(v) => v.toFixed(1)}
+                      accentColor="#e879f9"
+                      onChange={(v) => patchBubbleLab({ rimThickness: v })}
+                    />
+                    <StudioStepSlider
+                      id={`${idPrefix}-bl-sheen`}
+                      label="Sheen"
+                      min={0.25}
+                      max={1.6}
+                      step={0.05}
+                      value={bubbleLab.sheen}
+                      disabled={!draftBackdropFx.rbEnabled}
+                      formatValue={(v) => v.toFixed(2)}
+                      accentColor="#00f5a0"
+                      onChange={(v) => patchBubbleLab({ sheen: v })}
+                    />
+                  </div>
+                  <div className="errl-studio-slider-grid">
+                    <StudioStepSlider
+                      id={`${idPrefix}-bl-colorshift`}
+                      label="Color shift"
+                      min={0}
+                      max={2.2}
+                      step={0.05}
+                      value={bubbleLab.colorShift}
+                      disabled={!draftBackdropFx.rbEnabled}
+                      formatValue={(v) => v.toFixed(2)}
+                      accentColor="#e879f9"
+                      onChange={(v) => patchBubbleLab({ colorShift: v })}
+                    />
+                    <StudioStepSlider
+                      id={`${idPrefix}-bl-trail`}
+                      label="Trail"
+                      min={0}
+                      max={1.0}
+                      step={0.05}
+                      value={bubbleLab.trail}
+                      disabled={!draftBackdropFx.rbEnabled}
+                      formatValue={(v) => `${Math.round(v * 100)}%`}
+                      accentColor={studioAccent}
+                      onChange={(v) => patchBubbleLab({ trail: v })}
+                    />
+                  </div>
+                  <div className="errl-studio-slider-grid">
+                    <StudioStepSlider
+                      id={`${idPrefix}-bg-hue`}
+                      label="Hue"
+                      value={draftBackdropFx.hueDeg}
+                      min={0}
+                      max={360}
+                      step={5}
+                      formatValue={(v) => `${Math.round(v)}°`}
+                      accentColor={studioAccent}
+                      onChange={(v) => patchBackdropFx({ hueDeg: v, hueEnabled: true })}
+                    />
+                    <StudioStepSlider
+                      id={`${idPrefix}-bg-sat`}
+                      label="Saturation"
+                      value={draftBackdropFx.satPct}
+                      min={0}
+                      max={200}
+                      step={5}
+                      formatValue={(v) => `${Math.round(v)}%`}
+                      accentColor="#e879f9"
+                      onChange={(v) => patchBackdropFx({ satPct: v, hueEnabled: true })}
+                    />
+                  </div>
                 </MobileSliderLockGroup>
               </div>
             </StudioAccordion>

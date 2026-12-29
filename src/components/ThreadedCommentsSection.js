@@ -84,7 +84,7 @@ export default function ThreadedCommentsSection({
       .split(/\r?\n/)
       .map((line) => `> ${line}`)
       .join('\n');
-    const quoteBlock = `> **@${comment.author_name}** wrote:\n${quotedLines}\n\n`;
+    const quoteBlock = `> **${comment.author_name}** wrote:\n${quotedLines}\n\n`;
     setReplyingTo({ id: comment.id, author_name: comment.author_name, body: rawText });
     setShowCommentBox(true);
     window.setTimeout(() => {

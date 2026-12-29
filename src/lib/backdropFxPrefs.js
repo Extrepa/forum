@@ -1,3 +1,9 @@
+import {
+  DEFAULT_BUBBLE_LAB_CONFIG,
+  deserializeCompactBubbleLab,
+  normalizeBubbleLabConfig,
+} from './bubbleLabConfig';
+
 export const FORUM_BACKDROP_FX_KEY = 'errl_forum_backdrop_fx_v1';
 
 export const DEFAULT_BACKDROP_FX = {
@@ -16,10 +22,13 @@ export const DEFAULT_BACKDROP_FX = {
   rbAttract: true,
   rbRipples: true,
   preset: 'atmospheric',
+  bubbleLab: { ...DEFAULT_BUBBLE_LAB_CONFIG },
 };
 
 export function normalizeBackdropFx(raw) {
-  if (!raw || typeof raw !== 'object') return { ...DEFAULT_BACKDROP_FX };
+  if (!raw || typeof raw !== 'object') {
+    return { ...DEFAULT_BACKDROP_FX, bubbleLab: { ...DEFAULT_BUBBLE_LAB_CONFIG } };
+  }
   const mode = raw.rbMode === 'pop' || raw.rbm === 'pop'
     ? 'pop'
     : (raw.rbMode === 'classic' || raw.rbm === 'classic' ? 'classic' : 'ambient');
@@ -32,7 +41,7 @@ export function normalizeBackdropFx(raw) {
   const alphaRaw = raw.rbAlpha ?? raw.rba;
   const wobbleRaw = raw.rbWobble ?? raw.rbw;
 
-  return {
+  const base = {
     hueDeg: Number.isFinite(Number(hueRaw)) ? ((Math.round(Number(hueRaw)) % 360) + 360) % 360 : DEFAULT_BACKDROP_FX.hueDeg,
     satPct: Number.isFinite(Number(satRaw)) ? Math.max(0, Math.min(200, Math.round(Number(satRaw)))) : DEFAULT_BACKDROP_FX.satPct,
     brightPct: Number.isFinite(Number(brightRaw)) ? Math.max(60, Math.min(160, Math.round(Number(brightRaw)))) : DEFAULT_BACKDROP_FX.brightPct,
@@ -48,6 +57,17 @@ export function normalizeBackdropFx(raw) {
     rbAttract: raw.rbAttract !== undefined ? Boolean(raw.rbAttract) : raw.rbat !== 0,
     rbRipples: raw.rbRipples !== undefined ? Boolean(raw.rbRipples) : raw.rbrip !== 0,
     preset: typeof raw.preset === 'string' ? raw.preset : (typeof raw.pr === 'string' ? raw.pr : 'atmospheric'),
+  };
+
+  const bubbleLab = (raw.bubbleLab && typeof raw.bubbleLab === 'object')
+    ? normalizeBubbleLabConfig(raw.bubbleLab)
+    : (raw.bl && typeof raw.bl === 'object')
+      ? deserializeCompactBubbleLab(raw.bl, base)
+      : deserializeCompactBubbleLab(null, base);
+
+  return {
+    ...base,
+    bubbleLab,
   };
 }
 

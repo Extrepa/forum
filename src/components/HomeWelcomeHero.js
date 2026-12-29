@@ -480,7 +480,7 @@ export default function HomeWelcomeHero({
                 href={profileHref}
                 prefetch={false}
                 className="home-welcome-hero__avatar-link"
-                title={`View @${user.username}'s profile`}
+                title={`View ${user.username}'s profile`}
               >
                 {user.avatar_key ? (
                   <AvatarImage

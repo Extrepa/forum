@@ -15,6 +15,8 @@ import ActiveTimeTracker from '../components/ActiveTimeTracker';
 import ClickTracker from '../components/ClickTracker';
 import PortalBackdrop from '../components/PortalBackdrop';
 import ForumBorderFxHost from '../components/ForumBorderFxHost';
+import ChangelogModal from '../components/ChangelogModal';
+import SpotABugTool from '../components/SpotABugTool';
 
 export const metadata = {
   title: 'Errl Forum',
@@ -108,6 +110,8 @@ export default async function RootLayout({ children }) {
           <BoomboxPrefsProvider>
           <PortalBackdrop isSignedIn={isSignedIn} />
           <ForumBorderFxHost isSignedIn={isSignedIn} avatarUrl={headerAvatarUrl} timeSpentMinutes={timeSpentMinutes} />
+          <ChangelogModal />
+          <SpotABugTool role={user?.role || null} />
           <div className="site">
             <SiteHeader subtitle={strings.header.subtitle} isAdmin={isAdmin} isSignedIn={isSignedIn} user={headerUser} needsAccountSetup={needsAccountSetup} />
             <ActiveTimeTracker enabled={isSignedIn} />
