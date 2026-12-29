@@ -10,6 +10,7 @@ import {
 } from '../lib/bubbleLabConfig';
 import { createForumBubbleLabEngine } from '../lib/bubbleLabRenderer';
 import { STYLE_PREVIEW_EVENT, getStylePreview } from '../lib/stylePreviewBus';
+import { isSiteStyleIsolated } from './ForumBorderFxHost';
 
 const FX_COOKIE_NAME = 'errl_fx_v1';
 const FORUM_FX_ENABLED_KEY = 'errl_forum_portal_fx';
@@ -187,7 +188,7 @@ export default function PortalBackdrop({ isSignedIn = false, userAvatarUrl = nul
       } catch {
         // fall through to cookie
       }
-      const fromCookie = parseCompactFx(readCookie(FX_COOKIE_NAME));
+      const fromCookie = isSiteStyleIsolated() ? null : parseCompactFx(readCookie(FX_COOKIE_NAME));
       if (fromCookie) {
         setFx(fromCookie);
         return true;

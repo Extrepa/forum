@@ -13,12 +13,15 @@ import {
   FORUM_BORDER_FX_KEY,
   FORUM_HEADER_SNAKE_KEY,
   JUMPER_PALETTE_COLORS,
+  SITE_STYLE_ISOLATED_EVENT,
   borderFxOptsEqual,
+  isSiteStyleIsolated,
   normalizeBorderFxTargets,
   normalizeSnakeTargets,
   readBorderFxOpts,
   readHeaderSnakeEnabled,
   saveBorderFxOpts,
+  setSiteStyleIsolated,
   writeBorderFxCookie,
 } from './ForumBorderFxHost';
 import ErrlSelect from './ErrlSelect';
@@ -100,8 +103,8 @@ export const BORDER_FX_LABELS = {
 const BORDER_FX_TARGET_ITEMS = [
   { key: 'header', label: 'Header' },
   { key: 'cards', label: 'Cards' },
-  { key: 'drawer', label: 'Browse Drawer' },
-  { key: 'divider', label: 'Drawer Divider' },
+  { key: 'drawer', label: 'Drawer' },
+  { key: 'divider', label: 'Divider' },
   { key: 'background', label: 'Background' },
   { key: 'boombox', label: 'Boombox' },
 ];
@@ -109,7 +112,7 @@ const BORDER_FX_TARGET_ITEMS = [
 const SNAKE_TARGET_ITEMS = [
   { key: 'header', label: 'Header' },
   { key: 'cards', label: 'Cards' },
-  { key: 'drawer', label: 'Browse Drawer' },
+  { key: 'drawer', label: 'Drawer' },
   { key: 'background', label: 'Viewport' },
   { key: 'boombox', label: 'Boombox' },
 ];
@@ -138,19 +141,15 @@ const JUMPER_PALETTE_OPTIONS = [
 ];
 
 const SNAKE_GROWTH_OPTIONS = [
-  { value: 'session60m', label: '60m Fill', title: 'Fills full header over 60 active minutes' },
-  { value: 'siteTime', label: 'Site Time', title: 'Grows with cumulative time spent on the Forum' },
-  { value: 'timeOfDay', label: '24h Clock', title: 'Mirrors progress through the day' },
-  { value: 'hyper60s', label: '60s Demo', title: 'Fast 60-second demo cycle' },
   { value: 'manual', label: 'Manual', title: 'Set a fixed tail length percentage' },
+  { value: 'timeOfDay', label: '24h Clock', title: 'Mirrors progress through the day' },
+  { value: 'hyper60s', label: '60s Cycle', title: 'Smooth 60-second growth cycle' },
 ];
 
 const SNAKE_GROWTH_LABELS = {
-  session60m: '60m Fill',
-  siteTime: 'Site Time',
-  timeOfDay: '24h Clock',
-  hyper60s: '60s Demo',
   manual: 'Manual',
+  timeOfDay: '24h Clock',
+  hyper60s: '60s Cycle',
 };
 
 function shallowEqualObj(a, b) {
@@ -757,6 +756,35 @@ export default function ForumStyleControls({
     backdropFx: draftBackdropFx,
   } = draft;
   const { enabled: mobileSliderLockEnabled, setEnabled: setMobileSliderLockEnabled } = useMobileSliderLockPref();
+  const [isTouchOrCompact, setIsTouchOrCompact] = useState(false);
+  const [siteStyleIsolated, setSiteStyleIsolatedState] = useState(false);
+
+  useEffect(() => {
+    setSiteStyleIsolatedState(isSiteStyleIsolated());
+    const mq = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 640px), (pointer: coarse)') : null;
+    const syncMq = () => setIsTouchOrCompact(mq ? mq.matches : window.innerWidth <= 640);
+    syncMq();
+    const onIsoChange = (e) => {
+      if (e?.detail && typeof e.detail.isolated === 'boolean') {
+        setSiteStyleIsolatedState(e.detail.isolated);
+      } else {
+        setSiteStyleIsolatedState(isSiteStyleIsolated());
+      }
+    };
+    window.addEventListener(SITE_STYLE_ISOLATED_EVENT, onIsoChange);
+    if (mq?.addEventListener) mq.addEventListener('change', syncMq);
+    window.addEventListener('resize', syncMq, { passive: true });
+    return () => {
+      window.removeEventListener(SITE_STYLE_ISOLATED_EVENT, onIsoChange);
+      if (mq?.removeEventListener) mq.removeEventListener('change', syncMq);
+      window.removeEventListener('resize', syncMq);
+    };
+  }, []);
+
+  const handleToggleSiteIsolated = (nextVal) => {
+    setSiteStyleIsolated(nextVal);
+    setSiteStyleIsolatedState(nextVal);
+  };
 
   const activeBorderPaused =
     draftBorderFxMode === 'diffraction'
@@ -789,12 +817,12 @@ export default function ForumStyleControls({
     ? `hue-rotate(${draftBackdropFx.hueDeg}deg) saturate(${draftBackdropFx.satPct}%)`
     : undefined;
 
-  const growthMode = draftBorderFxOpts.snakeGrowthMode || 'session60m';
+  const growthMode = SNAKE_GROWTH_LABELS[draftBorderFxOpts.snakeGrowthMode] ? draftBorderFxOpts.snakeGrowthMode : 'manual';
   const snakeStatusBadge = !draftHeaderSnakeEnabled
     ? 'Off'
     : draftBorderFxOpts.snakePaused
       ? 'Paused'
-      : (SNAKE_GROWTH_LABELS[growthMode] || '60m Fill');
+      : (SNAKE_GROWTH_LABELS[growthMode] || 'Manual');
   const bubbleLab = draftBackdropFx.bubbleLab || DEFAULT_BUBBLE_LAB_CONFIG;
   const activePaletteMeta = PALETTES[bubbleLab.palette] || PALETTES['soap-pearl'];
   const backdropStatusBadge = !draftPortalFxEnabled
@@ -1544,7 +1572,7 @@ export default function ForumStyleControls({
                 <span>Growth / fill</span>
                 <SegmentedPills
                   options={SNAKE_GROWTH_OPTIONS}
-                  defaultValue="session60m"
+                  defaultValue="manual"
                   value={growthMode}
                   onSelect={(v) => patchBorderFxOpts({ snakeGrowthMode: v })}
                   ariaLabel="Bubble Snake growth mode"
@@ -1796,7 +1824,7 @@ export default function ForumStyleControls({
                   <span>Growth / fill mode</span>
                   <SegmentedPills
                     options={SNAKE_GROWTH_OPTIONS}
-                    defaultValue="session60m"
+                    defaultValue="manual"
                     value={growthMode}
                     disabled={!draftHeaderSnakeEnabled}
                     onSelect={(v) => patchBorderFxOpts({ snakeGrowthMode: v })}
@@ -2238,6 +2266,37 @@ export default function ForumStyleControls({
           </div>
         </>
       ) : null}
+
+      {!isFull ? (
+        <div className="errl-studio-meta-toggles">
+          <StudioToggleRow
+            id={`${idPrefix}-site-isolated`}
+            label="Customize Forum separately"
+            description="Off = synced with Portal"
+            checked={siteStyleIsolated}
+            onChange={handleToggleSiteIsolated}
+          />
+          {isTouchOrCompact ? (
+            <StudioToggleRow
+              id={`${idPrefix}-scroll-lock`}
+              label="Lock controls while scrolling"
+              description="Prevents accidental taps while scrolling"
+              checked={mobileSliderLockEnabled}
+              onChange={(checked) => setMobileSliderLockEnabled(checked)}
+            />
+          ) : null}
+        </div>
+      ) : (
+        <div className="errl-studio-meta-toggles errl-studio-meta-toggles--full">
+          <StudioToggleRow
+            id={`${idPrefix}-site-isolated-full`}
+            label="Customize Forum separately"
+            description="Off = style & FX sync across Portal and Forum"
+            checked={siteStyleIsolated}
+            onChange={handleToggleSiteIsolated}
+          />
+        </div>
+      )}
 
       {!hideSaveBar && isDirty ? (
         <div className="errl-studio-quick-savebar" role="region" aria-label="Unsaved style changes">

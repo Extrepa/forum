@@ -37,7 +37,7 @@ import {
   StudioCheckbox,
   StudioStepSlider,
 } from '../../components/CompactFxControls';
-import { MobileSliderLockGroup, useMobileSliderLockPref } from '../../components/MobileSliderGuard';
+import { MobileSliderLockGroup } from '../../components/MobileSliderGuard';
 
 /* ---------------------------------------------
    BOOMBOX OPTION SETS
@@ -653,7 +653,6 @@ function NotificationsEditor({ user, draft, setDraft, validation, saving, onSave
 --------------------------------------------- */
 
 export default function AccountSettings({ user: initialUser, section = 'account', onDirtyChange = null, guardRef = null }) {
-  const { enabled: mobileSliderLockEnabled, setEnabled: setMobileSliderLockEnabled } = useMobileSliderLockPref();
   const router = useRouter();
   const { boomboxEnabled, setBoomboxEnabled } = useBoomboxPrefs();
 
@@ -1410,24 +1409,6 @@ export default function AccountSettings({ user: initialUser, section = 'account'
               onChange={(val) => setLandingDraft(val)}
             />
           </section>
-
-          <SettingsCard
-            title="Touch & Scroll Comfort"
-            subtitle="Applies on phones, tablets, and touch screens."
-          >
-            <label className="errl-studio-list-row" style={{ cursor: 'pointer', padding: '4px 0' }}>
-              <span>Lock sliders while scrolling</span>
-              <input
-                type="checkbox"
-                className="errl-studio-check__input"
-                checked={mobileSliderLockEnabled}
-                onChange={(e) => setMobileSliderLockEnabled(e.target.checked)}
-              />
-            </label>
-            <p className="errl-studio-pref-help" style={{ marginTop: '4px' }}>
-              Prevents accidental taps or drags while scrolling. Tap Edit or tap a card to unlock.
-            </p>
-          </SettingsCard>
 
           {/* EXPERIMENTAL FEATURES (collapsed by default) */}
           <details className="card errl-experimental-card" style={{ marginTop: 0 }} aria-label="Experimental features">
