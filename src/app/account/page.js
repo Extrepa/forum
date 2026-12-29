@@ -3,6 +3,10 @@ import { getSessionUser } from '../../lib/auth';
 import { getStatsForUser } from '../../lib/stats';
 import AccountTabsClient from './AccountTabsClient';
 
+export const metadata = {
+  title: 'Settings · Errl Forum',
+};
+
 export const dynamic = 'force-dynamic';
 
 export default async function AccountPage({ searchParams }) {

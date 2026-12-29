@@ -3972,12 +3972,16 @@ textarea {
 }
 
 select {
-  -webkit-appearance: none;
-  appearance: none;
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  appearance: none !important;
   color-scheme: dark;
+  display: block;
+  box-sizing: border-box;
   width: 100%;
   max-width: 100%;
   min-width: 0;
+  height: auto;
   min-height: 40px;
   padding: 8px var(--select-pad-end) 8px 12px;
   border-radius: 12px;
@@ -3991,13 +3995,17 @@ select {
   font-family: inherit;
   font-size: 14px;
   font-weight: 500;
-  line-height: 1.3;
+  line-height: 1.25;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   vertical-align: middle;
   cursor: pointer;
   transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+
+select::picker-icon {
+  display: none;
 }
 
 select:hover:not(:disabled) {
@@ -12783,9 +12791,9 @@ nav.feed-sort-tabs a.feed-sort-tab.is-active,
   flex: 1 1 auto;
   width: 100%;
   min-width: 0;
+  height: auto;
   min-height: 36px;
-  height: 36px;
-  padding: 0 var(--select-pad-end) 0 12px;
+  padding: 8px var(--select-pad-end) 8px 12px;
   border-radius: 10px;
   border: 1px solid rgba(52, 225, 255, 0.36);
   background-color: rgba(5, 16, 26, 0.88);
@@ -12793,6 +12801,7 @@ nav.feed-sort-tabs a.feed-sort-tab.is-active,
   font: inherit;
   font-size: 13.5px;
   font-weight: 600;
+  line-height: 1.25;
   cursor: pointer;
   transition: border-color 0.14s ease, background-color 0.14s ease;
 }
@@ -19388,11 +19397,16 @@ html[data-avatar-frame-mode="minimal"] .header-avatar-btn {
 }
 
 .errl-studio-select {
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  appearance: none !important;
+  display: block;
+  box-sizing: border-box;
   width: 100%;
   min-width: 0;
+  height: auto;
   min-height: 36px;
-  height: 36px;
-  padding: 0 var(--select-pad-end) 0 12px;
+  padding: 8px var(--select-pad-end) 8px 12px;
   border-radius: 10px;
   border: 1px solid rgba(52, 225, 255, 0.28);
   background-color: rgba(4, 16, 23, 0.92);
@@ -19400,7 +19414,7 @@ html[data-avatar-frame-mode="minimal"] .header-avatar-btn {
   font-family: inherit;
   font-size: 13px;
   font-weight: 500;
-  line-height: 1.3;
+  line-height: 1.25;
   cursor: pointer;
   transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
 }
@@ -22407,9 +22421,10 @@ main .account-avatar-summary__actions-row button {
   width: auto;
   min-width: 152px;
   max-width: 100%;
-  height: 34px;
+  height: auto;
   min-height: 34px;
-  padding: 0 var(--select-pad-end) 0 11px;
+  padding: 7px var(--select-pad-end) 7px 11px;
+  line-height: 1.25;
   font-size: 12.5px;
 }
 
@@ -22617,11 +22632,12 @@ main .account-gallery-quick-actions button {
 .media-lib__room-select {
   width: auto;
   min-width: 120px;
-  height: 30px;
+  height: auto;
   min-height: 30px;
   border-radius: 999px;
   font-size: 12px;
-  padding: 0 var(--select-pad-end-sm) 0 11px;
+  line-height: 1.25;
+  padding: 5px var(--select-pad-end-sm) 5px 11px;
   background-position: right 9px center;
   background-size: 11px 11px;
 }
@@ -23941,4 +23957,419 @@ html[data-border-fx="audio"][data-bfx-background="1"] .errl-bg-border-frame::bef
   margin: 0;
   font-size: 11.5px;
   color: rgba(152, 228, 255, 0.9);
+}
+
+/* ============================================================
+   Footer Bug Icon Button (Public, next to Changelog)
+   ============================================================ */
+.mobile-nav-foot-bar__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.mobile-nav-bug-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px !important;
+  min-width: 32px !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 !important;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(210, 228, 246, 0.9);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.mobile-nav-bug-btn:hover,
+.mobile-nav-bug-btn:focus-visible {
+  outline: none;
+  background: rgba(52, 225, 255, 0.14);
+  border-color: rgba(52, 225, 255, 0.58);
+  color: #ffffff;
+  box-shadow: 0 0 10px rgba(52, 225, 255, 0.25);
+}
+
+/* ============================================================
+   Custom ErrlSelect Dropdown (replaces glitchy native selects)
+   ============================================================ */
+.errl-select {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.errl-select--inline {
+  width: auto;
+  min-width: 152px;
+  max-width: 100%;
+  flex: 0 1 auto;
+}
+
+.errl-select__trigger,
+main .errl-select__trigger {
+  -webkit-appearance: none;
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  height: auto;
+  padding: 7px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(52, 225, 255, 0.28);
+  background: rgba(4, 16, 23, 0.92);
+  color: var(--errl-text, #ecf9ff);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+  box-shadow: none;
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+
+.errl-select--compact .errl-select__trigger,
+main .errl-select--compact .errl-select__trigger {
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.errl-select__trigger:hover:not(:disabled),
+.errl-select.is-open .errl-select__trigger {
+  border-color: var(--errl-accent, #34e1ff);
+  background: rgba(7, 25, 36, 0.96);
+  box-shadow: 0 0 0 2px rgba(52, 225, 255, 0.18);
+}
+
+.errl-select__trigger:focus-visible {
+  outline: none;
+  border-color: var(--errl-accent, #34e1ff);
+  box-shadow: 0 0 0 2px rgba(52, 225, 255, 0.24);
+}
+
+.errl-select__trigger:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.errl-select__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.errl-select__chevron {
+  flex-shrink: 0;
+  color: var(--errl-accent, #34e1ff);
+  transition: transform 160ms ease;
+}
+
+.errl-select.is-open .errl-select__chevron {
+  transform: rotate(180deg);
+}
+
+.errl-select__menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 90;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  max-height: 220px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 11px;
+  border: 1px solid rgba(52, 225, 255, 0.44);
+  background: rgba(4, 15, 24, 0.98);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.72), 0 0 18px rgba(52, 225, 255, 0.12);
+}
+
+.errl-select.is-up .errl-select__menu {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
+.errl-select__option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: rgba(226, 242, 252, 0.92);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.errl-select__option:hover:not(.is-disabled),
+.errl-select__option.is-active:not(.is-disabled) {
+  background: rgba(52, 225, 255, 0.14);
+  color: #ffffff;
+}
+
+.errl-select__option.is-selected {
+  background: rgba(52, 225, 255, 0.2);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.errl-select__option.is-disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.errl-select__option-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.errl-select__check {
+  flex-shrink: 0;
+  color: var(--errl-accent, #34e1ff);
+}
+
+.errl-studio-presets-bar .errl-select {
+  flex: 1 1 0%;
+  min-width: 120px;
+}
+
+.errl-studio-presets-bar .errl-select__trigger,
+main .errl-studio-presets-bar .errl-select__trigger {
+  min-height: 34px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+}
+
+.errl-select.errl-nav-pref-row__select {
+  min-width: 156px;
+  max-width: 220px;
+}
+
+@media (max-width: 640px) {
+  .errl-select--inline.errl-nav-pref-row__select,
+  .account-default-tab-row .errl-select--inline {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  main .mobile-nav-bug-btn {
+    width: 32px !important;
+  }
+}
+
+/* ============================================================
+   Multi-target Bubble Snake Orbit layer tweaks
+   ============================================================ */
+html[data-snake-bg="1"] .errl-bg-border-frame {
+  display: block;
+}
+
+html:not([data-border-fx])[data-snake-bg="1"] .errl-bg-border-frame::before,
+html[data-border-fx="off"][data-snake-bg="1"] .errl-bg-border-frame::before,
+html[data-bfx-background="0"][data-snake-bg="1"] .errl-bg-border-frame::before {
+  display: none;
+}
+
+.errl-snake-target--drawer,
+.errl-snake-target--cards,
+.errl-snake-target--boombox,
+.errl-snake-target--background {
+  z-index: 26;
+}
+
+/* ============================================================
+   Settings Hub Header & Full-width ErrlTabSwitcher
+   ============================================================ */
+.settings-hub-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.settings-hub-head__title {
+  margin: 0 !important;
+  border-bottom: none !important;
+  padding-bottom: 0 !important;
+  font-size: clamp(20px, 3vw, 26px);
+}
+
+.settings-hub-divider {
+  margin: 12px 0 14px;
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.settings-main-tabs {
+  width: 100%;
+}
+
+.settings-main-tabs .tabs-pill-inner {
+  display: flex;
+  width: 100%;
+  justify-content: stretch;
+}
+
+.settings-main-tabs .tab,
+main .settings-main-tabs .tab,
+.settings-main-tabs .account-edit-tab,
+main .settings-main-tabs .account-edit-tab {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 0%;
+  width: auto;
+  min-width: 0;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  text-shadow: none;
+  color: var(--tab-color, rgba(210, 228, 246, 0.86));
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  padding: 9px clamp(6px, 1.5vw, 16px);
+  font-size: clamp(11.5px, 1.8vw, 14px);
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.22s ease;
+}
+
+.settings-main-tabs .tab:hover,
+main .settings-main-tabs .tab:hover,
+.settings-main-tabs .tab[aria-selected="true"],
+main .settings-main-tabs .tab[aria-selected="true"],
+.settings-main-tabs .account-edit-tab:hover,
+main .settings-main-tabs .account-edit-tab:hover,
+.settings-main-tabs .account-edit-tab--active,
+main .settings-main-tabs .account-edit-tab--active {
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--tab-color, #ffffff);
+}
+
+.profile-subtabs-bar {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  margin-bottom: 12px;
+  padding: 0;
+}
+
+.profile-subtabs-bar__btn,
+main .profile-subtabs-bar__btn {
+  -webkit-appearance: none;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 9px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(52, 225, 255, 0.2);
+  border-bottom: 1px solid rgba(52, 225, 255, 0.2);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  box-shadow: none;
+  box-sizing: border-box;
+  transition: color 160ms ease, border-color 160ms ease, background-color 160ms ease;
+}
+
+.profile-subtabs-bar__btn:hover,
+main .profile-subtabs-bar__btn:hover {
+  border-color: rgba(52, 225, 255, 0.45);
+  color: var(--ink);
+  box-shadow: none;
+}
+
+.profile-subtabs-bar__btn.is-active,
+main .profile-subtabs-bar__btn.is-active {
+  border-color: rgba(52, 225, 255, 0.34);
+  border-bottom: 3px solid var(--accent);
+  background: rgba(52, 225, 255, 0.06);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.account-action-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+
+@media (max-width: 520px) {
+  .profile-subtabs-bar {
+    gap: 5px;
+  }
+
+  .profile-subtabs-bar__btn,
+  main .profile-subtabs-bar__btn {
+    font-size: 12px;
+    padding: 8px 4px;
+    min-height: 36px;
+  }
+}
+
+@media (max-width: 420px) {
+  .account-action-pair {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-main-tabs .tabs-pill-inner {
+    padding: 0 3px;
+  }
+
+  .settings-main-tabs .tab,
+  main .settings-main-tabs .tab,
+  .settings-main-tabs .account-edit-tab,
+  main .settings-main-tabs .account-edit-tab {
+    font-size: 11px;
+    padding: 8px 4px;
+  }
 }

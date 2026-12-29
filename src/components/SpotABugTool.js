@@ -135,16 +135,7 @@ export default function SpotABugTool({ role = null }) {
   const [reportText, setReportText] = useState('');
   const [copyLabel, setCopyLabel] = useState('Copy Markdown Report');
 
-  const isAllowed = useCallback(() => {
-    const r = String(role || '').toLowerCase();
-    if (r === 'admin' || r === 'drip_nomad') return true;
-    try {
-      const p = new URLSearchParams(window.location.search);
-      return p.get('debug') === '1' || p.get('inspect') === '1';
-    } catch {
-      return false;
-    }
-  }, [role]);
+  const isAllowed = useCallback(() => true, []);
 
   const buildReport = useCallback((nextPicked = picked, nextNote = note) => {
     if (typeof window === 'undefined') return '';

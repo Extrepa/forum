@@ -7,6 +7,7 @@ import Username from '../../components/Username';
 import CreatePostModal from '../../components/CreatePostModal';
 import DeleteConfirmModal from '../../components/DeleteConfirmModal';
 import ForumStyleControls from '../../components/ForumStyleControls';
+import ErrlSelect from '../../components/ErrlSelect';
 import { clearStylePreview, setStylePreview } from '../../lib/stylePreviewBus';
 import { getUsernameColorIndex } from '../../lib/usernameColor';
 import {
@@ -1311,7 +1312,7 @@ export default function AccountSettings({ user: initialUser, section = 'account'
   return (
     <div style={{ width: '100%', maxWidth: '100%', margin: '0 auto' }}>
       {section === 'account' ? (
-        <div className="stack" style={{ gap: '16px', maxWidth: '640px' }}>
+        <div className="stack" style={{ gap: '16px', width: '100%' }}>
           <SettingsCard
             title="Identity & Security"
             subtitle="Sign-in info, contact details, and password."
@@ -1351,7 +1352,7 @@ export default function AccountSettings({ user: initialUser, section = 'account'
               )}
             </div>
             <Divider />
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            <div className="account-action-pair">
               <SecondaryButton onClick={() => setOpenPanel('editContact')} style={{ width: '100%', textAlign: 'center' }}>Edit contact info</SecondaryButton>
               <SecondaryButton onClick={() => setOpenPanel('changePassword')} style={{ width: '100%', textAlign: 'center' }}>Change password</SecondaryButton>
             </div>
@@ -1373,7 +1374,7 @@ export default function AccountSettings({ user: initialUser, section = 'account'
       </div>
 
       {section === 'settings' ? (
-        <div className="stack" style={{ gap: '16px', maxWidth: '720px' }}>
+        <div className="stack" style={{ gap: '16px', width: '100%' }}>
           <SettingsCard
             title="Notifications"
             subtitle="Summary first. Edit when you feel the need."
@@ -1394,18 +1395,20 @@ export default function AccountSettings({ user: initialUser, section = 'account'
           </SettingsCard>
 
           <section className="card errl-nav-pref-row" aria-label="Navigation settings">
-            <label htmlFor="account-default-landing" className="errl-nav-pref-row__label">
+            <span className="errl-nav-pref-row__label">
               Default landing page
-            </label>
-            <select
+            </span>
+            <ErrlSelect
               id="account-default-landing"
-              className="errl-studio-select errl-nav-pref-row__select"
+              className="errl-select--inline errl-nav-pref-row__select"
+              ariaLabel="Default landing page"
               value={landingDraft}
-              onChange={(e) => setLandingDraft(e.target.value)}
-            >
-              <option value="feed">Feed (Default)</option>
-              <option value="home">Home</option>
-            </select>
+              options={[
+                { value: 'feed', label: 'Feed (Default)' },
+                { value: 'home', label: 'Home' },
+              ]}
+              onChange={(val) => setLandingDraft(val)}
+            />
           </section>
 
           <SettingsCard
