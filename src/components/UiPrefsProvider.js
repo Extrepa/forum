@@ -60,26 +60,8 @@ export function UiPrefsProvider({
       if (savedColor) {
         setAvatarFrameColorState(savedColor);
       }
-      if (!initialIsSignedIn) {
-        const guestRaw = window.localStorage.getItem(GUEST_UI_PREFS_KEY);
-        if (guestRaw) {
-          const guest = JSON.parse(guestRaw);
-          if (guest && typeof guest === 'object') {
-            const gMode = Number(guest.colorMode);
-            if (Number.isInteger(gMode) && gMode >= 0 && gMode <= 2) {
-              setUiColorMode(gMode);
-            }
-            if (typeof guest.borderColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(guest.borderColor.trim())) {
-              setUiBorderColor(guest.borderColor.trim());
-            }
-            if (typeof guest.invertColors === 'boolean') {
-              setUiInvertColors(guest.invertColors);
-            }
-          }
-        }
-      }
     } catch (_) {}
-  }, [initialIsSignedIn]);
+  }, []);
 
   useEffect(() => {
     const syncPreview = () => {
@@ -118,6 +100,27 @@ export function UiPrefsProvider({
     setUiInvertColors(!!initialInvertColors);
     setUsernameColor(normalizeAvatarFrameColor(initialUsernameColor));
   }, [initialLoreEnabled, initialColorMode, initialBorderColor, initialInvertColors, initialUsernameColor]);
+
+  // Hydrate explicitly saved local theme for signed-out guests (never auto-written on mount/preview)
+  useEffect(() => {
+    if (initialIsSignedIn) return;
+    try {
+      const raw = window.localStorage.getItem(GUEST_UI_PREFS_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return;
+      const cm = Number(parsed.colorMode);
+      if (Number.isInteger(cm) && cm >= 0 && cm <= 2) {
+        setUiColorMode(cm);
+      }
+      if (typeof parsed.borderColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(parsed.borderColor.trim())) {
+        setUiBorderColor(parsed.borderColor.trim().toLowerCase());
+      }
+      if (parsed.invertColors !== undefined) {
+        setUiInvertColors(Boolean(parsed.invertColors));
+      }
+    } catch (_) {}
+  }, [initialIsSignedIn]);
 
   useEffect(() => {
     const root = document.documentElement;

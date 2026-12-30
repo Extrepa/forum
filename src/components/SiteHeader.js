@@ -24,6 +24,7 @@ import { STYLE_PREVIEW_EVENT, clearStylePreview, getStylePreview } from '../lib/
 import { BORDER_FX_LABELS } from './ForumStyleControls';
 import ForumBrowsePulse from './ForumBrowsePulse';
 import StylePopout from './StylePopout';
+import MarqueeText from './MarqueeText';
 import { OPEN_CHANGELOG_EVENT } from './ChangelogModal';
 import { OPEN_SPOT_A_BUG_EVENT } from './SpotABugTool';
 
@@ -1103,13 +1104,25 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                         </div>
                         {(user.profile_mood_text || user.profile_mood_emoji) ? (
                           <span className="header-user-mini__mood">
-                            <span aria-hidden="true">{user.profile_mood_emoji || '✨'}</span>{' '}
-                            <span>{user.profile_mood_text}</span>
+                            <span aria-hidden="true" className="header-user-mini__mood-emoji">{user.profile_mood_emoji || '✨'}</span>
+                            <MarqueeText
+                              mode="auto"
+                              className="header-user-mini__marquee"
+                              title={user.profile_mood_text || undefined}
+                            >
+                              {user.profile_mood_text}
+                            </MarqueeText>
                           </span>
                         ) : null}
                         {user.profile_headline ? (
                           <span className="header-user-mini__status" title={user.profile_headline}>
-                            {user.profile_headline}
+                            <MarqueeText
+                              mode="auto"
+                              className="header-user-mini__marquee"
+                              title={user.profile_headline}
+                            >
+                              {user.profile_headline}
+                            </MarqueeText>
                           </span>
                         ) : null}
                       </div>
@@ -1244,7 +1257,6 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                       <button
                         type="button"
                         className="header-user-mini__foot-link"
-                        style={{ background: 'none', border: 0, padding: 0, font: 'inherit', cursor: 'pointer' }}
                         onClick={() => {
                           closeUserMiniMenu();
                           window.dispatchEvent(new Event(OPEN_CHANGELOG_EVENT));

@@ -1783,6 +1783,19 @@ export default function ForumStyleControls({
                 />
               </div>
               <MobileSliderLockGroup label="Snake sliders" compact={true}>
+                {growthMode === 'manual' ? (
+                  <StudioStepSlider
+                    id={`${idPrefix}-q-snake-trail`}
+                    label="Manual fill"
+                    value={draftBorderFxOpts.snakeCount}
+                    min={0}
+                    max={100}
+                    step={1}
+                    formatValue={(v) => (v === 0 ? 'Solo' : `${v}%`)}
+                    accentColor={studioAccent}
+                    onChange={(v) => patchBorderFxOpts({ snakeCount: v })}
+                  />
+                ) : null}
                 <div className="errl-studio-slider-grid">
                   <StudioStepSlider
                     id={`${idPrefix}-q-snake-speed`}
@@ -1807,43 +1820,36 @@ export default function ForumStyleControls({
                     onChange={(v) => patchBorderFxOpts({ snakeRailWidth: v })}
                   />
                 </div>
-                {growthMode === 'manual' ? (
-                  <StudioStepSlider
-                    id={`${idPrefix}-q-snake-trail`}
-                    label="Manual fill"
-                    value={draftBorderFxOpts.snakeCount}
-                    min={0}
-                    max={100}
-                    step={1}
-                    formatValue={(v) => (v === 0 ? 'Solo' : `${v}%`)}
-                    accentColor={studioAccent}
-                    onChange={(v) => patchBorderFxOpts({ snakeCount: v })}
-                  />
-                ) : null}
               </MobileSliderLockGroup>
-              <div className="errl-studio-field">
-                <span>Track position</span>
-                <SegmentedPills
-                  options={[
-                    { value: 'rail', label: 'On Rail' },
-                    { value: 'inside', label: 'Inside' },
-                    { value: 'outside', label: 'Outside' },
-                  ]}
-                  defaultValue="rail"
-                  value={draftBorderFxOpts.snakePosition || 'rail'}
-                  onSelect={(v) => patchBorderFxOpts({ snakePosition: v })}
-                  ariaLabel="Bubble Snake track position"
-                />
-              </div>
-              <div className="errl-studio-list">
-                <StudioToggleRow
-                  id={`${idPrefix}-q-snake-ride-wave`}
-                  label="Ride Audio Wave"
-                  description="Wiggle along active Audio Wave path"
-                  checked={draftBorderFxOpts.snakeRideWave !== false}
-                  onChange={(c) => patchBorderFxOpts({ snakeRideWave: c })}
-                />
-              </div>
+              {draftBorderFxMode === 'audio' ? (
+                <>
+                  <div className="errl-studio-list">
+                    <StudioToggleRow
+                      id={`${idPrefix}-q-snake-ride-wave`}
+                      label="Ride Audio Wave"
+                      description="Wiggle along active Audio Wave path"
+                      checked={draftBorderFxOpts.snakeRideWave !== false}
+                      onChange={(c) => patchBorderFxOpts({ snakeRideWave: c })}
+                    />
+                  </div>
+                  {draftBorderFxOpts.snakeRideWave !== false ? (
+                    <div className="errl-studio-field">
+                      <span>Track position</span>
+                      <SegmentedPills
+                        options={[
+                          { value: 'rail', label: 'On Rail' },
+                          { value: 'inside', label: 'Inside' },
+                          { value: 'outside', label: 'Outside' },
+                        ]}
+                        defaultValue="rail"
+                        value={draftBorderFxOpts.snakePosition || 'rail'}
+                        onSelect={(v) => patchBorderFxOpts({ snakePosition: v })}
+                        ariaLabel="Bubble Snake track position"
+                      />
+                    </div>
+                  ) : null}
+                </>
+              ) : null}
             </div>
           </StudioAccordion>
         ) : null}
@@ -2049,7 +2055,21 @@ export default function ForumStyleControls({
                 </div>
 
                 <MobileSliderLockGroup label="Snake sliders">
-                <div className="errl-studio-slider-grid errl-studio-slider-grid--3">
+                {growthMode === 'manual' ? (
+                  <StudioStepSlider
+                    id={`${idPrefix}-snake-trail`}
+                    label="Manual fill"
+                    value={draftBorderFxOpts.snakeCount}
+                    min={0}
+                    max={100}
+                    step={1}
+                    formatValue={(v) => (v === 0 ? 'Solo' : `${v}%`)}
+                    accentColor={studioAccent}
+                    disabled={!draftHeaderSnakeEnabled}
+                    onChange={(v) => patchBorderFxOpts({ snakeCount: v })}
+                  />
+                ) : null}
+                <div className="errl-studio-slider-grid">
                   <StudioStepSlider
                     id={`${idPrefix}-snake-speed`}
                     label="Speed"
@@ -2074,44 +2094,38 @@ export default function ForumStyleControls({
                     disabled={!draftHeaderSnakeEnabled}
                     onChange={(v) => patchBorderFxOpts({ snakeRailWidth: v })}
                   />
-                  <StudioStepSlider
-                    id={`${idPrefix}-snake-trail`}
-                    label="Manual fill"
-                    value={draftBorderFxOpts.snakeCount}
-                    min={0}
-                    max={100}
-                    step={1}
-                    formatValue={(v) => (growthMode !== 'manual' ? 'Auto' : (v === 0 ? 'Solo' : `${v}%`))}
-                    accentColor={studioAccent}
-                    disabled={!draftHeaderSnakeEnabled || growthMode !== 'manual'}
-                    onChange={(v) => patchBorderFxOpts({ snakeCount: v })}
-                  />
                 </div>
                 </MobileSliderLockGroup>
-                <div className="errl-studio-field">
-                  <span>Track position</span>
-                  <SegmentedPills
-                    options={[
-                      { value: 'rail', label: 'On Rail' },
-                      { value: 'inside', label: 'Inside' },
-                      { value: 'outside', label: 'Outside' },
-                    ]}
-                    defaultValue="rail"
-                    value={draftBorderFxOpts.snakePosition || 'rail'}
-                    disabled={!draftHeaderSnakeEnabled}
-                    onSelect={(v) => patchBorderFxOpts({ snakePosition: v })}
-                    ariaLabel="Bubble Snake track position"
-                  />
-                </div>
-                <div className="errl-studio-list">
-                  <StudioToggleRow
-                    id={`${idPrefix}-snake-ride-wave`}
-                    label="Ride Audio Wave"
-                    description="Wiggle along active Audio Wave path"
-                    checked={draftBorderFxOpts.snakeRideWave !== false}
-                    onChange={(c) => patchBorderFxOpts({ snakeRideWave: c })}
-                  />
-                </div>
+                {draftBorderFxMode === 'audio' ? (
+                  <>
+                    <div className="errl-studio-list">
+                      <StudioToggleRow
+                        id={`${idPrefix}-snake-ride-wave`}
+                        label="Ride Audio Wave"
+                        description="Wiggle along active Audio Wave path"
+                        checked={draftBorderFxOpts.snakeRideWave !== false}
+                        onChange={(c) => patchBorderFxOpts({ snakeRideWave: c })}
+                      />
+                    </div>
+                    {draftBorderFxOpts.snakeRideWave !== false ? (
+                      <div className="errl-studio-field">
+                        <span>Track position</span>
+                        <SegmentedPills
+                          options={[
+                            { value: 'rail', label: 'On Rail' },
+                            { value: 'inside', label: 'Inside' },
+                            { value: 'outside', label: 'Outside' },
+                          ]}
+                          defaultValue="rail"
+                          value={draftBorderFxOpts.snakePosition || 'rail'}
+                          disabled={!draftHeaderSnakeEnabled}
+                          onSelect={(v) => patchBorderFxOpts({ snakePosition: v })}
+                          ariaLabel="Bubble Snake track position"
+                        />
+                      </div>
+                    ) : null}
+                  </>
+                ) : null}
               </div>
             </StudioAccordion>
             ) : null}

@@ -43,7 +43,7 @@ export const DEFAULT_SNAKE_TARGETS = {
 const VALID_GROWTH_MODES = new Set(['manual', 'perSecond', 'perMinute', 'timeOfDay', 'hyper60s']);
 
 function getHeaderShapeMode() {
-  return typeof window !== 'undefined' && window.innerWidth > 640 ? 'closed' : 'bottom';
+  return 'closed';
 }
 export const VALID_SNAKE_POSITIONS = new Set(['rail', 'inside', 'outside']);
 const SNAKE_POS_COOKIE_MAP = { rail: 'r', inside: 'i', outside: 'o' };

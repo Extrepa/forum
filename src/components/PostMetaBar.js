@@ -94,7 +94,11 @@ export default function PostMetaBar({
           className="post-meta-title-link"
           style={showTitleLink ? { textDecoration: 'none', color: 'inherit' } : undefined}
         >
-          <MarqueeText mode="tap">
+          <MarqueeText
+            mode="tap"
+            hoverParentSelector=".list-item"
+            title={typeof title === 'string' ? title : undefined}
+          >
             <h3 style={{ margin: 0, display: 'inline', fontSize: 'inherit' }}>{title}</h3>
           </MarqueeText>
         </TitleElement>
