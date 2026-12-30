@@ -40,7 +40,11 @@ export const DEFAULT_SNAKE_TARGETS = {
   boombox: false,
 };
 
-const VALID_GROWTH_MODES = new Set(['manual', 'timeOfDay', 'hyper60s']);
+const VALID_GROWTH_MODES = new Set(['manual', 'perSecond', 'perMinute', 'timeOfDay', 'hyper60s']);
+
+function getHeaderShapeMode() {
+  return typeof window !== 'undefined' && window.innerWidth > 640 ? 'closed' : 'bottom';
+}
 export const VALID_SNAKE_POSITIONS = new Set(['rail', 'inside', 'outside']);
 const SNAKE_POS_COOKIE_MAP = { rail: 'r', inside: 'i', outside: 'o' };
 const SNAKE_POS_FROM_COOKIE = { r: 'rail', i: 'inside', o: 'outside' };
@@ -274,6 +278,7 @@ export function writeBorderFxCookie(mode, opts, headerSnakeEnabled = undefined) 
       sk: {
         on: snakeOn ? 1 : 0,
         hd: opts?.snakeHead || 'auto',
+        gm: VALID_GROWTH_MODES.has(opts?.snakeGrowthMode) ? opts.snakeGrowthMode : 'manual',
         sp: Math.round(Number(opts?.snakeSpeed ?? 0.2) * 100) / 100,
         rw: Math.round(Number(opts?.snakeRailWidth ?? 1)),
         pos: SNAKE_POS_COOKIE_MAP[opts?.snakePosition] || 'r',
@@ -345,6 +350,7 @@ export function readBorderFxOpts() {
         }
         if (ck.sk && typeof ck.sk === 'object') {
           if (ck.sk.hd) merged.snakeHead = ck.sk.hd;
+          if (VALID_GROWTH_MODES.has(ck.sk.gm)) merged.snakeGrowthMode = ck.sk.gm;
           if (Number.isFinite(Number(ck.sk.sp))) merged.snakeSpeed = Number(ck.sk.sp);
           if (Number.isFinite(Number(ck.sk.rw))) merged.snakeRailWidth = Number(ck.sk.rw);
           if (ck.sk.pos) merged.snakePosition = SNAKE_POS_FROM_COOKIE[ck.sk.pos] || 'rail';
@@ -949,7 +955,13 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
       let effSpeed = Math.max(0.05, Number(curOpts.snakeSpeed ?? 0.22));
       let fillFrac = 0.25;
 
-      if (modeName === 'timeOfDay') {
+      if (modeName === 'perSecond') {
+        const sec = new Date(nowMs).getSeconds();
+        fillFrac = 0.04 + 0.96 * ((sec + 1) / 60);
+      } else if (modeName === 'perMinute') {
+        const min = new Date(nowMs).getMinutes();
+        fillFrac = 0.04 + 0.96 * ((min + 1) / 60);
+      } else if (modeName === 'timeOfDay') {
         const nowDate = new Date(nowMs);
         const dayFrac = (nowDate.getHours() * 60 + nowDate.getMinutes()) / 1440;
         fillFrac = 0.045 + 0.955 * dayFrac;
@@ -972,7 +984,8 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
     };
 
     const getRefreshIntervalMs = (modeName) => {
-      if (modeName === 'hyper60s') return 250;
+      if (modeName === 'hyper60s' || modeName === 'perSecond') return 250;
+      if (modeName === 'perMinute') return 1000;
       if (modeName === 'manual') return Infinity;
       return 5000;
     };
@@ -1005,7 +1018,14 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
       const specs = [];
       if (st.header) {
         const header = document.querySelector('header.site-header');
-        if (header) specs.push({ el: header, kind: 'header', shapeMode: 'bottom', inset: 0, pad: 0, padBottom: 16 });
+        if (header) {
+          const hMode = getHeaderShapeMode();
+          if (hMode === 'closed') {
+            specs.push({ el: header, kind: 'header', shapeMode: 'closed', inset: 0, pad: CANVAS_PAD, padBottom: CANVAS_PAD });
+          } else {
+            specs.push({ el: header, kind: 'header', shapeMode: 'bottom', inset: 0, pad: 0, padBottom: 16 });
+          }
+        }
       }
       if (st.drawer) {
         const sheet = document.querySelector('dialog.mobile-nav-drawer[open] .mobile-nav-drawer__sheet');
@@ -1240,9 +1260,22 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
       }
 
       for (const spec of specs) {
-        if (entries.has(spec.el)) continue;
+        const existing = entries.get(spec.el);
+        if (existing) {
+          if (existing.kind === 'header' && existing.shapeMode !== spec.shapeMode) {
+            existing.shapeMode = spec.shapeMode;
+            existing.pad = spec.pad ?? CANVAS_PAD;
+            existing.padRight = spec.padRight ?? spec.pad ?? CANVAS_PAD;
+            existing.padBottom = spec.padBottom ?? spec.pad ?? CANVAS_PAD;
+            existing.layer.classList.toggle('errl-snake-target--header-closed', spec.shapeMode === 'closed');
+            syncEntryGeom(existing);
+            renderEntry(existing);
+          }
+          continue;
+        }
         const layer = document.createElement('div');
-        layer.className = `errl-header-snake-layer errl-snake-target--${spec.kind}`;
+        const closedHeaderCls = spec.kind === 'header' && spec.shapeMode === 'closed' ? ' errl-snake-target--header-closed' : '';
+        layer.className = `errl-header-snake-layer errl-snake-target--${spec.kind}${closedHeaderCls}`;
         layer.setAttribute('aria-hidden', 'true');
 
         const railEl = document.createElement('div');
@@ -1418,7 +1451,20 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
         startLoop();
       }
     };
+    let resizeTimerId = null;
+    const onResize = () => {
+      if (resizeTimerId !== null) window.clearTimeout(resizeTimerId);
+      resizeTimerId = window.setTimeout(() => {
+        resizeTimerId = null;
+        syncTargets();
+        for (const entry of entries.values()) {
+          syncEntryGeom(entry);
+          renderEntry(entry);
+        }
+      }, 100);
+    };
     window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
     document.addEventListener('visibilitychange', onVisibilityOrPageHide);
     window.addEventListener('pagehide', onVisibilityOrPageHide);
 
@@ -1473,7 +1519,12 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
         window.clearTimeout(scrollResumeTimerId);
         scrollResumeTimerId = null;
       }
+      if (resizeTimerId !== null) {
+        window.clearTimeout(resizeTimerId);
+        resizeTimerId = null;
+      }
       window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
       document.removeEventListener('visibilitychange', onVisibilityOrPageHide);
       window.removeEventListener('pagehide', onVisibilityOrPageHide);
       if (mutationObserver) mutationObserver.disconnect();

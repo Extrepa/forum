@@ -138,13 +138,17 @@ const JUMPER_PALETTE_OPTIONS = [
 ];
 
 const SNAKE_GROWTH_OPTIONS = [
-  { value: 'manual', label: 'Manual', title: 'Set a fixed tail length percentage' },
-  { value: 'timeOfDay', label: '24h Clock', title: 'Mirrors progress through the day' },
-  { value: 'hyper60s', label: '60s Cycle', title: 'Smooth 60-second growth cycle' },
+  { value: 'manual', label: 'Manual', title: 'Set length with the fill slider' },
+  { value: 'perSecond', label: 'Every Sec', title: 'Grows +1 step every second, resets each minute' },
+  { value: 'perMinute', label: 'Every Min', title: 'Grows +1 step every minute, resets each hour' },
+  { value: 'timeOfDay', label: '24h Clock', title: 'Mirrors progress through the 24-hour day' },
+  { value: 'hyper60s', label: '60s Cycle', title: 'Smooth 60-second grow & speed burst' },
 ];
 
 const SNAKE_GROWTH_LABELS = {
   manual: 'Manual',
+  perSecond: 'Every Sec',
+  perMinute: 'Every Min',
   timeOfDay: '24h Clock',
   hyper60s: '60s Cycle',
 };
@@ -1330,7 +1334,15 @@ export default function ForumStyleControls({
         ) : null}
 
         {draftBorderFxMode !== 'off' ? (
-          <StudioAccordion summary={`Customize ${activeBorderLabel}`} badge={activeBorderPaused ? 'Paused' : 'Playing'}>
+          <StudioAccordion
+            summary={(
+              <>
+                {`Customize ${activeBorderLabel}`}
+                {draftBorderFxMode === 'audio' ? <span className="errl-gpu-hint">GPU heavy</span> : null}
+              </>
+            )}
+            badge={activeBorderPaused ? 'Paused' : 'Playing'}
+          >
             <MobileSliderLockGroup label="Border FX sliders">
             <div className="errl-studio-stack">
               {draftBorderFxMode === 'diffraction' ? (
@@ -1440,14 +1452,14 @@ export default function ForumStyleControls({
                   <div className="errl-studio-list">
                     <StudioToggleRow
                       id={`${idPrefix}-static-crt`}
-                      label="CRT backdrop overlay"
+                      label={<>CRT backdrop overlay <span className="errl-gpu-hint">GPU heavy</span></>}
                       description="Subtle scanlines & grain behind page content"
                       checked={Boolean(draftBorderFxOpts.staticCrt)}
                       onChange={(c) => patchBorderFxOpts({ staticCrt: c })}
                     />
                     <StudioToggleRow
                       id={`${idPrefix}-static-anim`}
-                      label="Animate static"
+                      label={<>Animate static <span className="errl-gpu-hint">GPU heavy</span></>}
                       checked={Boolean(draftBorderFxOpts.staticAnimated)}
                       onChange={(c) => patchBorderFxOpts({ staticAnimated: c })}
                     />
@@ -1697,14 +1709,14 @@ export default function ForumStyleControls({
           ) : null}
           <StudioToggleRow
             id={`${idPrefix}-portal-fx`}
-            label="Forum backdrop & bubbles"
+            label={<>Forum backdrop &amp; bubbles <span className="errl-gpu-hint">GPU heavy</span></>}
             isDefault={true}
             checked={draftPortalFxEnabled}
             onChange={handlePortalFx}
           />
           <StudioToggleRow
             id={`${idPrefix}-header-orbit`}
-            label="Bubble Snake Orbit"
+            label={<>Bubble Snake <span className="errl-gpu-hint">GPU heavy</span></>}
             checked={draftHeaderSnakeEnabled}
             onChange={handleHeaderSnake}
           />
@@ -1712,10 +1724,10 @@ export default function ForumStyleControls({
 
         {/* TARGETABLE BUBBLE SNAKE QUICK CONTROLS (quick mode) */}
         {!isFull && draftHeaderSnakeEnabled ? (
-          <StudioAccordion summary="Bubble Snake Orbit" badge={snakeStatusBadge}>
+          <StudioAccordion summary="Bubble Snake" badge={snakeStatusBadge}>
             <div className="errl-studio-stack">
               <div className="errl-studio-field">
-                <span>Orbit on</span>
+                <span>Show on</span>
                 <div className="errl-bfx-targets" role="group" aria-label="Bubble Snake targets">
                   {visibleSnakeTargets.map((item) => {
                     const checked = Boolean(activeSnakeTargets[item.key] ?? DEFAULT_SNAKE_TARGETS[item.key]);
@@ -1737,9 +1749,9 @@ export default function ForumStyleControls({
               </div>
               <div className="errl-studio-bar">
                 <div className="errl-studio-field" style={{ flex: 1 }}>
-                  <span>Orbit head</span>
+                  <span>Snake head</span>
                   <ErrlSelect
-                    ariaLabel="Orbit head"
+                    ariaLabel="Snake head"
                     value={draftBorderFxOpts.snakeHead || 'auto'}
                     options={[
                       { value: 'auto', label: 'Auto (Avatar / Errl)' },
@@ -1967,16 +1979,16 @@ export default function ForumStyleControls({
 
             {!draftHeaderSnakeEnabled && !draftPortalFxEnabled ? (
               <p className="errl-studio-note" style={{ margin: '2px 0 4px' }}>
-                Turn on Bubble Snake Orbit or Forum backdrop &amp; bubbles above to tune advanced options.
+                Turn on Bubble Snake or Forum backdrop &amp; bubbles above to tune advanced options.
               </p>
             ) : null}
 
-            {/* ACCORDION 1: Bubble Snake Orbit (hidden when off) */}
+            {/* ACCORDION 1: Bubble Snake (hidden when off) */}
             {draftHeaderSnakeEnabled ? (
-            <StudioAccordion summary="Bubble Snake Orbit" badge={snakeStatusBadge}>
+            <StudioAccordion summary="Bubble Snake" badge={snakeStatusBadge}>
               <div className="errl-studio-stack">
                 <div className="errl-studio-field">
-                  <span>Orbit on</span>
+                  <span>Show on</span>
                   <div className="errl-bfx-targets" role="group" aria-label="Bubble Snake targets">
                     {visibleSnakeTargets.map((item) => {
                       const checked = Boolean(activeSnakeTargets[item.key] ?? DEFAULT_SNAKE_TARGETS[item.key]);
@@ -1998,9 +2010,9 @@ export default function ForumStyleControls({
                 </div>
                 <div className="errl-studio-bar">
                   <div className="errl-studio-field" style={{ flex: 1 }}>
-                    <span>Orbit head</span>
+                    <span>Snake head</span>
                     <ErrlSelect
-                      ariaLabel="Orbit head"
+                      ariaLabel="Snake head"
                       value={draftBorderFxOpts.snakeHead || 'auto'}
                       options={[
                         { value: 'auto', label: 'Auto (Avatar / Errl) — Default' },

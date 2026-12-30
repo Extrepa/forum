@@ -26,6 +26,12 @@ API route groups live under `src/app/api/`: `account`, `admin`, `auth`, `claim`,
 
 ## Recent updates (December 2026)
 
+### `fix/header-perimeter-snake-growth-gpu-hints-12-29` (Dec 29 — merged & deployed)
+
+- **Desktop 4-sided header vs. mobile bottom-only header:** Updated `audioWaveBorder.js` and `ForumBorderFxHost.js` so `header.site-header` wraps all 4 rounded sides on desktop (`> 640px`) and dynamically switches on resize to bottom-only on mobile (`<= 640px`), with `.errl-snake-target--header-closed` (`inset: -16px`) for full-perimeter breathing room.
+- **Bubble Snake layered over Audio Wave:** Lowered Audio Wave SVGs to `z-index: 22` / `24` and raised `.errl-header-snake-layer` / `.errl-snake-target--*` to `z-index: 30` so Bubble Snake always paints above the live wave.
+- **Time-based growth modes, cleaner naming & `GPU heavy` hints:** Added **`Every Sec`** (`perSecond`, 1/60 step every second) and **`Every Min`** (`perMinute`, 1/60 step every minute) alongside `Manual`, `24h Clock`, and `60s Cycle`, synced cross-site via `sk.gm` in `errl_bfx_v1`. Renamed `"Bubble Snake Orbit"` → **`Bubble Snake`**, `"Orbit on"` → **`Show on`**, and `"Orbit head"` → **`Snake head`**. Added warm-amber `.errl-gpu-hint` (`GPU heavy`) micro-badges beside `Customize Audio Wave`, `CRT backdrop overlay`, `Animate static`, `Forum backdrop & bubbles`, and `Bubble Snake`.
+
 ### `fix/inline-style-open-path-fx-12-29` (Dec 29 — merged & deployed)
 
 - **Fused inline Basic tray, faded bottom-left Style FAB & non-modal drawer auto-preview:** Clicking `Style` in the Browse drawer footer now opens a seamlessly fused inline Basic folder-tab tray (`#mobile-nav-inline-style` connected flush to the `▾ Style` tab with aligned footer heights, `0.84` frosted drawer opacity, 28px scroll-fade mask, `#06101e` surface, and zero divider gap), featuring an icon-only cyan pop-out SVG button (`padding: 0; min-width/min-height: 24px` + explicit `12×12` SVG sizing) beside `▾`, full-width gliding cyan/magenta `Basic | Advanced` switcher, auto-collapse/restore of open drawer folds above it, and right-aligned `Explore Errl Phone ↗ | Reset` (no stretched pill) with red hover and 2-click `Confirm?` guard (4s auto-cancel / blur disarm). Added a subtle faded bottom-left `.errl-floating-style-fab` when Browse and `<StylePopout />` are closed. Checking **`Drawer`** or **`Divider`** targets auto-opens the Browse drawer non-modally (`drawer.show()`, `.is-preview-open`) behind the pop-out.
