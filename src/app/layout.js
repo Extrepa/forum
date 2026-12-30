@@ -101,6 +101,7 @@ export default async function RootLayout({ children }) {
     <html lang="en">
       <body>
         <UiPrefsProvider 
+          initialIsSignedIn={isSignedIn}
           initialLoreEnabled={useLore}
           initialColorMode={user?.ui_color_mode ?? 0}
           initialBorderColor={user?.ui_border_color ?? null}

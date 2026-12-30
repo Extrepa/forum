@@ -21,8 +21,9 @@ import {
   FORUM_BORDER_FX_KEY,
 } from './ForumBorderFxHost';
 import { STYLE_PREVIEW_EVENT, clearStylePreview, getStylePreview } from '../lib/stylePreviewBus';
-import ForumStyleControls, { BORDER_FX_LABELS } from './ForumStyleControls';
+import { BORDER_FX_LABELS } from './ForumStyleControls';
 import ForumBrowsePulse from './ForumBrowsePulse';
+import StylePopout from './StylePopout';
 import { OPEN_CHANGELOG_EVENT } from './ChangelogModal';
 import { OPEN_SPOT_A_BUG_EVENT } from './SpotABugTool';
 
@@ -405,7 +406,6 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
     setMobileMenuOpen(false);
     setMobileSearchOpen(false);
     setMobileStudioOpen(false);
-    setMobileStyleOpen(false);
   }, []);
 
   const openMobileDrawer = useCallback(async () => {
@@ -1640,70 +1640,27 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                     </a>
                   </section>
                 ) : null}
-
-                {(isSignedIn && mobileMenuOpen && mobileStyleOpen) ? (
-                  <div
-                    id="mobile-nav-style-panel"
-                    ref={mobileStylePanelRef}
-                    className="mobile-nav-style__body errl-settings-compact errl-settings-compact--drawer"
-                  >
-                    <ForumStyleControls
-                      user={user}
-                      mode="quick"
-                      onDirtyChange={handleQuickDirtyChange}
-                    />
-                    <div className="mobile-nav-style__links">
-                      <Link
-                        href="/account?tab=ui"
-                        prefetch={false}
-                        className="mobile-nav-style__lab-link"
-                        onClick={() => closeMobileDrawer()}
-                      >
-                        All Theme Settings ↗
-                      </Link>
-                      <a
-                        href="https://errl.wtf/fx/hue-examples.html"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mobile-nav-style__lab-link mobile-nav-style__lab-link--ghost"
-                      >
-                        Theme Lab ↗
-                      </a>
-                    </div>
-                  </div>
-                ) : null}
               </div>
 
               <div className="mobile-nav-drawer__foot">
                 <div className="mobile-nav-foot-bar">
                   <div className="mobile-nav-foot-bar__row">
-                    {isSignedIn ? (
-                      <button
-                        type="button"
-                        className={`mobile-nav-style__summary${mobileStyleOpen ? ' is-open' : ''}`}
-                        aria-expanded={mobileStyleOpen ? 'true' : 'false'}
-                        aria-controls="mobile-nav-style-panel"
-                        title={`Style · ${styleSummaryLabel}`}
-                        onClick={() => {
-                          setMobileStyleOpen((prev) => {
-                            const next = !prev;
-                            if (next) {
-                              window.requestAnimationFrame(() => {
-                                mobileStylePanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-                              });
-                            }
-                            return next;
-                          });
-                        }}
-                      >
-                        Style
-                        {(quickStyleDirty || drawerBorderFx !== 'off') ? (
-                          <span className="mobile-nav-style__dot" aria-hidden="true" />
-                        ) : null}
-                      </button>
-                    ) : (
-                      <span className="mobile-nav-guest-foot-note">Browse public rooms or sign in</span>
-                    )}
+                    <button
+                      type="button"
+                      className={`mobile-nav-style__summary${mobileStyleOpen ? ' is-open' : ''}`}
+                      aria-expanded={mobileStyleOpen ? 'true' : 'false'}
+                      aria-controls="forum-style-popout"
+                      title={`Style · ${styleSummaryLabel}`}
+                      onClick={() => {
+                        closeMobileDrawer();
+                        setMobileStyleOpen(true);
+                      }}
+                    >
+                      Style
+                      {(quickStyleDirty || drawerBorderFx !== 'off') ? (
+                        <span className="mobile-nav-style__dot" aria-hidden="true" />
+                      ) : null}
+                    </button>
                     <div className="mobile-nav-foot-bar__actions">
                       <button
                         type="button"
@@ -1746,6 +1703,13 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
             </nav>
           </div>
         </dialog>
+
+      <StylePopout
+        isOpen={mobileStyleOpen}
+        onClose={() => setMobileStyleOpen(false)}
+        user={user}
+        onDirtyChange={handleQuickDirtyChange}
+      />
     </>
   );
 }

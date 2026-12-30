@@ -6,6 +6,7 @@ import { getUsernameColorHex } from '../lib/usernameColor';
 
 const AVATAR_FRAME_KEY = 'errl_avatar_frame_mode_v1';
 const AVATAR_FRAME_COLOR_KEY = 'errl_avatar_frame_color_v1';
+const GUEST_UI_PREFS_KEY = 'errl_guest_ui_prefs_v1';
 const VALID_AVATAR_FRAMES = new Set(['ring', 'glow', 'minimal']);
 
 function normalizeAvatarFrameColor(val) {
@@ -32,6 +33,7 @@ const UiPrefsContext = createContext({
 });
 
 export function UiPrefsProvider({ 
+  initialIsSignedIn = false,
   initialLoreEnabled = false, 
   initialColorMode = 0,
   initialBorderColor = null,
@@ -58,8 +60,26 @@ export function UiPrefsProvider({
       if (savedColor) {
         setAvatarFrameColorState(savedColor);
       }
+      if (!initialIsSignedIn) {
+        const guestRaw = window.localStorage.getItem(GUEST_UI_PREFS_KEY);
+        if (guestRaw) {
+          const guest = JSON.parse(guestRaw);
+          if (guest && typeof guest === 'object') {
+            const gMode = Number(guest.colorMode);
+            if (Number.isInteger(gMode) && gMode >= 0 && gMode <= 2) {
+              setUiColorMode(gMode);
+            }
+            if (typeof guest.borderColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(guest.borderColor.trim())) {
+              setUiBorderColor(guest.borderColor.trim());
+            }
+            if (typeof guest.invertColors === 'boolean') {
+              setUiInvertColors(guest.invertColors);
+            }
+          }
+        }
+      }
     } catch (_) {}
-  }, []);
+  }, [initialIsSignedIn]);
 
   useEffect(() => {
     const syncPreview = () => {
