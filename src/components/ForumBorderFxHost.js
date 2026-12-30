@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { STYLE_PREVIEW_EVENT, getStylePreview } from '../lib/stylePreviewBus';
-import { createAudioWaveController } from '../lib/audioWaveBorder';
+import { createAudioWaveController, getWaveY } from '../lib/audioWaveBorder';
 
 export const FORUM_BORDER_FX_KEY = 'errl_forum_border_fx';
 export const FORUM_HEADER_SNAKE_KEY = 'errl_forum_header_snake';
@@ -41,6 +41,9 @@ export const DEFAULT_SNAKE_TARGETS = {
 };
 
 const VALID_GROWTH_MODES = new Set(['manual', 'timeOfDay', 'hyper60s']);
+export const VALID_SNAKE_POSITIONS = new Set(['rail', 'inside', 'outside']);
+const SNAKE_POS_COOKIE_MAP = { rail: 'r', inside: 'i', outside: 'o' };
+const SNAKE_POS_FROM_COOKIE = { r: 'rail', i: 'inside', o: 'outside' };
 const MAX_TRAIL_CIRCLES_PER_HEAD = 30;
 const MAX_TRAIL_CIRCLES_MOBILE = 18;
 const HUE_FILLS = Array.from({ length: 360 }, (_, h) => `hsl(${h}, 96%, 60%)`);
@@ -89,6 +92,25 @@ function buildJumperStops(paletteKey, mirror = false, repeating = false) {
     .join(', ');
 }
 
+export const VALID_STATIC_STYLES = new Set(['mono', 'rainbow', 'neon', 'heat', 'cyan', 'magenta', 'color']);
+const STATIC_PALETTES = {
+  rainbow: ['#34e1ff', '#ff34f5', '#f5ffb7', '#00f5a0', '#ff0080', '#ffb800'],
+  neon: ['#34e1ff', '#a855f7', '#ec4899'],
+  heat: ['#f97316', '#ef4444', '#fbbf24'],
+  cyan: ['#34e1ff'],
+  magenta: ['#ff34f5'],
+};
+
+function parseHexRgb(hex) {
+  const clean = (hex || '#34e1ff').replace('#', '');
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return [52, 225, 255];
+  return [
+    parseInt(clean.slice(0, 2), 16),
+    parseInt(clean.slice(2, 4), 16),
+    parseInt(clean.slice(4, 6), 16),
+  ];
+}
+
 // Minimal, low-intensity defaults
 export const DEFAULT_BORDER_FX_OPTS = {
   // Diffraction
@@ -111,13 +133,14 @@ export const DEFAULT_BORDER_FX_OPTS = {
   jumpIntervalSec: 6.0,
   // Static Noise (lightweight cached canvas grain tile — Safari-safe, zero feTurbulence)
   staticTarget: 'border', // legacy fallback
-  staticCrt: true,
+  staticCrt: false,
   staticFreq: 0.45,
   staticWidth: 2,
   staticBrightness: 1.0,
   staticColor: '#34e1ff',
+  staticStyle: 'mono',
   staticMono: true,
-  staticAnimated: true,
+  staticAnimated: false,
   staticAnimSpeed: 30,
   // CSS Neon Snake
   cssSnakeWidth: 1.5,
@@ -142,6 +165,8 @@ export const DEFAULT_BORDER_FX_OPTS = {
   snakeCount: 25, // 0..100% fill when snakeGrowthMode === 'manual' (0 = solo head)
   snakeSpeed: 0.22,
   snakeRailWidth: 1,
+  snakePosition: 'rail',
+  snakeRideWave: true,
   snakeAutoGrow: false,
   snakeHyperCycle: false,
   snakePaused: false,
@@ -238,11 +263,12 @@ export function writeBorderFxCookie(mode, opts, headerSnakeEnabled = undefined) 
         cp: opts?.audioPulseCorners === false ? 0 : 1,
       },
       st: {
-        crt: opts?.staticCrt === false ? 0 : 1,
-        an: opts?.staticAnimated === false ? 0 : 1,
+        crt: opts?.staticCrt ? 1 : 0,
+        an: opts?.staticAnimated ? 1 : 0,
         sp: Math.round(Number(opts?.staticAnimSpeed ?? 30)),
         w: Math.round(Number(opts?.staticWidth ?? 2)),
-        m: opts?.staticMono === false ? 0 : 1,
+        ss: VALID_STATIC_STYLES.has(opts?.staticStyle) ? opts.staticStyle : (opts?.staticMono === false ? 'color' : 'mono'),
+        m: (opts?.staticStyle ? opts.staticStyle === 'mono' : opts?.staticMono !== false) ? 1 : 0,
         c: opts?.staticColor || '#34e1ff',
       },
       sk: {
@@ -250,6 +276,8 @@ export function writeBorderFxCookie(mode, opts, headerSnakeEnabled = undefined) 
         hd: opts?.snakeHead || 'auto',
         sp: Math.round(Number(opts?.snakeSpeed ?? 0.2) * 100) / 100,
         rw: Math.round(Number(opts?.snakeRailWidth ?? 1)),
+        pos: SNAKE_POS_COOKIE_MAP[opts?.snakePosition] || 'r',
+        wv: opts?.snakeRideWave === false ? 0 : 1,
         t: {
           h: st.header ? 1 : 0,
           c: st.cards ? 1 : 0,
@@ -307,17 +335,20 @@ export function readBorderFxOpts() {
           if (ck.aw.cp !== undefined) merged.audioPulseCorners = ck.aw.cp !== 0;
         }
         if (ck.st && typeof ck.st === 'object') {
-          if (ck.st.crt !== undefined) merged.staticCrt = ck.st.crt !== 0;
-          if (ck.st.an !== undefined) merged.staticAnimated = ck.st.an !== 0;
+          if (ck.st.crt !== undefined) merged.staticCrt = ck.st.crt === 1;
+          if (ck.st.an !== undefined) merged.staticAnimated = ck.st.an === 1;
           if (Number.isFinite(Number(ck.st.sp))) merged.staticAnimSpeed = Number(ck.st.sp);
           if (Number.isFinite(Number(ck.st.w))) merged.staticWidth = Number(ck.st.w);
-          if (ck.st.m !== undefined) merged.staticMono = ck.st.m !== 0;
+          merged.staticStyle = VALID_STATIC_STYLES.has(ck.st.ss) ? ck.st.ss : (ck.st.m === 0 ? 'color' : 'mono');
+          merged.staticMono = merged.staticStyle === 'mono';
           if (ck.st.c) merged.staticColor = ck.st.c;
         }
         if (ck.sk && typeof ck.sk === 'object') {
           if (ck.sk.hd) merged.snakeHead = ck.sk.hd;
           if (Number.isFinite(Number(ck.sk.sp))) merged.snakeSpeed = Number(ck.sk.sp);
           if (Number.isFinite(Number(ck.sk.rw))) merged.snakeRailWidth = Number(ck.sk.rw);
+          if (ck.sk.pos) merged.snakePosition = SNAKE_POS_FROM_COOKIE[ck.sk.pos] || 'rail';
+          if (ck.sk.wv !== undefined) merged.snakeRideWave = ck.sk.wv !== 0;
         }
         return merged;
       }
@@ -341,6 +372,12 @@ export function readBorderFxOpts() {
       targets: normalizeBorderFxTargets(parsed.targets, parsed.staticTarget),
       snakeTargets: normalizeSnakeTargets(parsed.snakeTargets),
     };
+    if (!parsed.staticStyle) {
+      merged.staticStyle = parsed.staticMono === false ? 'color' : 'mono';
+    } else if (!VALID_STATIC_STYLES.has(parsed.staticStyle)) {
+      merged.staticStyle = 'mono';
+    }
+    merged.staticMono = merged.staticStyle === 'mono';
     if (!parsed.snakeGrowthMode) {
       if (parsed.snakeHyperCycle) {
         merged.snakeGrowthMode = 'hyper60s';
@@ -350,6 +387,9 @@ export function readBorderFxOpts() {
     }
     if (!VALID_GROWTH_MODES.has(merged.snakeGrowthMode)) {
       merged.snakeGrowthMode = 'manual';
+    }
+    if (!VALID_SNAKE_POSITIONS.has(merged.snakePosition)) {
+      merged.snakePosition = 'rail';
     }
     return merged;
   } catch {
@@ -407,9 +447,10 @@ function prefersReducedMotion() {
   );
 }
 
-function makeNoiseTileDataUrl(roughness = 0.45, mono = true, tintHex = '#34e1ff') {
+function makeNoiseTileDataUrl(roughness = 0.45, style = 'mono', tintHex = '#34e1ff') {
   if (typeof document === 'undefined') return '';
-  const key = `${Number(roughness).toFixed(2)}|${mono ? 1 : 0}|${tintHex || '#34e1ff'}`;
+  const effStyle = VALID_STATIC_STYLES.has(style) ? style : 'mono';
+  const key = `${Number(roughness).toFixed(2)}|${effStyle}|${effStyle === 'color' ? tintHex || '#34e1ff' : ''}`;
   const cached = noiseTileCache.get(key);
   if (cached) return cached;
 
@@ -423,11 +464,8 @@ function makeNoiseTileDataUrl(roughness = 0.45, mono = true, tintHex = '#34e1ff'
   const img = ctx.createImageData(size, size);
   const data = img.data;
   const density = Math.max(0.15, Math.min(0.95, Number(roughness) || 0.45));
-
-  const hex = (tintHex || '#34e1ff').replace('#', '');
-  const tr = parseInt(hex.slice(0, 2), 16) || 52;
-  const tg = parseInt(hex.slice(2, 4), 16) || 225;
-  const tb = parseInt(hex.slice(4, 6), 16) || 255;
+  const pal = STATIC_PALETTES[effStyle] ? STATIC_PALETTES[effStyle].map(parseHexRgb) : null;
+  const customRgb = parseHexRgb(tintHex);
 
   for (let i = 0; i < data.length; i += 4) {
     const r = Math.random();
@@ -436,17 +474,18 @@ function makeNoiseTileDataUrl(roughness = 0.45, mono = true, tintHex = '#34e1ff'
       data[i + 1] = 16;
       data[i + 2] = 22;
       data[i + 3] = 80;
-    } else if (mono) {
+    } else if (effStyle === 'mono') {
       const v = Math.floor(135 + Math.random() * 120);
       data[i] = v;
       data[i + 1] = v;
       data[i + 2] = v;
       data[i + 3] = 230;
     } else {
-      const k = 0.55 + Math.random() * 0.45;
-      data[i] = Math.min(255, Math.floor(tr * k + Math.random() * 45));
-      data[i + 1] = Math.min(255, Math.floor(tg * k + Math.random() * 45));
-      data[i + 2] = Math.min(255, Math.floor(tb * k + Math.random() * 45));
+      const [tr, tg, tb] = pal ? pal[Math.floor(Math.random() * pal.length)] : customRgb;
+      const k = 0.58 + Math.random() * 0.42;
+      data[i] = Math.min(255, Math.floor(tr * k + Math.random() * 36));
+      data[i + 1] = Math.min(255, Math.floor(tg * k + Math.random() * 36));
+      data[i + 2] = Math.min(255, Math.floor(tb * k + Math.random() * 36));
       data[i + 3] = 230;
     }
   }
@@ -460,13 +499,31 @@ function makeNoiseTileDataUrl(roughness = 0.45, mono = true, tintHex = '#34e1ff'
   return url;
 }
 
-function getRoundedRectMetrics(w, h, r) {
+function getRoundedRectMetrics(w, h, r, shapeMode = 'closed') {
   const effR = Math.max(0, Math.min(r, w / 2, h / 2));
+  if (shapeMode === 'bottom') {
+    const len = Math.max(20, w - 4);
+    return { w, h, r: 0, straightH: len, straightV: 0, arc: 0, total: len, shapeMode: 'bottom', closed: false };
+  }
+  if (shapeMode === 'drawer-3side') {
+    const straightH = Math.max(0, w - effR);
+    const straightV = Math.max(0, h - effR * 2);
+    const arc = (Math.PI * effR) / 2;
+    const total = straightH * 2 + straightV + arc * 2;
+    return { w, h, r: effR, straightH, straightV, arc, total, shapeMode: 'drawer-3side', closed: false };
+  }
   const straightH = Math.max(0, w - effR * 2);
   const straightV = Math.max(0, h - effR * 2);
   const arc = (Math.PI * effR) / 2;
   const total = straightH * 2 + straightV * 2 + arc * 4;
-  return { w, h, r: effR, straightH, straightV, arc, total };
+  return { w, h, r: effR, straightH, straightV, arc, total, shapeMode: 'closed', closed: true };
+}
+
+function pingPongDist(d, total) {
+  if (total <= 0) return 0;
+  const span = total * 2;
+  const mod = ((d % span) + span) % span;
+  return mod <= total ? mod : span - mod;
 }
 
 /**
@@ -760,10 +817,11 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
     }
 
     if (mode === 'static') {
-      const dataUrl = makeNoiseTileDataUrl(opts.staticFreq, opts.staticMono, opts.staticColor);
+      const stStyle = VALID_STATIC_STYLES.has(opts.staticStyle) ? opts.staticStyle : (opts.staticMono === false ? 'color' : 'mono');
+      const dataUrl = makeNoiseTileDataUrl(opts.staticFreq, stStyle, opts.staticColor);
       const animSpeed = Number(opts.staticAnimSpeed ?? 30);
       const dur = Math.max(0.14, 0.56 - (animSpeed / 100) * 0.40);
-      root.setAttribute('data-border-fx-crt', opts.staticCrt !== false ? '1' : '0');
+      root.setAttribute('data-border-fx-crt', opts.staticCrt ? '1' : '0');
       root.setAttribute('data-border-fx-anim', opts.staticAnimated ? '1' : '0');
       root.style.setProperty('--border-fx-width', `${opts.staticWidth || 2}px`);
       root.style.setProperty('--border-fx-dur', `${dur.toFixed(2)}s`);
@@ -947,26 +1005,26 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
       const specs = [];
       if (st.header) {
         const header = document.querySelector('header.site-header');
-        if (header) specs.push({ el: header, kind: 'header', inset: 11, pad: 0 });
+        if (header) specs.push({ el: header, kind: 'header', shapeMode: 'bottom', inset: 0, pad: 0, padBottom: 16 });
       }
       if (st.drawer) {
         const sheet = document.querySelector('dialog.mobile-nav-drawer[open] .mobile-nav-drawer__sheet');
-        if (sheet) specs.push({ el: sheet, kind: 'drawer', inset: 10, pad: 0 });
+        if (sheet) specs.push({ el: sheet, kind: 'drawer', shapeMode: 'drawer-3side', inset: 3, pad: 0, padRight: 16, padBottom: 0 });
       }
       if (st.cards) {
         const primaryCard = Array.from(document.querySelectorAll('main .card')).find(
           (el) => el.clientWidth > 120 && el.clientHeight > 40 && !el.parentElement?.closest('.card')
         );
-        if (primaryCard) specs.push({ el: primaryCard, kind: 'cards', inset: 0, pad: CANVAS_PAD });
+        if (primaryCard) specs.push({ el: primaryCard, kind: 'cards', shapeMode: 'closed', inset: 0, pad: CANVAS_PAD, padBottom: CANVAS_PAD });
       }
       if (st.background) {
         const bgFrame = document.querySelector('.errl-bg-border-frame');
-        if (bgFrame) specs.push({ el: bgFrame, kind: 'background', inset: 6, pad: 0 });
+        if (bgFrame) specs.push({ el: bgFrame, kind: 'background', shapeMode: 'closed', inset: 6, pad: 0, padBottom: 0 });
       }
       if (st.boombox) {
         const dock = document.querySelector('.errl-boombox__dock');
         if (dock && dock.clientWidth > 40 && dock.clientHeight > 24) {
-          specs.push({ el: dock, kind: 'boombox', inset: 0, pad: CANVAS_PAD });
+          specs.push({ el: dock, kind: 'boombox', shapeMode: 'closed', inset: 0, pad: CANVAS_PAD, padBottom: CANVAS_PAD });
         }
       }
       return specs;
@@ -998,8 +1056,8 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
 
     const syncEntryRail = (entry) => {
       const railW = Math.max(0, Number(snakeOptsRef.current.snakeRailWidth ?? 1));
-      // Never draw a floating inset rail on the outer viewport target
-      if (entry.kind === 'background' || railW <= 0) {
+      // Hide DOM 4-sided rail on open paths (drawn directly on canvas) & viewport target
+      if (entry.shapeMode !== 'closed' || entry.kind === 'background' || railW <= 0) {
         entry.railEl.style.display = 'none';
       } else {
         entry.railEl.style.display = 'block';
@@ -1008,6 +1066,30 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
         const railOffset = entry.pad + entry.inset;
         entry.railEl.style.inset = `${railOffset}px`;
       }
+    };
+
+    const sampleWithNormal = (m, dist, out) => {
+      out.nx = 0; out.ny = -1; out.c = false;
+      const { w, h, r, straightH, straightV, arc, shapeMode } = m;
+      if (shapeMode === 'bottom') {
+        const s = Math.max(0, Math.min(m.total, dist));
+        out.x = 2 + s; out.y = h - 1; out.nx = 0; out.ny = 1; return out;
+      }
+      if (shapeMode === 'drawer-3side') {
+        let s = Math.max(0, Math.min(m.total, dist));
+        if (s <= straightH) { out.x = s; out.y = 0; out.nx = 0; out.ny = -1; return out; } s -= straightH;
+        if (s <= arc) { const a = -Math.PI / 2 + s / Math.max(1, r); out.x = w - r + Math.cos(a) * r; out.y = r + Math.sin(a) * r; out.nx = Math.cos(a); out.ny = Math.sin(a); out.c = true; return out; } s -= arc;
+        if (s <= straightV) { out.x = w; out.y = r + s; out.nx = 1; out.ny = 0; return out; } s -= straightV;
+        if (s <= arc) { const a = s / Math.max(1, r); out.x = w - r + Math.cos(a) * r; out.y = h - r + Math.sin(a) * r; out.nx = Math.cos(a); out.ny = Math.sin(a); out.c = true; return out; } s -= arc;
+        out.x = w - r - s; out.y = h; out.nx = 0; out.ny = 1; return out;
+      }
+      sampleRoundedRect(m, dist, out);
+      if (out.y <= 0.5) { out.nx = 0; out.ny = -1; }
+      else if (out.y >= h - 0.5) { out.nx = 0; out.ny = 1; }
+      else if (out.x <= 0.5) { out.nx = -1; out.ny = 0; }
+      else if (out.x >= w - 0.5) { out.nx = 1; out.ny = 0; }
+      else { out.c = true; }
+      return out;
     };
 
     const renderEntry = (entry) => {
@@ -1019,24 +1101,65 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
       const spacing = targetLenPx <= 0.5 ? 3.2 : Math.max(3.2, targetLenPx / maxTrailCircles);
       const count = targetLenPx <= 0.5 ? 0 : Math.min(maxTrailCircles, Math.max(1, Math.round(targetLenPx / spacing)));
 
-      const { ctx, canvasW, canvasH, metrics, heads, trailCount, inset, pad } = entry;
-      const band = (pad + inset) * 2 + 16;
-      if (canvasH <= band * 2 || canvasW <= band * 2) {
-        ctx.clearRect(0, 0, canvasW, canvasH);
-      } else {
-        ctx.clearRect(0, 0, canvasW, band);
-        ctx.clearRect(0, canvasH - band, canvasW, band);
-        ctx.clearRect(0, band, band, canvasH - band * 2);
-        ctx.clearRect(canvasW - band, band, band, canvasH - band * 2);
-      }
+      const { ctx, canvasW, canvasH, metrics, heads, trailCount, inset, pad, kind } = entry;
+      const curOpts = snakeOptsRef.current;
+      const awLive = typeof window !== 'undefined' ? window.__errlAudioWaveLive : null;
+      const targetMap = normalizeBorderFxTargets(curOpts.targets, curOpts.staticTarget);
+      const targetAwOn = Boolean(
+        curOpts.snakeRideWave !== false &&
+        document.documentElement.getAttribute('data-border-fx') === 'audio' &&
+        awLive?.active &&
+        ((kind === 'header' && targetMap.header) ||
+         (kind === 'drawer' && targetMap.drawer) ||
+         (kind === 'background' && targetMap.background) ||
+         (kind === 'boombox' && targetMap.boombox))
+      );
+      const cycles = targetAwOn ? Math.max(1, Math.round((pathLen * awLive.freq) / (2 * Math.PI))) : 1;
+      const adjAwFreq = targetAwOn ? (cycles * 2 * Math.PI) / Math.max(1, pathLen) : 0;
+
+      ctx.clearRect(0, 0, canvasW, canvasH);
 
       const headLead = heads.length > 0 ? 4.5 : 0;
       const emitRel = totalDist - headLead;
       const headSlot = Math.floor(emitRel / spacing);
       const startR = Math.min(11.0, Math.max(7.6, spacing * 0.6));
       const endR = Math.max(2.0, Math.min(4.4, spacing * 0.52));
-      const ox = pad + inset;
+      const ox = metrics.shapeMode === 'drawer-3side' ? pad : pad + inset;
       const oy = pad + inset;
+
+      const snakePos = VALID_SNAKE_POSITIONS.has(curOpts.snakePosition) ? curOpts.snakePosition : 'rail';
+      const basePosOff = snakePos === 'inside' ? -8 : snakePos === 'outside' ? 8 : 0;
+      const resolvePt = (rawDist) => {
+        const sDist = metrics.closed ? (((rawDist % pathLen) + pathLen) % pathLen) : pingPongDist(rawDist, pathLen);
+        sampleWithNormal(metrics, sDist, pt);
+        const effPosOff = kind === 'background' && snakePos === 'outside' ? 0 : basePosOff;
+        let x = ox + pt.x + pt.nx * effPosOff;
+        let y = oy + pt.y + pt.ny * effPosOff;
+        if (targetAwOn) {
+          const localAmp = !awLive.pulseCorners && pt.c ? 0 : awLive.amp;
+          const waveOff = getWaveY(awLive.shape || 'sine', sDist * adjAwFreq + awLive.time, localAmp);
+          x += pt.nx * waveOff;
+          y += pt.ny * waveOff;
+        }
+        return [x, y];
+      };
+
+      // Draw optional rail directly on canvas for open paths
+      if (!metrics.closed && Number(curOpts.snakeRailWidth ?? 1) > 0 && !targetAwOn) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(139, 92, 246, 0.45)';
+        ctx.lineWidth = Number(curOpts.snakeRailWidth || 1);
+        ctx.beginPath();
+        const railSteps = Math.max(16, Math.round(pathLen / 16));
+        for (let si = 0; si <= railSteps; si += 1) {
+          const d = (si / railSteps) * pathLen;
+          sampleWithNormal(metrics, d, pt);
+          if (si === 0) ctx.moveTo(ox + pt.x, oy + pt.y);
+          else ctx.lineTo(ox + pt.x, oy + pt.y);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
 
       if (count > 0 && emitRel >= 0) {
         for (let headIdx = 0; headIdx < trailCount; headIdx += 1) {
@@ -1058,12 +1181,12 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
             const opacity = Math.max(0, (0.95 - age * 0.67) * emerge * tailFade);
             if (r <= 0.15 || opacity <= 0.01) continue;
 
-            sampleRoundedRect(metrics, startOffset + dotRel, pt);
+            const [px, py] = resolvePt(startOffset + dotRel);
             const hue = (((slot * 4.5) + headIdx * 180) % 360 + 360) % 360;
             ctx.globalAlpha = opacity;
             ctx.fillStyle = HUE_FILLS[Math.floor(hue) % 360];
             ctx.beginPath();
-            ctx.arc(ox + pt.x, oy + pt.y, r, 0, Math.PI * 2);
+            ctx.arc(px, py, r, 0, Math.PI * 2);
             ctx.fill();
           }
         }
@@ -1072,8 +1195,8 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
       ctx.globalAlpha = 1;
       for (let h = 0; h < heads.length; h += 1) {
         const head = heads[h];
-        sampleRoundedRect(metrics, head.offsetFrac * pathLen + totalDist, pt);
-        head.el.style.transform = `translate3d(${(ox + pt.x).toFixed(1)}px, ${(oy + pt.y).toFixed(1)}px, 0)`;
+        const [px, py] = resolvePt(head.offsetFrac * pathLen + totalDist);
+        head.el.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0)`;
       }
     };
 
@@ -1081,19 +1204,21 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
       const fullW = entry.el.clientWidth;
       const fullH = entry.el.clientHeight;
       if (fullW < 40 || fullH < 20) return;
-      const innerW = Math.max(24, fullW - entry.inset * 2);
-      const innerH = Math.max(16, fullH - entry.inset * 2);
+      const innerW = entry.shapeMode === 'drawer-3side' ? Math.max(24, fullW - entry.inset) : Math.max(24, fullW - entry.inset * 2);
+      const innerH = entry.shapeMode === 'bottom' ? fullH : Math.max(16, fullH - entry.inset * 2);
       const rawRadius = entry.kind === 'background'
         ? 6
-        : Math.max(0, (parseFloat(window.getComputedStyle(entry.el).borderTopLeftRadius) || 18) - (entry.pad === 0 ? entry.inset * 0.5 : 0));
-      entry.canvasW = fullW + entry.pad * 2;
-      entry.canvasH = fullH + entry.pad * 2;
+        : entry.shapeMode === 'bottom'
+          ? 0
+          : Math.max(0, (parseFloat(window.getComputedStyle(entry.el).borderTopLeftRadius) || 18) - (entry.pad === 0 ? entry.inset * 0.5 : 0));
+      entry.canvasW = fullW + entry.pad + (entry.padRight ?? entry.pad);
+      entry.canvasH = fullH + entry.pad + (entry.padBottom ?? entry.pad);
       entry.canvas.width = Math.round(entry.canvasW);
       entry.canvas.height = Math.round(entry.canvasH);
       entry.canvas.style.width = `${entry.canvasW}px`;
       entry.canvas.style.height = `${entry.canvasH}px`;
       entry.ctx.setTransform(1, 0, 0, 1, 0, 0);
-      entry.metrics = getRoundedRectMetrics(innerW, innerH, rawRadius);
+      entry.metrics = getRoundedRectMetrics(innerW, innerH, rawRadius, entry.shapeMode);
       syncEntryRail(entry);
     };
 
@@ -1138,8 +1263,11 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
         const entry = {
           el: spec.el,
           kind: spec.kind,
+          shapeMode: spec.shapeMode || 'closed',
           inset: spec.inset,
           pad: spec.pad ?? CANVAS_PAD,
+          padRight: spec.padRight ?? spec.pad ?? CANVAS_PAD,
+          padBottom: spec.padBottom ?? spec.pad ?? CANVAS_PAD,
           layer,
           railEl,
           canvas,
@@ -1148,7 +1276,7 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
           heads: [],
           trailCount: 1,
           resolvedHeadKey: '',
-          metrics: { w: 0, h: 0, r: 18, straightH: 0, straightV: 0, arc: 0, total: 0 },
+          metrics: { w: 0, h: 0, r: 18, straightH: 0, straightV: 0, arc: 0, total: 0, shapeMode: spec.shapeMode || 'closed', closed: (spec.shapeMode || 'closed') === 'closed' },
           canvasW: 0,
           canvasH: 0,
           ro: null,
