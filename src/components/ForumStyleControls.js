@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useUiPrefs } from './UiPrefsProvider';
+import { useBoomboxPrefs } from './BoomboxPrefsProvider';
 import {
   BORDER_FX_EVENT,
   BORDER_FX_MIC_STATUS_EVENT,
@@ -101,7 +102,7 @@ const BORDER_FX_TARGET_ITEMS = [
   { key: 'cards', label: 'Cards' },
   { key: 'drawer', label: 'Drawer' },
   { key: 'divider', label: 'Divider' },
-  { key: 'background', label: 'Background' },
+  { key: 'background', label: 'Screen Edge' },
   { key: 'boombox', label: 'Boombox' },
 ];
 
@@ -109,7 +110,7 @@ const SNAKE_TARGET_ITEMS = [
   { key: 'header', label: 'Header' },
   { key: 'cards', label: 'Cards' },
   { key: 'drawer', label: 'Drawer' },
-  { key: 'background', label: 'Viewport' },
+  { key: 'background', label: 'Screen Edge' },
   { key: 'boombox', label: 'Boombox' },
 ];
 
@@ -250,6 +251,15 @@ export default function ForumStyleControls({
     setUiInvertColors,
     avatarFrameMode,
   } = useUiPrefs();
+  const { boomboxEnabled } = useBoomboxPrefs();
+  const visibleBorderFxTargets = useMemo(
+    () => BORDER_FX_TARGET_ITEMS.filter((item) => item.key !== 'boombox' || boomboxEnabled),
+    [boomboxEnabled],
+  );
+  const visibleSnakeTargets = useMemo(
+    () => SNAKE_TARGET_ITEMS.filter((item) => item.key !== 'boombox' || boomboxEnabled),
+    [boomboxEnabled],
+  );
 
   const [savedSnapshot, setSavedSnapshot] = useState(() =>
     buildSnapshot({
@@ -1290,7 +1300,7 @@ export default function ForumStyleControls({
           <div className="errl-studio-field">
             <span>Apply Border FX to</span>
             <div className="errl-bfx-targets" role="group" aria-label="Border FX targets">
-              {BORDER_FX_TARGET_ITEMS.map((item) => {
+              {visibleBorderFxTargets.map((item) => {
                 const checked = Boolean(activeTargets[item.key] ?? DEFAULT_BORDER_FX_TARGETS[item.key]);
                 return (
                   <label
@@ -1416,18 +1426,21 @@ export default function ForumStyleControls({
 
               {draftBorderFxMode === 'static' ? (
                 <>
-                  <label className="errl-studio-field">
-                    <span>Target</span>
-                    <select
-                      className="errl-studio-select"
-                      value={draftBorderFxOpts.staticTarget || 'border'}
-                      onChange={(e) => patchBorderFxOpts({ staticTarget: e.target.value })}
-                    >
-                      <option value="border">Border only</option>
-                      <option value="header">Header only</option>
-                      <option value="border-crt">Border + Subtle CRT</option>
-                    </select>
-                  </label>
+                  <div className="errl-studio-list">
+                    <StudioToggleRow
+                      id={`${idPrefix}-static-crt`}
+                      label="CRT backdrop overlay"
+                      description="Subtle scanlines & grain across the page"
+                      checked={draftBorderFxOpts.staticCrt !== false}
+                      onChange={(c) => patchBorderFxOpts({ staticCrt: c })}
+                    />
+                    <StudioToggleRow
+                      id={`${idPrefix}-static-anim`}
+                      label="Animate static"
+                      checked={draftBorderFxOpts.staticAnimated !== false}
+                      onChange={(c) => patchBorderFxOpts({ staticAnimated: c })}
+                    />
+                  </div>
                   <div className="errl-studio-slider-grid errl-studio-slider-grid--3">
                     <StudioStepSlider
                       id={`${idPrefix}-static-density`}
@@ -1563,14 +1576,27 @@ export default function ForumStyleControls({
                         value={draftBorderFxOpts.audioStyle || 'rainbow'}
                         options={[
                           { value: 'rainbow', label: 'Rainbow' },
+                          { value: 'neon', label: 'Neon' },
+                          { value: 'heat', label: 'Heat' },
                           { value: 'cyan', label: 'Cyan' },
                           { value: 'magenta', label: 'Magenta' },
-                          { value: 'neon', label: 'Neon Accent' },
+                          { value: 'color', label: 'Custom' },
                         ]}
                         onChange={(val) => patchBorderFxOpts({ audioStyle: val })}
                       />
                     </div>
                   </div>
+                  {draftBorderFxOpts.audioStyle === 'color' ? (
+                    <label className="errl-studio-inline-color">
+                      <span>Wave color</span>
+                      <input
+                        type="color"
+                        className="errl-fx-tune__color"
+                        value={draftBorderFxOpts.audioColor || '#ec4899'}
+                        onChange={(e) => patchBorderFxOpts({ audioColor: e.target.value })}
+                      />
+                    </label>
+                  ) : null}
                   <div className="errl-studio-slider-grid errl-studio-slider-grid--3">
                     <StudioStepSlider
                       id={`${idPrefix}-audio-gain`}
@@ -1665,7 +1691,7 @@ export default function ForumStyleControls({
               <div className="errl-studio-field">
                 <span>Orbit on</span>
                 <div className="errl-bfx-targets" role="group" aria-label="Bubble Snake targets">
-                  {SNAKE_TARGET_ITEMS.map((item) => {
+                  {visibleSnakeTargets.map((item) => {
                     const checked = Boolean(activeSnakeTargets[item.key] ?? DEFAULT_SNAKE_TARGETS[item.key]);
                     return (
                       <label
@@ -1765,7 +1791,6 @@ export default function ForumStyleControls({
         {!isFull && draftPortalFxEnabled ? (
           <StudioAccordion summary="Background & Bubbles" badge={backdropStatusBadge}>
             <div className="errl-studio-stack">
-              {renderBubbleInteractionBlock(`${idPrefix}-q`)}
               <div className="errl-studio-list">
                 <StudioToggleRow
                   id={`${idPrefix}-q-bg-stars`}
@@ -1789,50 +1814,6 @@ export default function ForumStyleControls({
                   onChange={(checked) => patchBackdropFx({ rbEnabled: checked })}
                 />
               </div>
-              <div className="errl-studio-slider-grid">
-                <div className="errl-studio-field">
-                  <span>Form</span>
-                  <ErrlSelect
-                    ariaLabel="Bubble form"
-                    value={bubbleLab.form}
-                    disabled={!draftBackdropFx.rbEnabled}
-                    options={BUBBLE_FORMS.map((f) => ({ value: f.id, label: f.name }))}
-                    onChange={(val) => patchBubbleLab({ form: val, activeForms: [val], mixForms: false })}
-                  />
-                </div>
-                <div className="errl-studio-field">
-                  <span>Fill</span>
-                  <ErrlSelect
-                    ariaLabel="Bubble fill"
-                    value={bubbleLab.fillStyle}
-                    disabled={!draftBackdropFx.rbEnabled}
-                    options={FILL_STYLES.map((f) => ({ value: f.id, label: f.name }))}
-                    onChange={(val) => patchBubbleLab({ fillStyle: val, activeFills: [val], blendFills: false })}
-                  />
-                </div>
-              </div>
-              <div className="errl-studio-slider-grid">
-                <div className="errl-studio-field">
-                  <span>Finish</span>
-                  <ErrlSelect
-                    ariaLabel="Bubble finish"
-                    value={bubbleLab.finish}
-                    disabled={!draftBackdropFx.rbEnabled}
-                    options={BUBBLE_FINISHES.map((fn) => ({ value: fn.id, label: fn.name }))}
-                    onChange={(val) => patchBubbleLab({ finish: val, activeFinishes: [val], mixFinishes: false })}
-                  />
-                </div>
-                <div className="errl-studio-field">
-                  <span>Palette</span>
-                  <ErrlSelect
-                    ariaLabel="Bubble palette"
-                    value={bubbleLab.palette}
-                    disabled={!draftBackdropFx.rbEnabled}
-                    options={PALETTE_IDS.map((pid) => ({ value: pid, label: PALETTES[pid].name }))}
-                    onChange={(val) => patchBubbleLab({ palette: val, activePalettes: [val], mixPalettes: false })}
-                  />
-                </div>
-              </div>
               <div className="errl-studio-field">
                 <span>Backdrop</span>
                 <ErrlSelect
@@ -1842,34 +1823,77 @@ export default function ForumStyleControls({
                   onChange={(val) => patchBubbleLab({ backdrop: val })}
                 />
               </div>
-              <MobileSliderLockGroup label="Bubble sliders" compact={true}>
-                <div className="errl-studio-slider-grid">
-                  <StudioStepSlider
-                    id={`${idPrefix}-q-bg-count`}
-                    label="Count"
-                    min={8}
-                    max={42}
-                    step={1}
-                    value={bubbleLab.count}
-                    disabled={!draftBackdropFx.rbEnabled}
-                    formatValue={(v) => `${Math.round(v)}`}
-                    accentColor={studioAccent}
-                    onChange={(v) => patchBubbleLab({ count: Math.round(v) })}
-                  />
-                  <StudioStepSlider
-                    id={`${idPrefix}-q-bg-speed`}
-                    label="Speed"
-                    min={0.1}
-                    max={2.4}
-                    step={0.05}
-                    value={bubbleLab.riseSpeed}
-                    disabled={!draftBackdropFx.rbEnabled}
-                    formatValue={(v) => `${v.toFixed(2)}×`}
-                    accentColor={studioAccent}
-                    onChange={(v) => patchBubbleLab({ riseSpeed: v })}
-                  />
-                </div>
-              </MobileSliderLockGroup>
+              {draftBackdropFx.rbEnabled ? (
+                <>
+                  {renderBubbleInteractionBlock(`${idPrefix}-q`)}
+                  <div className="errl-studio-slider-grid">
+                    <div className="errl-studio-field">
+                      <span>Form</span>
+                      <ErrlSelect
+                        ariaLabel="Bubble form"
+                        value={bubbleLab.form}
+                        options={BUBBLE_FORMS.map((f) => ({ value: f.id, label: f.name }))}
+                        onChange={(val) => patchBubbleLab({ form: val, activeForms: [val], mixForms: false })}
+                      />
+                    </div>
+                    <div className="errl-studio-field">
+                      <span>Fill</span>
+                      <ErrlSelect
+                        ariaLabel="Bubble fill"
+                        value={bubbleLab.fillStyle}
+                        options={FILL_STYLES.map((f) => ({ value: f.id, label: f.name }))}
+                        onChange={(val) => patchBubbleLab({ fillStyle: val, activeFills: [val], blendFills: false })}
+                      />
+                    </div>
+                  </div>
+                  <div className="errl-studio-slider-grid">
+                    <div className="errl-studio-field">
+                      <span>Finish</span>
+                      <ErrlSelect
+                        ariaLabel="Bubble finish"
+                        value={bubbleLab.finish}
+                        options={BUBBLE_FINISHES.map((fn) => ({ value: fn.id, label: fn.name }))}
+                        onChange={(val) => patchBubbleLab({ finish: val, activeFinishes: [val], mixFinishes: false })}
+                      />
+                    </div>
+                    <div className="errl-studio-field">
+                      <span>Palette</span>
+                      <ErrlSelect
+                        ariaLabel="Bubble palette"
+                        value={bubbleLab.palette}
+                        options={PALETTE_IDS.map((pid) => ({ value: pid, label: PALETTES[pid].name }))}
+                        onChange={(val) => patchBubbleLab({ palette: val, activePalettes: [val], mixPalettes: false })}
+                      />
+                    </div>
+                  </div>
+                  <MobileSliderLockGroup label="Bubble sliders" compact={true}>
+                    <div className="errl-studio-slider-grid">
+                      <StudioStepSlider
+                        id={`${idPrefix}-q-bg-count`}
+                        label="Count"
+                        min={8}
+                        max={42}
+                        step={1}
+                        value={bubbleLab.count}
+                        formatValue={(v) => `${Math.round(v)}`}
+                        accentColor={studioAccent}
+                        onChange={(v) => patchBubbleLab({ count: Math.round(v) })}
+                      />
+                      <StudioStepSlider
+                        id={`${idPrefix}-q-bg-speed`}
+                        label="Speed"
+                        min={0.1}
+                        max={2.4}
+                        step={0.05}
+                        value={bubbleLab.riseSpeed}
+                        formatValue={(v) => `${v.toFixed(2)}×`}
+                        accentColor={studioAccent}
+                        onChange={(v) => patchBubbleLab({ riseSpeed: v })}
+                      />
+                    </div>
+                  </MobileSliderLockGroup>
+                </>
+              ) : null}
             </div>
           </StudioAccordion>
         ) : null}
@@ -1905,7 +1929,7 @@ export default function ForumStyleControls({
                 <div className="errl-studio-field">
                   <span>Orbit on</span>
                   <div className="errl-bfx-targets" role="group" aria-label="Bubble Snake targets">
-                    {SNAKE_TARGET_ITEMS.map((item) => {
+                    {visibleSnakeTargets.map((item) => {
                       const checked = Boolean(activeSnakeTargets[item.key] ?? DEFAULT_SNAKE_TARGETS[item.key]);
                       return (
                         <label
@@ -2015,8 +2039,6 @@ export default function ForumStyleControls({
                   Forum backdrop &amp; bubbles — live preview updates immediately; click Save to keep.
                 </p>
 
-                {renderBubbleInteractionBlock(idPrefix)}
-
                 <div className="errl-studio-list">
                   <StudioToggleRow
                     id={`${idPrefix}-bg-hue-enabled`}
@@ -2047,7 +2069,21 @@ export default function ForumStyleControls({
                   />
                 </div>
 
-                {/* FORMS */}
+                <div className="errl-studio-field">
+                  <span>Backdrop</span>
+                  <ErrlSelect
+                    ariaLabel="Backdrop style"
+                    value={bubbleLab.backdrop}
+                    options={BACKDROPS.map((b) => ({ value: b.id, label: b.name }))}
+                    onChange={(val) => patchBubbleLab({ backdrop: val })}
+                  />
+                </div>
+
+                {draftBackdropFx.rbEnabled ? (
+                  <>
+                    {renderBubbleInteractionBlock(idPrefix)}
+
+                    {/* FORMS */}
                 <div className="errl-blab-section">
                   <div className="errl-blab-head">
                     <span>Form</span>
@@ -2197,26 +2233,14 @@ export default function ForumStyleControls({
                 </div>
 
                 {/* SCENE & MOTION SELECTS */}
-                <div className="errl-blab-select-grid">
-                  <div className="errl-studio-field">
-                    <span>Backdrop</span>
-                    <ErrlSelect
-                      ariaLabel="Backdrop style"
-                      value={bubbleLab.backdrop}
-                      options={BACKDROPS.map((b) => ({ value: b.id, label: b.name }))}
-                      onChange={(val) => patchBubbleLab({ backdrop: val })}
-                    />
-                  </div>
-                  <div className="errl-studio-field">
-                    <span>Blend</span>
-                    <ErrlSelect
-                      ariaLabel="Bubble blend mode"
-                      value={bubbleLab.blendMode}
-                      disabled={!draftBackdropFx.rbEnabled}
-                      options={BLEND_MODES.map((bm) => ({ value: bm.id, label: bm.name }))}
-                      onChange={(val) => patchBubbleLab({ blendMode: val })}
-                    />
-                  </div>
+                <div className="errl-studio-field">
+                  <span>Blend</span>
+                  <ErrlSelect
+                    ariaLabel="Bubble blend mode"
+                    value={bubbleLab.blendMode}
+                    options={BLEND_MODES.map((bm) => ({ value: bm.id, label: bm.name }))}
+                    onChange={(val) => patchBubbleLab({ blendMode: val })}
+                  />
                 </div>
 
                 <StudioAccordion summary="Motion & Size Tuning">
@@ -2339,56 +2363,63 @@ export default function ForumStyleControls({
                   </div>
                   <div className="errl-studio-slider-grid">
                     <StudioStepSlider
-                      id={`${idPrefix}-bl-attract-strength`}
-                      label="Attract strength"
-                      min={0}
-                      max={1.6}
-                      step={0.1}
-                      value={bubbleLab.attractIntensity ?? 0.6}
-                      disabled={!draftBackdropFx.rbEnabled || !bubbleLab.attract}
-                      formatValue={(v) => `${v.toFixed(1)}×`}
-                      accentColor={studioAccent}
-                      onChange={(v) => patchBubbleLab({ attractIntensity: v })}
-                    />
-                    <StudioStepSlider
                       id={`${idPrefix}-bl-ripple-strength`}
                       label="Ripple strength"
                       min={0}
                       max={1.8}
                       step={0.1}
                       value={bubbleLab.rippleIntensity ?? 1.0}
-                      disabled={!draftBackdropFx.rbEnabled || !bubbleLab.ripples}
+                      disabled={!bubbleLab.ripples}
                       formatValue={(v) => `${v.toFixed(1)}×`}
                       accentColor="#e879f9"
                       onChange={(v) => patchBubbleLab({ rippleIntensity: v })}
                     />
-                  </div>
-                  <div className="errl-studio-slider-grid">
                     <StudioStepSlider
-                      id={`${idPrefix}-bg-hue`}
-                      label="Hue"
-                      value={draftBackdropFx.hueDeg}
+                      id={`${idPrefix}-bl-attract-strength`}
+                      label="Attract strength"
                       min={0}
-                      max={360}
-                      step={5}
-                      formatValue={(v) => `${Math.round(v)}°`}
+                      max={1.6}
+                      step={0.1}
+                      value={bubbleLab.attractIntensity ?? 0.6}
+                      disabled={!bubbleLab.attract}
+                      formatValue={(v) => `${v.toFixed(1)}×`}
                       accentColor={studioAccent}
-                      onChange={(v) => patchBackdropFx({ hueDeg: v, hueEnabled: true })}
-                    />
-                    <StudioStepSlider
-                      id={`${idPrefix}-bg-sat`}
-                      label="Saturation"
-                      value={draftBackdropFx.satPct}
-                      min={0}
-                      max={200}
-                      step={5}
-                      formatValue={(v) => `${Math.round(v)}%`}
-                      accentColor="#e879f9"
-                      onChange={(v) => patchBackdropFx({ satPct: v, hueEnabled: true })}
+                      onChange={(v) => patchBubbleLab({ attractIntensity: v })}
                     />
                   </div>
                 </MobileSliderLockGroup>
                 </StudioAccordion>
+                  </>
+                ) : null}
+
+                {draftBackdropFx.hueEnabled ? (
+                  <MobileSliderLockGroup label="Backdrop hue sliders">
+                    <div className="errl-studio-slider-grid">
+                      <StudioStepSlider
+                        id={`${idPrefix}-bg-hue`}
+                        label="Hue"
+                        value={draftBackdropFx.hueDeg}
+                        min={0}
+                        max={360}
+                        step={5}
+                        formatValue={(v) => `${Math.round(v)}°`}
+                        accentColor={studioAccent}
+                        onChange={(v) => patchBackdropFx({ hueDeg: v, hueEnabled: true })}
+                      />
+                      <StudioStepSlider
+                        id={`${idPrefix}-bg-sat`}
+                        label="Saturation"
+                        value={draftBackdropFx.satPct}
+                        min={0}
+                        max={200}
+                        step={5}
+                        formatValue={(v) => `${Math.round(v)}%`}
+                        accentColor="#e879f9"
+                        onChange={(v) => patchBackdropFx({ satPct: v, hueEnabled: true })}
+                      />
+                    </div>
+                  </MobileSliderLockGroup>
+                ) : null}
               </div>
             </StudioAccordion>
             ) : null}

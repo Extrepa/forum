@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useUiPrefs } from './UiPrefsProvider';
 import ForumStyleControls from './ForumStyleControls';
+import ErrlTabSwitcher from './ErrlTabSwitcher';
 
 export const OPEN_STYLE_POPOUT_EVENT = 'errl:open-style-popout';
 
@@ -146,25 +147,17 @@ export default function StylePopout({
 
       {collapsed ? null : (
         <>
-          <div className="errl-style-popout__tabs" role="tablist" aria-label="Style mode">
-            <button
-              type="button"
-              role="tab"
-              className={`errl-style-popout__tab${tab === 'basic' ? ' is-active' : ''}`}
-              aria-selected={tab === 'basic' ? 'true' : 'false'}
-              onClick={() => setTab('basic')}
-            >
-              Basic
-            </button>
-            <button
-              type="button"
-              role="tab"
-              className={`errl-style-popout__tab${tab === 'advanced' ? ' is-active' : ''}`}
-              aria-selected={tab === 'advanced' ? 'true' : 'false'}
-              onClick={() => setTab('advanced')}
-            >
-              Advanced{isSignedIn ? '' : ' 🔒'}
-            </button>
+          <div className="errl-style-popout__tabs">
+            <ErrlTabSwitcher
+              className="errl-popout-tab-switcher"
+              tabs={[
+                { id: 'basic', label: 'Basic' },
+                { id: 'advanced', label: isSignedIn ? 'Advanced' : 'Advanced 🔒' },
+              ]}
+              activeTab={tab}
+              onTabChange={setTab}
+              colorSequence={['#34E1FF', '#FF34F5']}
+            />
           </div>
 
           <div className="errl-style-popout__body">

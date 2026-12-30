@@ -14,11 +14,11 @@ export const BORDER_FX_MIC_STATUS_EVENT = 'errl:border-fx-mic-status';
 
 export const DEFAULT_BORDER_FX_TARGETS = {
   header: true,
-  cards: true,
-  drawer: true,
-  divider: true,
+  cards: false,
+  drawer: false,
+  divider: false,
   background: false,
-  boombox: true,
+  boombox: false,
 };
 
 export const SITE_STYLE_ISOLATED_KEY = 'errl_site_style_isolated_v1';
@@ -110,7 +110,8 @@ export const DEFAULT_BORDER_FX_OPTS = {
   jumpEnabled: false,
   jumpIntervalSec: 6.0,
   // Static Noise (lightweight cached canvas grain tile — Safari-safe, zero feTurbulence)
-  staticTarget: 'border', // 'border' | 'header' | 'border-crt'
+  staticTarget: 'border', // legacy fallback
+  staticCrt: true,
   staticFreq: 0.45,
   staticWidth: 2,
   staticBrightness: 1.0,
@@ -128,7 +129,8 @@ export const DEFAULT_BORDER_FX_OPTS = {
   // Audio Wave Border FX
   audioShape: 'sine', // 'sine' | 'triangle' | 'sawtooth' | 'square' | 'pulse'
   audioBand: 'mid', // 'bass' | 'mid' | 'treble'
-  audioStyle: 'rainbow', // 'rainbow' | 'cyan' | 'magenta' | 'neon'
+  audioStyle: 'rainbow', // 'rainbow' | 'neon' | 'heat' | 'cyan' | 'magenta' | 'color'
+  audioColor: '#ec4899',
   audioGain: 1.0,
   audioFreq: 1.0,
   audioWidth: 2.0,
@@ -229,10 +231,19 @@ export function writeBorderFxCookie(mode, opts, headerSnakeEnabled = undefined) 
         sh: opts?.audioShape || 'sine',
         bd: opts?.audioBand || 'mid',
         st: opts?.audioStyle || 'rainbow',
+        col: opts?.audioColor || '#ec4899',
         g: Math.round(Number(opts?.audioGain ?? 1) * 100) / 100,
         f: Math.round(Number(opts?.audioFreq ?? 1) * 100) / 100,
         w: Math.round(Number(opts?.audioWidth ?? 2) * 10) / 10,
         cp: opts?.audioPulseCorners === false ? 0 : 1,
+      },
+      st: {
+        crt: opts?.staticCrt === false ? 0 : 1,
+        an: opts?.staticAnimated === false ? 0 : 1,
+        sp: Math.round(Number(opts?.staticAnimSpeed ?? 30)),
+        w: Math.round(Number(opts?.staticWidth ?? 2)),
+        m: opts?.staticMono === false ? 0 : 1,
+        c: opts?.staticColor || '#34e1ff',
       },
       sk: {
         on: snakeOn ? 1 : 0,
@@ -289,10 +300,19 @@ export function readBorderFxOpts() {
           if (ck.aw.sh) merged.audioShape = ck.aw.sh;
           if (ck.aw.bd) merged.audioBand = ck.aw.bd;
           if (ck.aw.st) merged.audioStyle = ck.aw.st;
+          if (ck.aw.col) merged.audioColor = ck.aw.col;
           if (Number.isFinite(Number(ck.aw.g))) merged.audioGain = Number(ck.aw.g);
           if (Number.isFinite(Number(ck.aw.f))) merged.audioFreq = Number(ck.aw.f);
           if (Number.isFinite(Number(ck.aw.w))) merged.audioWidth = Number(ck.aw.w);
           if (ck.aw.cp !== undefined) merged.audioPulseCorners = ck.aw.cp !== 0;
+        }
+        if (ck.st && typeof ck.st === 'object') {
+          if (ck.st.crt !== undefined) merged.staticCrt = ck.st.crt !== 0;
+          if (ck.st.an !== undefined) merged.staticAnimated = ck.st.an !== 0;
+          if (Number.isFinite(Number(ck.st.sp))) merged.staticAnimSpeed = Number(ck.st.sp);
+          if (Number.isFinite(Number(ck.st.w))) merged.staticWidth = Number(ck.st.w);
+          if (ck.st.m !== undefined) merged.staticMono = ck.st.m !== 0;
+          if (ck.st.c) merged.staticColor = ck.st.c;
         }
         if (ck.sk && typeof ck.sk === 'object') {
           if (ck.sk.hd) merged.snakeHead = ck.sk.hd;
@@ -539,8 +559,8 @@ function createErrlHeadElement() {
   img.draggable = false;
   img.style.width = '100%';
   img.style.height = '100%';
-  img.style.objectFit = 'contain';
-  img.style.padding = '1.5px';
+  img.style.objectFit = 'cover';
+  img.style.transform = 'scale(1.28)';
   img.style.display = 'block';
   wrap.appendChild(img);
   return wrap;
@@ -742,8 +762,8 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
     if (mode === 'static') {
       const dataUrl = makeNoiseTileDataUrl(opts.staticFreq, opts.staticMono, opts.staticColor);
       const animSpeed = Number(opts.staticAnimSpeed ?? 30);
-      const dur = Math.max(0.35, 2.2 - (animSpeed / 100) * 1.8);
-      root.setAttribute('data-border-fx-target', opts.staticTarget || 'border');
+      const dur = Math.max(0.14, 0.56 - (animSpeed / 100) * 0.40);
+      root.setAttribute('data-border-fx-crt', opts.staticCrt !== false ? '1' : '0');
       root.setAttribute('data-border-fx-anim', opts.staticAnimated ? '1' : '0');
       root.style.setProperty('--border-fx-width', `${opts.staticWidth || 2}px`);
       root.style.setProperty('--border-fx-dur', `${dur.toFixed(2)}s`);
@@ -793,6 +813,8 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
           const bgFrame = document.querySelector('.errl-bg-border-frame');
           if (bgFrame) list.push(bgFrame);
         }
+        const popout = document.querySelector('.errl-style-popout:not(.is-collapsed)');
+        if (popout) list.push(popout);
         return list;
       },
       onEnergyChange: (energy) => {
@@ -925,7 +947,7 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
       const specs = [];
       if (st.header) {
         const header = document.querySelector('header.site-header');
-        if (header) specs.push({ el: header, kind: 'header', inset: 0, pad: CANVAS_PAD });
+        if (header) specs.push({ el: header, kind: 'header', inset: 11, pad: 0 });
       }
       if (st.drawer) {
         const sheet = document.querySelector('dialog.mobile-nav-drawer[open] .mobile-nav-drawer__sheet');
@@ -1337,7 +1359,7 @@ export default function ForumBorderFxHost({ isSignedIn = false, avatarUrl = null
   const targets = normalizeBorderFxTargets(opts.targets, opts.staticTarget);
   const snakeTargets = normalizeSnakeTargets(opts.snakeTargets);
   const showBgFrame = (mode !== 'off' && targets.background) || (headerSnake && snakeTargets.background);
-  const showCrt = mode === 'static' && (opts.staticTarget === 'border-crt' || targets.background);
+  const showCrt = mode === 'static' && opts.staticCrt !== false;
 
   if (!showBgFrame && !showCrt) return null;
 

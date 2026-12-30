@@ -16760,13 +16760,13 @@ html[data-avatar-frame-mode="minimal"] .header-avatar-btn {
 }
 
 /* 1. Diffraction (rotating conic prism with fracture jumps) */
-[data-border-fx="diffraction"] header::before,
-[data-border-fx="diffraction"] .card::before,
-[data-border-fx="diffraction"] .profile-card::before,
-[data-border-fx="diffraction"] .account-edit-card::before,
-[data-border-fx="diffraction"] .tabs-pill::before,
-[data-border-fx="diffraction"] .modal-content::before,
-[data-border-fx="diffraction"] .post-action-menu__popover::before {
+[data-border-fx="diffraction"][data-bfx-header="1"] header::before,
+[data-border-fx="diffraction"][data-bfx-cards="1"] .card::before,
+[data-border-fx="diffraction"][data-bfx-cards="1"] .profile-card::before,
+[data-border-fx="diffraction"][data-bfx-cards="1"] .account-edit-card::before,
+[data-border-fx="diffraction"][data-bfx-cards="1"] .tabs-pill::before,
+[data-border-fx="diffraction"][data-bfx-cards="1"] .modal-content::before,
+[data-border-fx="diffraction"][data-bfx-cards="1"] .post-action-menu__popover::before {
   padding: var(--border-fx-width, 2px);
   background: conic-gradient(
     from var(--errl-border-angle),
@@ -16780,13 +16780,13 @@ html[data-avatar-frame-mode="minimal"] .header-avatar-btn {
 }
 
 /* 2. Gradient Jumper (conic or repeating conic with periodic center jump via --border-fx-cx/cy) */
-[data-border-fx="jumper"] header::before,
-[data-border-fx="jumper"] .card::before,
-[data-border-fx="jumper"] .profile-card::before,
-[data-border-fx="jumper"] .account-edit-card::before,
-[data-border-fx="jumper"] .tabs-pill::before,
-[data-border-fx="jumper"] .modal-content::before,
-[data-border-fx="jumper"] .post-action-menu__popover::before {
+[data-border-fx="jumper"][data-bfx-header="1"] header::before,
+[data-border-fx="jumper"][data-bfx-cards="1"] .card::before,
+[data-border-fx="jumper"][data-bfx-cards="1"] .profile-card::before,
+[data-border-fx="jumper"][data-bfx-cards="1"] .account-edit-card::before,
+[data-border-fx="jumper"][data-bfx-cards="1"] .tabs-pill::before,
+[data-border-fx="jumper"][data-bfx-cards="1"] .modal-content::before,
+[data-border-fx="jumper"][data-bfx-cards="1"] .post-action-menu__popover::before {
   padding: var(--border-fx-width, 2px);
   background: conic-gradient(
     from var(--errl-border-angle) at var(--border-fx-cx, 50%) var(--border-fx-cy, 50%),
@@ -16798,8 +16798,8 @@ html[data-avatar-frame-mode="minimal"] .header-avatar-btn {
   animation-play-state: var(--border-fx-play-state, running) !important;
 }
 
-[data-border-fx="jumper"][data-border-fx-repeat="1"] header::before,
-[data-border-fx="jumper"][data-border-fx-repeat="1"] .card::before,
+[data-border-fx="jumper"][data-border-fx-repeat="1"][data-bfx-header="1"] header::before,
+[data-border-fx="jumper"][data-border-fx-repeat="1"][data-bfx-cards="1"] .card::before,
 [data-border-fx="jumper"][data-border-fx-repeat="1"] .profile-card::before,
 [data-border-fx="jumper"][data-border-fx-repeat="1"] .account-edit-card::before,
 [data-border-fx="jumper"][data-border-fx-repeat="1"] .tabs-pill::before,
@@ -16814,37 +16814,37 @@ html[data-avatar-frame-mode="minimal"] .header-avatar-btn {
 /* 3. Static Noise (lightweight tiled canvas grain — Safari-safe, zero feTurbulence) */
 @keyframes errlForumStaticShift {
   0% { background-position: 0 0; }
-  25% { background-position: 16px -12px; }
-  50% { background-position: -14px 18px; }
-  75% { background-position: 22px 8px; }
+  16% { background-position: 19px -13px; }
+  33% { background-position: -17px 21px; }
+  50% { background-position: 27px 9px; }
+  66% { background-position: -23px -19px; }
+  83% { background-position: 11px 29px; }
   100% { background-position: 0 0; }
 }
 
-[data-border-fx="static"]:not([data-border-fx-target="header"]) header::before,
-[data-border-fx="static"]:not([data-border-fx-target="header"]) .card::before,
-[data-border-fx="static"]:not([data-border-fx-target="header"]) .profile-card::before,
-[data-border-fx="static"]:not([data-border-fx-target="header"]) .account-edit-card::before,
-[data-border-fx="static"]:not([data-border-fx-target="header"]) .tabs-pill::before,
-[data-border-fx="static"]:not([data-border-fx-target="header"]) .modal-content::before,
-[data-border-fx="static"]:not([data-border-fx-target="header"]) .post-action-menu__popover::before,
-[data-border-fx="static"][data-border-fx-target="header"] header::before {
+[data-border-fx="static"][data-bfx-header="1"] header::before,
+[data-border-fx="static"][data-bfx-cards="1"] .card::before,
+[data-border-fx="static"][data-bfx-cards="1"] .profile-card::before,
+[data-border-fx="static"][data-bfx-cards="1"] .account-edit-card::before,
+[data-border-fx="static"][data-bfx-cards="1"] .tabs-pill::before,
+[data-border-fx="static"][data-bfx-cards="1"] .modal-content::before,
+[data-border-fx="static"][data-bfx-cards="1"] .post-action-menu__popover::before {
   padding: var(--border-fx-width, 2px);
   background: var(--border-fx-noise-url, none) repeat !important;
   background-size: 48px 48px !important;
-  opacity: 0.85 !important;
+  opacity: 0.9 !important;
   filter: var(--border-fx-filter, brightness(1.0));
   animation: none !important;
 }
 
-[data-border-fx="static"][data-border-fx-anim="1"]:not([data-border-fx-target="header"]) header::before,
-[data-border-fx="static"][data-border-fx-anim="1"]:not([data-border-fx-target="header"]) .card::before,
-[data-border-fx="static"][data-border-fx-anim="1"]:not([data-border-fx-target="header"]) .profile-card::before,
-[data-border-fx="static"][data-border-fx-anim="1"]:not([data-border-fx-target="header"]) .account-edit-card::before,
-[data-border-fx="static"][data-border-fx-anim="1"]:not([data-border-fx-target="header"]) .tabs-pill::before,
-[data-border-fx="static"][data-border-fx-anim="1"]:not([data-border-fx-target="header"]) .modal-content::before,
-[data-border-fx="static"][data-border-fx-anim="1"]:not([data-border-fx-target="header"]) .post-action-menu__popover::before,
-[data-border-fx="static"][data-border-fx-anim="1"][data-border-fx-target="header"] header::before {
-  animation: errlForumStaticShift var(--border-fx-dur, 1.4s) steps(4) infinite !important;
+[data-border-fx="static"][data-border-fx-anim="1"][data-bfx-header="1"] header::before,
+[data-border-fx="static"][data-border-fx-anim="1"][data-bfx-cards="1"] .card::before,
+[data-border-fx="static"][data-border-fx-anim="1"][data-bfx-cards="1"] .profile-card::before,
+[data-border-fx="static"][data-border-fx-anim="1"][data-bfx-cards="1"] .account-edit-card::before,
+[data-border-fx="static"][data-border-fx-anim="1"][data-bfx-cards="1"] .tabs-pill::before,
+[data-border-fx="static"][data-border-fx-anim="1"][data-bfx-cards="1"] .modal-content::before,
+[data-border-fx="static"][data-border-fx-anim="1"][data-bfx-cards="1"] .post-action-menu__popover::before {
+  animation: errlForumStaticShift var(--border-fx-dur, 0.36s) steps(6) infinite !important;
   animation-play-state: var(--border-fx-play-state, running) !important;
 }
 
@@ -16852,27 +16852,29 @@ html[data-avatar-frame-mode="minimal"] .header-avatar-btn {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 9000;
-  opacity: 0.035;
-  background-image: var(--border-fx-noise-url, none);
-  background-repeat: repeat;
-  background-size: 48px 48px;
+  z-index: 54;
+  opacity: 0.14;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.28) 0px, rgba(0, 0, 0, 0.28) 1px, transparent 1px, transparent 3px),
+    var(--border-fx-noise-url, none);
+  background-repeat: repeat, repeat;
+  background-size: 100% 3px, 48px 48px;
   mix-blend-mode: screen;
 }
 
 [data-border-fx="static"][data-border-fx-anim="1"] .errl-forum-static-crt {
-  animation: errlForumStaticShift var(--border-fx-dur, 1.4s) steps(4) infinite;
+  animation: errlForumStaticShift var(--border-fx-dur, 0.36s) steps(6) infinite;
   animation-play-state: var(--border-fx-play-state, running);
 }
 
 /* 4. Neon Snake (CSS comet trail around perimeter — zero per-card JS) */
-[data-border-fx="snake-css"] header::before,
-[data-border-fx="snake-css"] .card::before,
-[data-border-fx="snake-css"] .profile-card::before,
-[data-border-fx="snake-css"] .account-edit-card::before,
-[data-border-fx="snake-css"] .tabs-pill::before,
-[data-border-fx="snake-css"] .modal-content::before,
-[data-border-fx="snake-css"] .post-action-menu__popover::before {
+[data-border-fx="snake-css"][data-bfx-header="1"] header::before,
+[data-border-fx="snake-css"][data-bfx-cards="1"] .card::before,
+[data-border-fx="snake-css"][data-bfx-cards="1"] .profile-card::before,
+[data-border-fx="snake-css"][data-bfx-cards="1"] .account-edit-card::before,
+[data-border-fx="snake-css"][data-bfx-cards="1"] .tabs-pill::before,
+[data-border-fx="snake-css"][data-bfx-cards="1"] .modal-content::before,
+[data-border-fx="snake-css"][data-bfx-cards="1"] .post-action-menu__popover::before {
   padding: var(--border-fx-width, 2px);
   background: conic-gradient(
     from var(--errl-border-angle),
@@ -16942,6 +16944,7 @@ html[data-avatar-frame-mode="minimal"] .header-avatar-btn {
   z-index: 4;
 }
 
+.errl-header-snake-layer.errl-snake-target--header,
 .errl-header-snake-layer.errl-snake-target--drawer,
 .errl-header-snake-layer.errl-snake-target--background {
   inset: 0;
@@ -16977,9 +16980,9 @@ html[data-avatar-frame-mode="minimal"] .header-avatar-btn {
   position: absolute;
   left: 0;
   top: 0;
-  width: 19px;
-  height: 19px;
-  margin: -9.5px 0 0 -9.5px;
+  width: 21px;
+  height: 21px;
+  margin: -10.5px 0 0 -10.5px;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -23475,35 +23478,6 @@ main .tabs-pill .account-edit-tab,
   100% { background-position: -60% 50%; }
 }
 
-/* Suppress target surfaces cleanly when unchecked */
-html[data-border-fx][data-bfx-header="0"] header::before {
-  padding: 1px !important;
-  background: rgba(255, 255, 255, 0.14) !important;
-  opacity: 0.45 !important;
-  filter: none !important;
-  animation: none !important;
-}
-
-html[data-border-fx][data-bfx-drawer="0"] .mobile-nav-drawer__sheet::before {
-  background: rgba(255, 255, 255, 0.14) !important;
-  opacity: 0.45 !important;
-  filter: none !important;
-  animation: none !important;
-}
-
-html[data-border-fx][data-bfx-cards="0"] .card::before,
-html[data-border-fx][data-bfx-cards="0"] .profile-card::before,
-html[data-border-fx][data-bfx-cards="0"] .account-edit-card::before,
-html[data-border-fx][data-bfx-cards="0"] .tabs-pill::before,
-html[data-border-fx][data-bfx-cards="0"] .modal-content::before,
-html[data-border-fx][data-bfx-cards="0"] .post-action-menu__popover::before {
-  padding: 1px !important;
-  background: rgba(255, 255, 255, 0.14) !important;
-  opacity: 0.5 !important;
-  filter: none !important;
-  animation: none !important;
-}
-
 /* Audio Wave preview chip */
 .errl-border-chip[data-border='audio'] .errl-border-chip__preview {
   border-color: rgba(52, 225, 255, 0.55);
@@ -23547,11 +23521,19 @@ html[data-border-fx="jumper"][data-bfx-drawer="1"] .mobile-nav-drawer__sheet::be
   animation-play-state: var(--border-fx-play-state, running) !important;
 }
 
+html[data-border-fx="audio"] .mobile-nav-drawer__sheet::before {
+  opacity: 0 !important;
+}
+
 html[data-border-fx="static"][data-bfx-drawer="1"] .mobile-nav-drawer__sheet::before {
   background: var(--border-fx-noise-url, none) repeat !important;
   background-size: 48px 48px !important;
   filter: var(--border-fx-filter, brightness(1));
-  animation: errlForumStaticShift var(--border-fx-dur, 1.4s) steps(4) infinite !important;
+  animation: none !important;
+}
+
+html[data-border-fx="static"][data-border-fx-anim="1"][data-bfx-drawer="1"] .mobile-nav-drawer__sheet::before {
+  animation: errlForumStaticShift var(--border-fx-dur, 0.36s) steps(6) infinite !important;
   animation-play-state: var(--border-fx-play-state, running) !important;
 }
 
@@ -23562,15 +23544,7 @@ html[data-border-fx="snake-css"][data-bfx-drawer="1"] .mobile-nav-drawer__sheet:
   animation-play-state: var(--border-fx-play-state, running) !important;
 }
 
-html[data-border-fx="audio"][data-bfx-drawer="1"] .mobile-nav-drawer__sheet::before {
-  opacity: calc(0.45 + var(--audio-wave-energy, 0.45) * 0.52) !important;
-}
-
 /* Browse Drawer community divider reacts to active Border FX when Divider target is checked */
-html[data-border-fx][data-bfx-divider="0"] .mobile-nav-group--community::before {
-  animation: none !important;
-  opacity: 0.35;
-}
 
 html[data-border-fx="diffraction"][data-bfx-divider="1"] .mobile-nav-group--community::before {
   background: linear-gradient(90deg, var(--border-fx-stops, #ff00ff, #00ffff, #ffff00, #ff00ff)) !important;
@@ -23591,7 +23565,11 @@ html[data-border-fx="static"][data-bfx-divider="1"] .mobile-nav-group--community
   height: 3px;
   background: var(--border-fx-noise-url, none) repeat !important;
   background-size: 48px 48px !important;
-  animation: errlForumStaticShift var(--border-fx-dur, 1.4s) steps(4) infinite !important;
+  animation: none !important;
+}
+
+html[data-border-fx="static"][data-border-fx-anim="1"][data-bfx-divider="1"] .mobile-nav-group--community::before {
+  animation: errlForumStaticShift var(--border-fx-dur, 0.36s) steps(6) infinite !important;
   animation-play-state: var(--border-fx-play-state, running) !important;
 }
 
@@ -23613,19 +23591,83 @@ html[data-border-fx="audio"][data-bfx-divider="1"] .mobile-nav-group--community:
   transition: height 80ms ease-out;
 }
 
-/* Fixed viewport Background perimeter frame */
+/* Audio Wave replaces (never doubles) main borders on active targets */
+html[data-border-fx="audio"][data-bfx-header="1"] header::before,
+html[data-border-fx="audio"][data-bfx-drawer="1"] .mobile-nav-drawer__sheet::before,
+html[data-border-fx="audio"][data-bfx-background="1"] .errl-bg-border-frame::before {
+  opacity: 0 !important;
+}
+
+html[data-border-fx="audio"] .errl-style-popout {
+  border-color: transparent !important;
+}
+
+html[data-border-fx="audio"] .errl-style-popout::before {
+  opacity: 0 !important;
+}
+
+/* Style Pop-Out live self-preview for CSS Border FX modes */
+html[data-border-fx]:not([data-border-fx="off"]):not([data-border-fx="audio"]) .errl-style-popout {
+  border-color: transparent !important;
+  overflow: visible !important;
+}
+
+html[data-border-fx]:not([data-border-fx="off"]):not([data-border-fx="audio"]) .errl-style-popout::before {
+  inset: 0 !important;
+  height: auto !important;
+  border-radius: inherit !important;
+  padding: var(--border-fx-width, 2px) !important;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  z-index: 5;
+}
+
+html[data-border-fx="diffraction"] .errl-style-popout::before {
+  background: conic-gradient(from var(--errl-border-angle), var(--border-fx-stops, #ff00ff, #00ffff, #ffff00, #ff00ff)) !important;
+  filter: var(--border-fx-filter, contrast(1.25) saturate(1.35));
+  animation: errlBorderDiffractJump var(--border-fx-dur, 7s) linear infinite var(--border-fx-dir, normal) !important;
+  animation-play-state: var(--border-fx-play-state, running) !important;
+}
+
+html[data-border-fx="jumper"] .errl-style-popout::before {
+  background: conic-gradient(from var(--errl-border-angle) at var(--border-fx-cx, 50%) var(--border-fx-cy, 50%), var(--border-fx-stops, #0ea5e9 0deg, #8b5cf6 90deg, #ec4899 180deg, #34e1ff 270deg, #0ea5e9 360deg)) !important;
+  animation: errlBorderSpin var(--border-fx-dur, 6s) linear infinite var(--border-fx-dir, normal) !important;
+  animation-play-state: var(--border-fx-play-state, running) !important;
+}
+
+html[data-border-fx="static"] .errl-style-popout::before {
+  background: var(--border-fx-noise-url, none) repeat !important;
+  background-size: 48px 48px !important;
+  filter: var(--border-fx-filter, brightness(1));
+  animation: none !important;
+}
+
+html[data-border-fx="static"][data-border-fx-anim="1"] .errl-style-popout::before {
+  animation: errlForumStaticShift var(--border-fx-dur, 0.36s) steps(6) infinite !important;
+  animation-play-state: var(--border-fx-play-state, running) !important;
+}
+
+html[data-border-fx="snake-css"] .errl-style-popout::before {
+  background: conic-gradient(from var(--errl-border-angle), rgba(139, 92, 246, 0.25) 0deg, rgba(139, 92, 246, 0.25) 245deg, #ff0080 275deg, #ffb800 300deg, #00f5a0 325deg, #34e1ff 348deg, #ffffff 358deg, rgba(139, 92, 246, 0.25) 360deg) !important;
+  animation: errlBorderSpin var(--border-fx-dur, 3.6s) linear infinite var(--border-fx-dir, normal) !important;
+  animation-play-state: var(--border-fx-play-state, running) !important;
+}
+
+/* Fixed viewport Screen Edge perimeter frame */
 .errl-bg-border-frame {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 60;
+  z-index: 65;
 }
 
 .errl-bg-border-frame::before {
   content: '';
   position: absolute;
   inset: 0;
-  padding: var(--border-fx-width, 2px);
+  padding: max(3px, var(--border-fx-width, 3px));
   background: linear-gradient(120deg, #34e1ff, #ff34f5, #f5ffb7, #00f5a0, #34e1ff);
   background-size: 300% 300%;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
@@ -23650,7 +23692,11 @@ html[data-border-fx="jumper"][data-bfx-background="1"] .errl-bg-border-frame::be
 html[data-border-fx="static"][data-bfx-background="1"] .errl-bg-border-frame::before {
   background: var(--border-fx-noise-url, none) repeat;
   background-size: 48px 48px;
-  animation: errlForumStaticShift var(--border-fx-dur, 1.4s) steps(4) infinite;
+  animation: none;
+}
+
+html[data-border-fx="static"][data-border-fx-anim="1"][data-bfx-background="1"] .errl-bg-border-frame::before {
+  animation: errlForumStaticShift var(--border-fx-dur, 0.36s) steps(6) infinite;
   animation-play-state: var(--border-fx-play-state, running);
 }
 
@@ -23661,7 +23707,7 @@ html[data-border-fx="snake-css"][data-bfx-background="1"] .errl-bg-border-frame:
 }
 
 html[data-border-fx="audio"][data-bfx-background="1"] .errl-bg-border-frame::before {
-  opacity: calc(0.42 + var(--audio-wave-energy, 0.45) * 0.52);
+  opacity: 0;
 }
 
 /* Safari-safe expanded SVG Audio Wave perimeter */
@@ -24232,11 +24278,46 @@ html[data-border-fx="audio"][data-bfx-background="1"] .errl-bg-border-frame::bef
 }
 
 .errl-style-popout__tabs {
+  padding: 6px 10px 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.errl-popout-tab-switcher {
+  width: 100%;
+  margin: 0 !important;
+  border-radius: 999px !important;
+  overflow: visible !important;
+}
+
+.errl-popout-tab-switcher .tabs-pill-inner {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 5px;
-  padding: 7px 10px 6px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  width: 100%;
+  padding: 3px;
+  gap: 2px;
+  box-sizing: border-box;
+}
+
+.errl-popout-tab-switcher .account-edit-tab,
+main .errl-popout-tab-switcher .account-edit-tab {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 10px;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: rgba(214, 232, 248, 0.78);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.errl-popout-tab-switcher .account-edit-tab[aria-selected="true"],
+.errl-popout-tab-switcher .account-edit-tab:hover {
+  color: #ffffff;
 }
 
 .errl-style-popout__tab {
@@ -24261,6 +24342,7 @@ html[data-border-fx="audio"][data-bfx-background="1"] .errl-bg-border-frame::bef
 
 .errl-style-popout__body {
   padding: 10px 11px 12px;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   display: flex;

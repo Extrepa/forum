@@ -1390,12 +1390,20 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                       </div>
                       <div className="mobile-nav-mini__links">
                         <Link
-                          href={`/profile/${encodeURIComponent(user.username)}`}
+                          href="/account?tab=profile"
                           prefetch={false}
                           className="mobile-nav-mini__chip"
                           onClick={() => closeMobileDrawer()}
                         >
                           Profile
+                        </Link>
+                        <Link
+                          href={`/profile/${encodeURIComponent(user.username)}`}
+                          prefetch={false}
+                          className="mobile-nav-mini__chip"
+                          onClick={() => closeMobileDrawer()}
+                        >
+                          View Profile
                         </Link>
                         <Link
                           href="/account?tab=account"
@@ -1405,12 +1413,6 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                         >
                           Settings
                         </Link>
-                        <a
-                          href="https://errl.wtf/errl-designer/"
-                          className="mobile-nav-mini__chip"
-                        >
-                          Edit Errl ↗
-                        </a>
                       </div>
                     </div>
                   </div>

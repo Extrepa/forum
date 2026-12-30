@@ -64,10 +64,29 @@ function buildPerimeterPoints(w, h, r, step) {
   return { pts, dists, totalDist };
 }
 
-function getStrokeColor(style, gradId) {
+const GRADIENT_STOPS = {
+  rainbow: [
+    ['0%', '#34e1ff'],
+    ['33%', '#ff34f5'],
+    ['66%', '#f5ffb7'],
+    ['100%', '#00f5a0'],
+  ],
+  neon: [
+    ['0%', '#00f5d4'],
+    ['50%', '#818cf8'],
+    ['100%', '#ff2e97'],
+  ],
+  heat: [
+    ['0%', '#f97316'],
+    ['50%', '#ef4444'],
+    ['100%', '#fbbf24'],
+  ],
+};
+
+function getStrokeColor(style, gradId, customColor) {
   if (style === 'cyan') return '#34e1ff';
   if (style === 'magenta') return '#ff34f5';
-  if (style === 'neon') return 'var(--ui-border-color, #34e1ff)';
+  if (style === 'color') return customColor || '#ec4899';
   return `url(#${gradId})`;
 }
 
@@ -133,8 +152,11 @@ export function createAudioWaveController({ getTargetElements, getOpts, onEnergy
     }
   };
 
-  const isInsetTarget = (el) =>
-    Boolean(el?.classList?.contains('mobile-nav-drawer__sheet') || el?.classList?.contains('errl-browse-drawer__sheet'));
+  const getInsetForTarget = (el) => {
+    if (el?.classList?.contains('mobile-nav-drawer__sheet') || el?.classList?.contains('errl-browse-drawer__sheet')) return 3;
+    if (el?.classList?.contains('errl-bg-border-frame') || el?.classList?.contains('errl-portal-bg-border-frame')) return 6;
+    return 0;
+  };
 
   const measureEntry = (entry) => {
     const el = entry.el;
@@ -159,7 +181,7 @@ export function createAudioWaveController({ getTargetElements, getOpts, onEnergy
   };
 
   const createEntry = (el) => {
-    const inset = isInsetTarget(el) ? 8 : 0;
+    const inset = getInsetForTarget(el);
     const gradId = `errl-aw-grad-${uidCounter++}`;
     const svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('class', inset > 0 ? 'errl-audio-wave-svg errl-audio-wave-svg--inset' : 'errl-audio-wave-svg');
@@ -173,12 +195,7 @@ export function createAudioWaveController({ getTargetElements, getOpts, onEnergy
     grad.setAttribute('y1', '0%');
     grad.setAttribute('x2', '100%');
     grad.setAttribute('y2', '100%');
-    const stops = [
-      ['0%', '#34e1ff'],
-      ['33%', '#ff34f5'],
-      ['66%', '#f5ffb7'],
-      ['100%', '#00f5a0'],
-    ];
+    const stops = GRADIENT_STOPS.rainbow;
     for (const [offset, color] of stops) {
       const stop = document.createElementNS(SVG_NS, 'stop');
       stop.setAttribute('offset', offset);
@@ -194,7 +211,7 @@ export function createAudioWaveController({ getTargetElements, getOpts, onEnergy
     path.setAttribute('stroke-linecap', 'round');
     svg.appendChild(path);
 
-    const entry = { el, svg, path, grad, gradId, inset, w: 0, h: 0, geom: { pts: [], dists: [], totalDist: 0 }, ro: null };
+    const entry = { el, svg, path, grad, gradId, gradStyle: 'rainbow', inset, w: 0, h: 0, geom: { pts: [], dists: [], totalDist: 0 }, ro: null };
     el.appendChild(svg);
     measureEntry(entry);
 
@@ -253,9 +270,19 @@ export function createAudioWaveController({ getTargetElements, getOpts, onEnergy
     for (const entry of entries.values()) {
       const { pts, dists, totalDist } = entry.geom;
       if (pts.length < 2) continue;
-      entry.path.setAttribute('stroke', getStrokeColor(style, entry.gradId));
+      if (GRADIENT_STOPS[style] && entry.gradStyle !== style) {
+        entry.gradStyle = style;
+        while (entry.grad.firstChild) entry.grad.removeChild(entry.grad.firstChild);
+        for (const [offset, color] of GRADIENT_STOPS[style]) {
+          const stop = document.createElementNS(SVG_NS, 'stop');
+          stop.setAttribute('offset', offset);
+          stop.setAttribute('stop-color', color);
+          entry.grad.appendChild(stop);
+        }
+      }
+      entry.path.setAttribute('stroke', getStrokeColor(style, entry.gradId, opts.audioColor));
       entry.path.setAttribute('stroke-width', String(strokeW));
-      if (style === 'rainbow') {
+      if (GRADIENT_STOPS[style]) {
         entry.grad.setAttribute('gradientTransform', `rotate(${angle.toFixed(1)} 0.5 0.5)`);
       }
       const cycles = Math.max(1, Math.round((totalDist * baseFreq) / (2 * Math.PI)));
