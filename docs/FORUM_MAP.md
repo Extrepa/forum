@@ -46,7 +46,7 @@ Jump directly to the exact page, component, API, and helper files for any Forum 
 |---------|----------------|------------------|
 | **Auth, OAuth & Reset** | `src/app/api/auth/**`, `src/app/api/claim/**` | `ClaimUsernameForm.js`, `src/lib/auth.js`, `src/lib/session.js`, `src/lib/passwords.js`, `src/lib/authTokens.js`, `src/lib/cors.js`, `src/lib/roles.js` (single source of truth for `Driplet`, `Drip Nomad`, `Drip Guardian`, `Drip Warden` labels and role colors) |
 | **Account Tabs & Settings** | `src/app/account/page.js`, `src/app/account/AccountTabsClient.js`, `src/app/account/AccountSettings.js`, `src/app/api/account/posted-media/route.js` | `src/components/ForumStyleControls.js`, `src/components/ErrlSelect.js`, `src/components/AccountMediaLibraryModal.js`, `src/components/DeleteConfirmModal.js`, `src/lib/mediaLimits.js`, `src/lib/studioPresets.js`, `src/lib/stylePreviewBus.js` |
-| **Avatar Studio** | `src/app/account/page.js`, `src/app/api/account/avatar/route.js`, `src/app/api/account/errl-designs/**`, `src/app/api/media/**` | `AvatarCustomizer.js`, `AvatarImage.js`, `ErrlFaceSvg.js`, `ProfileAvatarHero.js`, `src/lib/media.js` |
+| **Avatar Studio** | `src/app/account/page.js`, `src/app/api/account/avatar/route.js`, `src/app/api/account/errl-designs/**`, `src/app/api/media/**` | `AvatarCustomizer.js`, `AvatarCustomizer.css`, `AvatarImage.js`, `ErrlFaceSvg.js`, `ProfileAvatarHero.js`, `src/lib/media.js` |
 | **Public Profile** | `src/app/profile/[username]/page.js` | `ProfileTabsClient.js`, `ProfileMoodSongBlock.js`, `ProfileSongPlayer.js`, `Username.js`, `src/lib/usernameColor.js` |
 
 ---
