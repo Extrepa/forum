@@ -1628,6 +1628,7 @@ export default function AccountTabsClient({ activeTab, user, stats: initialStats
                 {isEditingAvatar && (
                   <AvatarCustomizer
                     onSave={handleAvatarSave}
+                    onClose={toggleAvatarEditor}
                     initialState={avatarInitialState}
                     onChanges={setAvatarHasChanges}
                     saveRef={avatarSaveRef}

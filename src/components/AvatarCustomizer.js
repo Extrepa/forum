@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { gzipSync } from 'fflate';
 import AvatarImage from './AvatarImage';
 import { MobileSliderLockGroup } from './MobileSliderGuard';
+import './AvatarCustomizer.css';
 
 const INITIAL_PALETTE = [
   '#ffffff',
@@ -199,6 +200,8 @@ function getPathBounds(d) {
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
 }
 
+const ACCESSORIES_ENABLED = false;
+
 const AVATAR_ACCESSORIES = [
   { id: 'none', label: 'None' },
   { id: 'halo', label: 'Halo' },
@@ -306,14 +309,78 @@ const LAYER_DISPLAY_NAMES = {
   mouth: 'Mouth',
 };
 
-function getLayerDisplayName(layer) {
+const LAYER_PILL_NAMES = {
+  face: 'Face',
+  eyeL: 'L Eye',
+  eyeR: 'R Eye',
+  mouth: 'Mouth',
+};
+
+function buildLayerLabels(allLayers) {
+  const counts = { eye: 0, mouth: 0, import: 0, other: 0 };
+  const byId = {};
+  (allLayers || []).forEach((layer) => {
+    if (!layer?.id) return;
+    if (layer.type === 'eye') counts.eye += 1;
+    else if (layer.type === 'mouth') counts.mouth += 1;
+    else if (layer.type === 'import') counts.import += 1;
+    else if (layer.id !== 'face') counts.other += 1;
+
+    if (LAYER_DISPLAY_NAMES[layer.id]) {
+      byId[layer.id] = {
+        fullName: LAYER_DISPLAY_NAMES[layer.id],
+        pillLabel: LAYER_PILL_NAMES[layer.id],
+      };
+      return;
+    }
+
+    if (layer.type === 'eye') {
+      const label = `Eye #${counts.eye}`;
+      byId[layer.id] = { fullName: label, pillLabel: label };
+    } else if (layer.type === 'mouth') {
+      const label = `Mouth #${counts.mouth}`;
+      byId[layer.id] = { fullName: label, pillLabel: label };
+    } else if (layer.type === 'import') {
+      const label = `Image #${counts.import}`;
+      byId[layer.id] = { fullName: label, pillLabel: label };
+    } else {
+      const base = layer.type
+        ? `${layer.type.charAt(0).toUpperCase()}${layer.type.slice(1)}`
+        : 'Layer';
+      const label = `${base} #${counts.other}`;
+      byId[layer.id] = { fullName: label, pillLabel: label };
+    }
+  });
+  return byId;
+}
+
+function getLayerDisplayName(layer, allLayers = []) {
   if (!layer) return '';
   if (LAYER_DISPLAY_NAMES[layer.id]) return LAYER_DISPLAY_NAMES[layer.id];
+  if (allLayers.length) {
+    const labels = buildLayerLabels(allLayers);
+    if (labels[layer.id]) return labels[layer.id].fullName;
+  }
   if (layer.type === 'import') return 'Image';
   return layer.type ? `${layer.type.charAt(0).toUpperCase()}${layer.type.slice(1)}` : 'Layer';
 }
 
-export default function AvatarCustomizer({ onSave, initialState, onChanges, previewAvatarKey, saveRef = null }) {
+function getLayerSwatchBackground(layer) {
+  if (!layer) return '#ffffff';
+  if (layer.finish === 'image' && layer.imageUrl) {
+    return `url(${layer.imageUrl}) center / cover no-repeat`;
+  }
+  if (layer.finish === 'gradient') {
+    const matched = GRADIENTS.find((g) => (
+      (layer.gradientId && g.id === layer.gradientId)
+      || (layer.gradientUrl && layer.gradientUrl.includes(g.id))
+    ));
+    if (matched?.preview) return matched.preview;
+  }
+  return layer.color || '#ffffff';
+}
+
+export default function AvatarCustomizer({ onSave, onClose = null, initialState, onChanges, previewAvatarKey, saveRef = null }) {
   const normalizedInitialLayers = useMemo(
     () => normalizeInitialLayers(initialState?.layers),
     [initialState?.layers],
@@ -327,7 +394,7 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
   const [accessoriesOpen, setAccessoriesOpen] = useState(false);
   const [history, setHistory] = useState([normalizedInitialLayers]);
   const [historyIndex, setHistoryIndex] = useState(0);
-  const [selectedLayerId, setSelectedLayerId] = useState(null);
+  const [selectedLayerId, setSelectedLayerId] = useState(() => normalizedInitialLayers[0]?.id || 'face');
   const [isMounted, setIsMounted] = useState(false);
   const [clipboard, setClipboard] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -336,7 +403,7 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [showHint, setShowHint] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [isSplitOpen, setIsSplitOpen] = useState(false);
+  const [isSplitOpen, setIsSplitOpen] = useState(true);
 
   const lastTapRef = useRef({ time: 0, layerId: null });
   const dragStart = useRef({ x: 0, y: 0 });
@@ -352,13 +419,21 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
   useEffect(() => { selectedLayerIdRef.current = selectedLayerId; }, [selectedLayerId]);
 
   useEffect(() => {
+    if (!layers.length) return;
+    if (!layers.some((l) => l.id === selectedLayerId)) {
+      setSelectedLayerId(layers[0].id);
+    }
+  }, [layers, selectedLayerId]);
+
+  useEffect(() => {
     setIsMounted(true);
   }, []);
 
   useEffect(() => {
     const currentLayersJson = JSON.stringify(layers);
     const initialAccessory = initialState?.accessory || 'none';
-    const changesExist = initialLayersJson !== currentLayersJson || initialAccessory !== accessory;
+    const accessoryChanged = ACCESSORIES_ENABLED && initialAccessory !== accessory;
+    const changesExist = initialLayersJson !== currentLayersJson || accessoryChanged;
 
     if (onChanges) {
       onChanges(changesExist);
@@ -366,13 +441,13 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
   }, [layers, accessory, initialLayersJson, initialState?.accessory, onChanges]);
 
   useEffect(() => {
-    if (!isFullscreen || typeof document === 'undefined') return undefined;
+    if (!isMounted || typeof document === 'undefined') return undefined;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = prevOverflow;
     };
-  }, [isFullscreen]);
+  }, [isMounted]);
 
   const openSectionInspector = useCallback((layerId) => {
     setSelectedLayerId(layerId);
@@ -380,11 +455,7 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
   }, []);
 
   const toggleSplit = useCallback(() => {
-    setIsSplitOpen((prev) => {
-      if (prev) return false;
-      setSelectedLayerId((current) => current || 'face');
-      return true;
-    });
+    setIsSplitOpen((prev) => !prev);
   }, []);
 
   const pushHistory = useCallback((newLayers) => {
@@ -600,7 +671,8 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
       }
     };
 
-    const preferredViewBox = accessory && accessory !== 'none'
+    const hasActiveAccessory = ACCESSORIES_ENABLED && accessory && accessory !== 'none';
+    const preferredViewBox = hasActiveAccessory
       ? (computeDomBBox() || computeSceneViewBox())
       : (computeFaceViewBox() || computeDomBBox() || computeSceneViewBox());
     svgClone.setAttribute('viewBox', preferredViewBox);
@@ -611,7 +683,7 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
   const handleSave = useCallback(() => {
     const svgPayload = buildExportSvgPayload();
     if (!svgPayload) return { ok: false, error: 'Avatar editor is not ready.' };
-    return onSave(svgPayload, { layers, accessory });
+    return onSave(svgPayload, { layers, accessory: ACCESSORIES_ENABLED ? accessory : 'none' });
   }, [buildExportSvgPayload, layers, accessory, onSave]);
 
   useEffect(() => {
@@ -669,11 +741,12 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
 
   const handleDelete = useCallback((id) => {
     if (id === 'face') return;
+    const deletedIndex = layers.findIndex((l) => l.id === id);
     const nextLayers = layers.filter((l) => l.id !== id);
     setLayers(nextLayers);
     if (selectedLayerId === id) {
-      setSelectedLayerId(null);
-      setIsSplitOpen(false);
+      const fallbackId = nextLayers[Math.max(0, deletedIndex - 1)]?.id || nextLayers[0]?.id || 'face';
+      setSelectedLayerId(fallbackId);
     }
     pushHistory(nextLayers);
   }, [layers, selectedLayerId, pushHistory]);
@@ -886,15 +959,18 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
         return;
       }
       if (e.key === 'Escape') {
+        if (typeof document !== 'undefined' && document.querySelector('dialog[open]')) {
+          return;
+        }
         if (isHelpOpen) {
           e.preventDefault();
           setIsHelpOpen(false);
-        } else if (isSplitOpen) {
-          e.preventDefault();
-          setIsSplitOpen(false);
         } else if (isFullscreen) {
           e.preventDefault();
           setIsFullscreen(false);
+        } else if (onClose) {
+          e.preventDefault();
+          onClose();
         }
         return;
       }
@@ -997,13 +1073,16 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
     handleDelete,
     randomizeLayer,
     isHelpOpen,
-    isSplitOpen,
     isFullscreen,
+    onClose,
   ]);
 
   const handleImageFillImport = (e) => {
     const file = e.target.files?.[0];
-    if (!file || !selectedLayerId) return;
+    const targetLayerId = layers.some((l) => l.id === selectedLayerId)
+      ? selectedLayerId
+      : layers[0]?.id;
+    if (!file || !targetLayerId) return;
     const isImage = file.type.startsWith('image/');
     const isWebpByName = file.name?.toLowerCase().endsWith('.webp');
     if (!isImage && !isWebpByName) {
@@ -1018,13 +1097,23 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
     }
     const reader = new FileReader();
     reader.onload = () => {
-      handleLayerChange(selectedLayerId, { finish: 'image', imageUrl: reader.result });
+      handleLayerChange(targetLayerId, { finish: 'image', imageUrl: reader.result });
       e.target.value = '';
     };
     reader.readAsDataURL(file);
   };
 
-  const selectedLayer = layers.find((l) => l.id === selectedLayerId) || null;
+  const layerItems = useMemo(() => {
+    const labelsById = buildLayerLabels(layers);
+    return layers.map((layer) => ({
+      id: layer.id,
+      fullName: labelsById[layer.id]?.fullName || getLayerDisplayName(layer, layers),
+      pillLabel: labelsById[layer.id]?.pillLabel || getLayerDisplayName(layer, layers),
+      swatchBackground: getLayerSwatchBackground(layer),
+    }));
+  }, [layers]);
+
+  const selectedLayer = layers.find((l) => l.id === selectedLayerId) || layers[0] || null;
   const inspectorOpen = Boolean(isSplitOpen && selectedLayer);
 
   const handleSvgMouseMove = (e) => {
@@ -1083,6 +1172,7 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
 
   const studioClasses = [
     'avatar-studio',
+    'avatar-studio--modal',
     isFullscreen ? 'is-fullscreen' : '',
     inspectorOpen ? 'is-split' : '',
   ].filter(Boolean).join(' ');
@@ -1116,32 +1206,45 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
             type="button"
             className={`avatar-studio__tool-btn${inspectorOpen ? ' is-active' : ''}`}
             onClick={toggleSplit}
-            title="Toggle split editor panel"
+            title="Show or hide controls panel"
             aria-pressed={inspectorOpen}
           >
-            Split
+            Controls
           </button>
           <button
             type="button"
             className={`avatar-studio__tool-btn${isFullscreen ? ' is-active' : ''}`}
             onClick={() => setIsFullscreen((prev) => !prev)}
-            title={isFullscreen ? 'Exit fullscreen' : 'Expand fullscreen'}
+            title={isFullscreen ? 'Exit full screen' : 'Expand full screen'}
             aria-pressed={isFullscreen}
           >
-            {isFullscreen ? '✕ Exit' : '⤢ Full'}
+            {isFullscreen ? '✕ Exit Full' : '⤢ Full'}
           </button>
         </div>
 
-        <button
-          type="button"
-          className={`avatar-studio__help-btn${isHelpOpen ? ' is-active' : ''}`}
-          onClick={() => setIsHelpOpen((prev) => !prev)}
-          title="Help & Shortcuts"
-          aria-expanded={isHelpOpen}
-          aria-label="Toggle help"
-        >
-          ?
-        </button>
+        <div className="avatar-studio__topbar-right">
+          <button
+            type="button"
+            className={`avatar-studio__help-btn${isHelpOpen ? ' is-active' : ''}`}
+            onClick={() => setIsHelpOpen((prev) => !prev)}
+            title="Help & Shortcuts"
+            aria-expanded={isHelpOpen}
+            aria-label="Toggle help"
+          >
+            ?
+          </button>
+          {onClose && (
+            <button
+              type="button"
+              className="avatar-studio__close-btn"
+              onClick={onClose}
+              title="Close avatar studio (Esc)"
+              aria-label="Close avatar studio"
+            >
+              ✕
+            </button>
+          )}
+        </div>
       </div>
 
       {isHelpOpen && (
@@ -1160,18 +1263,18 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
           </div>
           <div className="avatar-studio__help-section">Desktop</div>
           <div className="avatar-studio__help-list">
-            <span>• <strong>Edit:</strong> Click a part or pill to open Split</span>
+            <span>• <strong>Edit:</strong> Click any part on the stage or in Layers</span>
             <span>• <strong>Move:</strong> Drag eyes/mouth or Arrow keys</span>
             <span>• <strong>Scale/Rotate:</strong> + / - and {'{ / }'} keys</span>
             <span>• <strong>Randomize:</strong> Double-click or press R</span>
-            <span>• <strong>Undo/Redo:</strong> Ctrl+Z / Ctrl+Y</span>
+            <span>• <strong>Undo/Redo:</strong> Ctrl+Z / Ctrl+Y • <strong>Esc:</strong> Exit Full / Close</span>
           </div>
           <div className="avatar-studio__help-section" style={{ marginTop: '8px' }}>Mobile / Touch</div>
           <div className="avatar-studio__help-list">
-            <span>• <strong>Edit:</strong> Tap a part or pill to open Split</span>
+            <span>• <strong>Edit:</strong> Tap any part or scroll the Layers strip</span>
             <span>• <strong>Move:</strong> Drag eyes or mouth on the stage</span>
-            <span>• <strong>Randomize:</strong> Double-tap a part</span>
-            <span>• <strong>Expand:</strong> Tap Full for full-screen editing</span>
+            <span>• <strong>Controls:</strong> Toggle Controls to expand the canvas</span>
+            <span>• <strong>Randomize:</strong> Double-tap a part • <strong>Full:</strong> Full-screen mode</span>
           </div>
         </div>
       )}
@@ -1313,7 +1416,7 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
                       />
                     </>
                   )}
-                  {selectedLayerId === layer.id && layer.id !== 'face' && (
+                  {selectedLayer?.id === layer.id && layer.id !== 'face' && (
                     <rect
                       x={bounds.x - 5}
                       y={bounds.y - 5}
@@ -1328,7 +1431,7 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
                 </g>
               );
             })}
-            {renderAccessorySvg(accessory)}
+            {ACCESSORIES_ENABLED && renderAccessorySvg(accessory)}
           </svg>
 
           {/* Compact mini preview tucked inside stage corner (no text label) */}
@@ -1348,31 +1451,38 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
           </div>
         </div>
 
-        {/* Region Picker Pills */}
+        {/* Full Dynamic Layers Picker */}
         <div
-          className="avatar-studio__regions"
+          className="avatar-studio__layers"
           role="group"
-          aria-label="Select avatar region to edit"
+          aria-label="Select avatar layer to edit"
         >
-          {[
-            { id: 'face', label: 'Face' },
-            { id: 'eyeL', label: 'L Eye' },
-            { id: 'eyeR', label: 'R Eye' },
-            { id: 'mouth', label: 'Mouth' },
-          ].map((part) => {
-            const active = Boolean(isSplitOpen && selectedLayerId === part.id);
-            return (
-              <button
-                key={part.id}
-                type="button"
-                className={`avatar-studio__region-btn${active ? ' is-active' : ''}`}
-                aria-pressed={active}
-                onClick={() => openSectionInspector(part.id)}
-              >
-                {part.label}
-              </button>
-            );
-          })}
+          <div className="avatar-studio__layers-head">
+            <span>Layers</span>
+            <span className="avatar-studio__layers-count">{layers.length}</span>
+          </div>
+          <div className="avatar-studio__layers-list">
+            {layerItems.map((item) => {
+              const active = selectedLayer?.id === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`avatar-studio__layer-btn${active ? ' is-active' : ''}`}
+                  aria-pressed={active}
+                  title={`Edit ${item.fullName}`}
+                  onClick={() => openSectionInspector(item.id)}
+                >
+                  <span
+                    className="avatar-studio__layer-dot"
+                    aria-hidden="true"
+                    style={{ background: item.swatchBackground }}
+                  />
+                  <span>{item.pillLabel}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Action Bar */}
@@ -1398,17 +1508,19 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
             >
               ⟲ RESET
             </button>
-            <button
-              type="button"
-              className={`avatar-studio__action-btn avatar-studio__action-btn--acc${accessoriesOpen || accessory !== 'none' ? ' is-active' : ''}`}
-              title="Toggle Errl Avatar Accessories"
-              onClick={() => setAccessoriesOpen((prev) => !prev)}
-            >
-              ✨ {accessory === 'none' ? 'ACCESSORIES' : `ACC: ${accessory.toUpperCase()}`}
-            </button>
+            {ACCESSORIES_ENABLED && (
+              <button
+                type="button"
+                className={`avatar-studio__action-btn avatar-studio__action-btn--acc${accessoriesOpen || accessory !== 'none' ? ' is-active' : ''}`}
+                title="Toggle Errl Avatar Accessories"
+                onClick={() => setAccessoriesOpen((prev) => !prev)}
+              >
+                ✨ {accessory === 'none' ? 'ACCESSORIES' : `ACC: ${accessory.toUpperCase()}`}
+              </button>
+            )}
           </div>
 
-          {accessoriesOpen && (
+          {ACCESSORIES_ENABLED && accessoriesOpen && (
             <div className="avatar-studio__accessories">
               {AVATAR_ACCESSORIES.map((item) => {
                 const active = accessory === item.id;
@@ -1436,19 +1548,19 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
           </button>
         </div>
 
-        {/* Docked Split Inspector Panel */}
+        {/* Docked Side-by-Side Inspector Panel */}
         {inspectorOpen && (
-          <div className="avatar-studio__inspector" aria-label={`${getLayerDisplayName(selectedLayer)} settings`}>
+          <div className="avatar-studio__inspector" aria-label={`${getLayerDisplayName(selectedLayer, layers)} settings`}>
             <div className="avatar-studio__inspector-head">
               <span className="avatar-studio__inspector-title">
-                {getLayerDisplayName(selectedLayer)}
+                {getLayerDisplayName(selectedLayer, layers)}
               </span>
               <button
                 type="button"
                 className="avatar-studio__inspector-close"
                 onClick={() => setIsSplitOpen(false)}
-                title="Close split panel"
-                aria-label="Close split panel"
+                title="Hide controls panel"
+                aria-label="Hide controls panel"
               >
                 ✕
               </button>
@@ -1982,19 +2094,22 @@ export default function AvatarCustomizer({ onSave, initialState, onChanges, prev
     </div>
   );
 
-  if (isMounted && isFullscreen) {
-    return createPortal(
-      <div
-        className="avatar-studio-portal"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Avatar Studio"
-      >
-        {studioNode}
-      </div>,
-      document.body
-    );
-  }
+  if (!isMounted) return null;
 
-  return studioNode;
+  return createPortal(
+    <div
+      className={`avatar-studio-portal avatar-studio-portal--modal${isFullscreen ? ' is-fullscreen' : ''}`}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Avatar Studio"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !isFullscreen && onClose) {
+          onClose();
+        }
+      }}
+    >
+      {studioNode}
+    </div>,
+    document.body
+  );
 }

@@ -6,6 +6,18 @@ export const ECOSYSTEM_CHANGELOG = [
   {
     date: 'Dec 29',
     scope: 'Both',
+    headline: 'Errl Designer Overhaul & Pop-Out Avatar Studio',
+    title: 'Fix Errl Designer right-arm outline, add stage backdrop switcher, numeric slider readouts, Cloud Errls library sync & FX parity; upgrade Forum Avatar Customizer to a pop-out modal with full layers list & true fullscreen',
+    highlights: [
+      'Errl Designer: fixed legacy right-arm outline bug, added preview-only stage backdrops (None checkerboard, White, Black, RGB/Custom, Scenery), and added live numeric readouts with steppers on Wire/Outline width and transform/FX sliders.',
+      'Errl Designer: added full Cloud Errls library view/pull/edit sync, animated gradients, static/glow/chrome/image fills, independent outline finishes, and full two-way Forum Avatar sync.',
+      'Forum Avatar Customizer: switched to a responsive pop-out modal with side-by-side controls, fixed true 100vw × 100dvh Full mode, replaced the 4-part picker with a full dynamic Layers list (all duplicated eyes/parts), and temporarily disabled Accessories.',
+    ],
+    devlogUrl: '/devlog',
+  },
+  {
+    date: 'Dec 29',
+    scope: 'Both',
     headline: 'Ecosystem Unification Sprint: Bubble Lab Everywhere, Target-Aware Border FX & 4-Tab Account',
     title: 'Unify Bubble Lab across Portal subpages & Forum, split /account into 4 tabs, add per-target Border FX + Audio Wave, animated drawer divider, richer Changelog & Spot-a-Bug kit',
     highlights: [
