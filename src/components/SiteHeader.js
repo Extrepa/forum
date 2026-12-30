@@ -70,6 +70,9 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
   const [drawerBorderFx, setDrawerBorderFx] = useState('off');
   const [previewColorMode, setPreviewColorMode] = useState(null);
   const [mobileStyleOpen, setMobileStyleOpen] = useState(false);
+  const [mobileInlineStyleOpen, setMobileInlineStyleOpen] = useState(false);
+  const [stylePopoutTab, setStylePopoutTab] = useState('basic');
+  const drawerPreviewRef = useRef(false);
   const [quickStyleDirty, setQuickStyleDirty] = useState(false);
   const quickStyleDirtyRef = useRef(false);
   quickStyleDirtyRef.current = quickStyleDirty;
@@ -394,19 +397,64 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
     return 'Messages';
   }, [dmUnreadCount]);
 
+  const collapseDrawerFolds = useCallback(() => {
+    const body = mobileSheetRef.current?.querySelector('.mobile-nav-drawer__body');
+    if (!body) return;
+    body.querySelectorAll('details.mobile-nav-fold[open]').forEach((d) => {
+      d.setAttribute('data-restore-open', '1');
+      d.open = false;
+    });
+  }, []);
+
+  const restoreDrawerFolds = useCallback(() => {
+    const body = mobileSheetRef.current?.querySelector('.mobile-nav-drawer__body');
+    if (!body) return;
+    body.querySelectorAll('details.mobile-nav-fold[data-restore-open="1"]').forEach((d) => {
+      d.removeAttribute('data-restore-open');
+      d.open = true;
+    });
+  }, []);
+
   const finishMobileDrawerClose = useCallback(() => {
     if (closeFallbackTimerRef.current) {
       window.clearTimeout(closeFallbackTimerRef.current);
       closeFallbackTimerRef.current = 0;
     }
     const drawer = mobileDrawerRef.current;
+    drawerPreviewRef.current = false;
+    drawer?.classList.remove('is-preview-open');
+    restoreDrawerFolds();
     if (drawer?.open) {
       try { drawer.close(); } catch (_) {}
     }
     setMobileMenuOpen(false);
     setMobileSearchOpen(false);
     setMobileStudioOpen(false);
-  }, []);
+    setMobileInlineStyleOpen(false);
+  }, [restoreDrawerFolds]);
+
+  useEffect(() => {
+    const onOpenPreview = () => {
+      const drawer = mobileDrawerRef.current;
+      const scroller = mobileScrollerRef.current;
+      if (!drawer || drawer.open) return;
+      drawerPreviewRef.current = true;
+      drawer.classList.add('is-preview-open');
+      try { drawer.show(); } catch (_) { drawer.setAttribute('open', ''); }
+      setMobileMenuOpen(true);
+      if (scroller) scroller.scrollTo({ left: 0, behavior: 'instant' });
+    };
+    const onClosePreview = () => {
+      if (!drawerPreviewRef.current) return;
+      finishMobileDrawerClose();
+    };
+    window.addEventListener('errl:open-browse-drawer-preview', onOpenPreview);
+    window.addEventListener('errl:close-browse-drawer-preview', onClosePreview);
+    return () => {
+      window.removeEventListener('errl:open-browse-drawer-preview', onOpenPreview);
+      window.removeEventListener('errl:close-browse-drawer-preview', onClosePreview);
+    };
+  }, [finishMobileDrawerClose]);
 
   const openMobileDrawer = useCallback(async () => {
     const drawer = mobileDrawerRef.current;
@@ -1644,18 +1692,38 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
                 ) : null}
               </div>
 
-              <div className="mobile-nav-drawer__foot">
+              <div className={`mobile-nav-drawer__foot${mobileInlineStyleOpen ? ' is-inline-style-open' : ''}`}>
+                <StylePopout
+                  isOpen={mobileInlineStyleOpen}
+                  inlineOnly={true}
+                  user={user}
+                  onMinimize={() => {
+                    restoreDrawerFolds();
+                    setMobileInlineStyleOpen(false);
+                  }}
+                  onPopOut={(nextTab) => {
+                    restoreDrawerFolds();
+                    setMobileInlineStyleOpen(false);
+                    if (!drawerPreviewRef.current) closeMobileDrawer();
+                    setStylePopoutTab(nextTab === 'advanced' ? 'advanced' : 'basic');
+                    setMobileStyleOpen(true);
+                  }}
+                />
                 <div className="mobile-nav-foot-bar">
                   <div className="mobile-nav-foot-bar__row">
                     <button
                       type="button"
-                      className={`mobile-nav-style__summary${mobileStyleOpen ? ' is-open' : ''}`}
-                      aria-expanded={mobileStyleOpen ? 'true' : 'false'}
-                      aria-controls="forum-style-popout"
+                      className={`mobile-nav-style__summary${mobileInlineStyleOpen || mobileStyleOpen ? ' is-open' : ''}`}
+                      aria-expanded={mobileInlineStyleOpen ? 'true' : 'false'}
+                      aria-controls="mobile-nav-inline-style"
                       title={`Style · ${styleSummaryLabel}`}
                       onClick={() => {
-                        closeMobileDrawer();
-                        setMobileStyleOpen(true);
+                        setMobileInlineStyleOpen((p) => {
+                          const next = !p;
+                          if (next) collapseDrawerFolds();
+                          else restoreDrawerFolds();
+                          return next;
+                        });
                       }}
                     >
                       Style
@@ -1706,8 +1774,30 @@ export default function SiteHeader({ subtitle, isAdmin, isSignedIn, user, needsA
           </div>
         </dialog>
 
+      {!mobileMenuOpen && !mobileStyleOpen ? (
+        <button
+          type="button"
+          className="errl-floating-style-fab"
+          aria-label="Open Style controls"
+          title="Style"
+          onClick={() => {
+            setStylePopoutTab('basic');
+            setMobileStyleOpen(true);
+          }}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <circle cx="9.2" cy="10" r="1.1" fill="currentColor" stroke="none" />
+            <circle cx="14.2" cy="8.7" r="1.1" fill="currentColor" stroke="none" />
+            <circle cx="16.2" cy="12.5" r="1.1" fill="currentColor" stroke="none" />
+            <path d="M12 21a3 3 0 0 1-2.6-4.5c.7-1.2 2-1.5 3.1-1.5H15" />
+          </svg>
+        </button>
+      ) : null}
+
       <StylePopout
         isOpen={mobileStyleOpen}
+        initialTab={stylePopoutTab}
         onClose={() => setMobileStyleOpen(false)}
         user={user}
         onDirtyChange={handleQuickDirtyChange}

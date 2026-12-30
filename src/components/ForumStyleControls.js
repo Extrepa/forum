@@ -405,11 +405,15 @@ export default function ForumStyleControls({
   const toggleBorderFxTarget = (targetKey) => {
     updateDraft((prev) => {
       const curTargets = normalizeBorderFxTargets(prev.borderFxOpts.targets, prev.borderFxOpts.staticTarget);
+      const nextVal = !curTargets[targetKey];
+      if (nextVal && (targetKey === 'drawer' || targetKey === 'divider') && typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('errl:open-browse-drawer-preview'));
+      }
       return {
         ...prev,
         borderFxOpts: {
           ...prev.borderFxOpts,
-          targets: { ...curTargets, [targetKey]: !curTargets[targetKey] },
+          targets: { ...curTargets, [targetKey]: nextVal },
         },
       };
     });
@@ -418,11 +422,15 @@ export default function ForumStyleControls({
   const toggleSnakeTarget = (targetKey) => {
     updateDraft((prev) => {
       const curTargets = normalizeSnakeTargets(prev.borderFxOpts.snakeTargets);
+      const nextVal = !curTargets[targetKey];
+      if (nextVal && targetKey === 'drawer' && typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('errl:open-browse-drawer-preview'));
+      }
       return {
         ...prev,
         borderFxOpts: {
           ...prev.borderFxOpts,
-          snakeTargets: { ...curTargets, [targetKey]: !curTargets[targetKey] },
+          snakeTargets: { ...curTargets, [targetKey]: nextVal },
         },
       };
     });
@@ -1080,8 +1088,9 @@ export default function ForumStyleControls({
                 ? draftBorderFxOpts.cssSnakeWidth
                 : 2;
         const previewBorderW = `${Math.max(2, Math.min(5, Number(rawPreviewW) || 2))}px`;
-        const previewStaticColor = draftBorderFxOpts.staticMono ? '#e2e8f0' : (draftBorderFxOpts.staticColor || '#34e1ff');
-        const previewCrt = draftBorderFxMode === 'static' && draftBorderFxOpts.staticTarget === 'border-crt';
+        const previewStaticStyle = draftBorderFxOpts.staticStyle || (draftBorderFxOpts.staticMono === false ? 'color' : 'mono');
+        const previewStaticColor = previewStaticStyle === 'mono' ? '#e2e8f0' : previewStaticStyle === 'rainbow' ? '#ff34f5' : previewStaticStyle === 'heat' ? '#f97316' : previewStaticStyle === 'cyan' ? '#34e1ff' : previewStaticStyle === 'magenta' ? '#ff34f5' : (draftBorderFxOpts.staticColor || '#34e1ff');
+        const previewCrt = draftBorderFxMode === 'static' && Boolean(draftBorderFxOpts.staticCrt);
         return (
         <div
           className="errl-studio-preview"
@@ -1424,23 +1433,53 @@ export default function ForumStyleControls({
                 </>
               ) : null}
 
-              {draftBorderFxMode === 'static' ? (
+              {draftBorderFxMode === 'static' ? (() => {
+                const stStyle = draftBorderFxOpts.staticStyle || (draftBorderFxOpts.staticMono === false ? 'color' : 'mono');
+                return (
                 <>
                   <div className="errl-studio-list">
                     <StudioToggleRow
                       id={`${idPrefix}-static-crt`}
                       label="CRT backdrop overlay"
-                      description="Subtle scanlines & grain across the page"
-                      checked={draftBorderFxOpts.staticCrt !== false}
+                      description="Subtle scanlines & grain behind page content"
+                      checked={Boolean(draftBorderFxOpts.staticCrt)}
                       onChange={(c) => patchBorderFxOpts({ staticCrt: c })}
                     />
                     <StudioToggleRow
                       id={`${idPrefix}-static-anim`}
                       label="Animate static"
-                      checked={draftBorderFxOpts.staticAnimated !== false}
+                      checked={Boolean(draftBorderFxOpts.staticAnimated)}
                       onChange={(c) => patchBorderFxOpts({ staticAnimated: c })}
                     />
                   </div>
+                  <div className="errl-studio-field">
+                    <span>Color / style</span>
+                    <ErrlSelect
+                      ariaLabel="Static color style"
+                      value={stStyle}
+                      options={[
+                        { value: 'mono', label: 'Monochrome' },
+                        { value: 'rainbow', label: 'Rainbow' },
+                        { value: 'neon', label: 'Neon' },
+                        { value: 'heat', label: 'Heat' },
+                        { value: 'cyan', label: 'Cyan' },
+                        { value: 'magenta', label: 'Magenta' },
+                        { value: 'color', label: 'Custom' },
+                      ]}
+                      onChange={(val) => patchBorderFxOpts({ staticStyle: val, staticMono: val === 'mono' })}
+                    />
+                  </div>
+                  {stStyle === 'color' ? (
+                    <label className="errl-studio-inline-color">
+                      <span>Tint color</span>
+                      <input
+                        type="color"
+                        className="errl-fx-tune__color"
+                        value={draftBorderFxOpts.staticColor}
+                        onChange={(e) => patchBorderFxOpts({ staticColor: e.target.value, staticStyle: 'color', staticMono: false })}
+                      />
+                    </label>
+                  ) : null}
                   <div className="errl-studio-slider-grid errl-studio-slider-grid--3">
                     <StudioStepSlider
                       id={`${idPrefix}-static-density`}
@@ -1476,20 +1515,6 @@ export default function ForumStyleControls({
                       onChange={(v) => patchBorderFxOpts({ staticBrightness: v })}
                     />
                   </div>
-                  <div className="errl-studio-list">
-                    <StudioToggleRow id={`${idPrefix}-static-mono`} label="Monochrome grain" checked={draftBorderFxOpts.staticMono} onChange={(c) => patchBorderFxOpts({ staticMono: c })} />
-                  </div>
-                  {!draftBorderFxOpts.staticMono ? (
-                    <label className="errl-studio-inline-color">
-                      <span>Tint color</span>
-                      <input
-                        type="color"
-                        className="errl-fx-tune__color"
-                        value={draftBorderFxOpts.staticColor}
-                        onChange={(e) => patchBorderFxOpts({ staticColor: e.target.value })}
-                      />
-                    </label>
-                  ) : null}
                   {draftBorderFxOpts.staticAnimated ? (
                     <StudioStepSlider
                       id={`${idPrefix}-static-speed`}
@@ -1504,7 +1529,8 @@ export default function ForumStyleControls({
                     />
                   ) : null}
                 </>
-              ) : null}
+                );
+              })() : null}
 
               {draftBorderFxMode === 'snake-css' ? (
                 <>
@@ -1783,6 +1809,29 @@ export default function ForumStyleControls({
                   />
                 ) : null}
               </MobileSliderLockGroup>
+              <div className="errl-studio-field">
+                <span>Track position</span>
+                <SegmentedPills
+                  options={[
+                    { value: 'rail', label: 'On Rail' },
+                    { value: 'inside', label: 'Inside' },
+                    { value: 'outside', label: 'Outside' },
+                  ]}
+                  defaultValue="rail"
+                  value={draftBorderFxOpts.snakePosition || 'rail'}
+                  onSelect={(v) => patchBorderFxOpts({ snakePosition: v })}
+                  ariaLabel="Bubble Snake track position"
+                />
+              </div>
+              <div className="errl-studio-list">
+                <StudioToggleRow
+                  id={`${idPrefix}-q-snake-ride-wave`}
+                  label="Ride Audio Wave"
+                  description="Wiggle along active Audio Wave path"
+                  checked={draftBorderFxOpts.snakeRideWave !== false}
+                  onChange={(c) => patchBorderFxOpts({ snakeRideWave: c })}
+                />
+              </div>
             </div>
           </StudioAccordion>
         ) : null}
@@ -2027,6 +2076,30 @@ export default function ForumStyleControls({
                   />
                 </div>
                 </MobileSliderLockGroup>
+                <div className="errl-studio-field">
+                  <span>Track position</span>
+                  <SegmentedPills
+                    options={[
+                      { value: 'rail', label: 'On Rail' },
+                      { value: 'inside', label: 'Inside' },
+                      { value: 'outside', label: 'Outside' },
+                    ]}
+                    defaultValue="rail"
+                    value={draftBorderFxOpts.snakePosition || 'rail'}
+                    disabled={!draftHeaderSnakeEnabled}
+                    onSelect={(v) => patchBorderFxOpts({ snakePosition: v })}
+                    ariaLabel="Bubble Snake track position"
+                  />
+                </div>
+                <div className="errl-studio-list">
+                  <StudioToggleRow
+                    id={`${idPrefix}-snake-ride-wave`}
+                    label="Ride Audio Wave"
+                    description="Wiggle along active Audio Wave path"
+                    checked={draftBorderFxOpts.snakeRideWave !== false}
+                    onChange={(c) => patchBorderFxOpts({ snakeRideWave: c })}
+                  />
+                </div>
               </div>
             </StudioAccordion>
             ) : null}
