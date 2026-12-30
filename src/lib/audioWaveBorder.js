@@ -178,7 +178,10 @@ export function createAudioWaveController({ getTargetElements, getOpts, onEnergy
   };
 
   const getShapeModeForTarget = (el) => {
-    if (el?.classList?.contains('site-header') || el?.classList?.contains('errl-header')) return 'bottom';
+    if (el?.classList?.contains('site-header')) {
+      return typeof window !== 'undefined' && window.innerWidth > 640 ? 'closed' : 'bottom';
+    }
+    if (el?.classList?.contains('errl-header')) return 'bottom';
     if (el?.classList?.contains('mobile-nav-drawer__sheet') || el?.classList?.contains('errl-browse-drawer__sheet')) return 'drawer-3side';
     return 'closed';
   };
@@ -190,6 +193,17 @@ export function createAudioWaveController({ getTargetElements, getOpts, onEnergy
 
   const measureEntry = (entry) => {
     const el = entry.el;
+    const nextShapeMode = getShapeModeForTarget(el);
+    if (nextShapeMode !== entry.shapeMode) {
+      entry.shapeMode = nextShapeMode;
+      entry.inset = nextShapeMode === 'closed' ? getInsetForTarget(el) : 0;
+      const nextSvgClass = nextShapeMode === 'bottom'
+        ? 'errl-audio-wave-svg errl-audio-wave-svg--header'
+        : nextShapeMode === 'drawer-3side' || entry.inset > 0
+          ? 'errl-audio-wave-svg errl-audio-wave-svg--inset'
+          : 'errl-audio-wave-svg';
+      entry.svg.setAttribute('class', nextSvgClass);
+    }
     const w = el.clientWidth;
     const h = el.clientHeight;
     const r = parseFloat(window.getComputedStyle(el).borderTopLeftRadius) || 0;
