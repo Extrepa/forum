@@ -4,10 +4,16 @@ import { useEffect, useRef, useState } from 'react';
 
 /**
  * Reveals overflowing single-line text via a gentle horizontal slide.
- * - mode="auto": periodically scrolls to reveal overflowing text (e.g., detail breadcrumb).
+ * - mode="auto": periodically scrolls to reveal overflowing text (e.g., detail breadcrumb, status).
  * - mode="tap": scrolls on tap/hover when overflowing (e.g., long post titles in lists).
  */
-export default function MarqueeText({ children, mode = 'tap', className = '', title }) {
+export default function MarqueeText({
+  children,
+  mode = 'tap',
+  className = '',
+  title,
+  hoverParentSelector = null,
+}) {
   const outerRef = useRef(null);
   const innerRef = useRef(null);
   const [shiftPx, setShiftPx] = useState(0);
@@ -18,21 +24,55 @@ export default function MarqueeText({ children, mode = 'tap', className = '', ti
     const inner = innerRef.current;
     if (!outer || !inner) return undefined;
 
+    let cancelled = false;
     const measure = () => {
-      const overflow = Math.ceil(inner.scrollWidth - outer.clientWidth);
+      if (cancelled) return;
+      const innerWidth = Math.max(inner.scrollWidth, inner.getBoundingClientRect().width);
+      const overflow = Math.ceil(innerWidth - outer.clientWidth);
       setShiftPx(overflow > 6 ? overflow + 12 : 0);
     };
 
     measure();
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(measure).catch(() => {});
+    }
     if (typeof ResizeObserver !== 'undefined') {
       const ro = new ResizeObserver(measure);
       ro.observe(outer);
       ro.observe(inner);
-      return () => ro.disconnect();
+      return () => {
+        cancelled = true;
+        ro.disconnect();
+      };
     }
     window.addEventListener('resize', measure, { passive: true });
-    return () => window.removeEventListener('resize', measure);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('resize', measure);
+    };
   }, [children]);
+
+  useEffect(() => {
+    if (mode !== 'tap' || !hoverParentSelector || shiftPx <= 0) return undefined;
+    const outer = outerRef.current;
+    const host = outer?.closest?.(hoverParentSelector);
+    if (!host) return undefined;
+
+    const handleEnter = () => setActive(true);
+    const handleLeave = () => setActive(false);
+
+    host.addEventListener('mouseenter', handleEnter);
+    host.addEventListener('mouseleave', handleLeave);
+    host.addEventListener('focusin', handleEnter);
+    host.addEventListener('focusout', handleLeave);
+
+    return () => {
+      host.removeEventListener('mouseenter', handleEnter);
+      host.removeEventListener('mouseleave', handleLeave);
+      host.removeEventListener('focusin', handleEnter);
+      host.removeEventListener('focusout', handleLeave);
+    };
+  }, [mode, hoverParentSelector, shiftPx]);
 
   useEffect(() => {
     if (mode !== 'auto' || shiftPx <= 0) {

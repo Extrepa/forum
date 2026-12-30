@@ -26,6 +26,13 @@ API route groups live under `src/app/api/`: `account`, `admin`, `auth`, `claim`,
 
 ## Recent updates (December 2026)
 
+### `feat/style-popout-save-presets-12-29` (Dec 29 — merged & deployed)
+
+- **Full 4-sided header perimeter on both desktop & mobile:** Updated `audioWaveBorder.js` and `ForumBorderFxHost.js` so Forum `header.site-header` always uses `'closed'` 4-sided perimeter on all viewports (keeping bottom-only exclusively for Portal's flush header).
+- **Bottom-left Style Pop-Out, inline rainbow handle & rearranged Bubble Snake:** Anchored `.errl-style-popout` to bottom-left (auto-shifting on desktop when drawer preview opens), moved the Errl Phone animated rainbow drag handle inline inside `.errl-style-popout__head`, hid `::before` at rest, and rearranged Bubble Snake controls with `Track position` gated underneath `Ride Audio Wave`.
+- **Explicit Basic `Save` for guests & members + Basic `My presets`:** Shortened `"Save to Account"` → **`Save`** for both guests and members (preview-only until clicked); restored read-only `errl_guest_ui_prefs_v1` hydration in `UiPrefsProvider.js` so explicit guest `Save` persists across reloads and shows a **`Saved locally ✓`** multi-preset account note + `Sign in` link; added **`My presets`** in Basic (`StylePopout.js`) live-synced with `studioPresets.js` (`STUDIO_PRESETS_EVENT`) + compact guest upsell strip (suppressed while the green `Saved locally ✓` banner is visible), with mobile specificity guards in `globals.css`.
+- **Feed/Devlog filtering & `MarqueeText` polish:** Hardened `is_deleted`/`is_hidden`/`moved_to_id = ''` filters across `src/app/api/devlog/route.js`, `src/app/devlog/page.js`, `src/app/feed/page.js`, and `src/app/page.js`; upgraded `MarqueeText.js` with `hoverParentSelector` for `PostMetaBar.js` (`.list-item`) and live marquee scrolling on mood & status in `SiteHeader.js` user mini-menu.
+
 ### `fix/header-perimeter-snake-growth-gpu-hints-12-29` (Dec 29 — merged & deployed)
 
 - **Desktop 4-sided header vs. mobile bottom-only header:** Updated `audioWaveBorder.js` and `ForumBorderFxHost.js` so `header.site-header` wraps all 4 rounded sides on desktop (`> 640px`) and dynamically switches on resize to bottom-only on mobile (`<= 640px`), with `.errl-snake-target--header-closed` (`inset: -16px`) for full-perimeter breathing room.

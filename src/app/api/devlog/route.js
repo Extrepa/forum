@@ -23,6 +23,9 @@ export async function GET(request) {
               (SELECT COUNT(*) FROM dev_log_comments WHERE dev_log_comments.log_id = dev_logs.id AND dev_log_comments.is_deleted = 0) AS comment_count
        FROM dev_logs
        JOIN users ON users.id = dev_logs.author_user_id
+       WHERE (dev_logs.moved_to_id IS NULL OR dev_logs.moved_to_id = '')
+         AND (dev_logs.is_hidden = 0 OR dev_logs.is_hidden IS NULL)
+         AND (dev_logs.is_deleted = 0 OR dev_logs.is_deleted IS NULL)
        ORDER BY dev_logs.created_at DESC
        LIMIT 50`
     )

@@ -71,6 +71,9 @@ export default async function DevLogPage({ searchParams }) {
                   COALESCE(dev_logs.is_pinned, 0) AS is_pinned
            FROM dev_logs
            JOIN users ON users.id = dev_logs.author_user_id
+           WHERE 1 = 1
+             ${hiddenFilter}
+             AND (dev_logs.is_deleted = 0 OR dev_logs.is_deleted IS NULL)
            ORDER BY is_pinned DESC, dev_logs.created_at DESC
            LIMIT 50`
         )

@@ -5,6 +5,28 @@ import Link from 'next/link';
 import { useUiPrefs } from './UiPrefsProvider';
 import ForumStyleControls from './ForumStyleControls';
 import ErrlTabSwitcher from './ErrlTabSwitcher';
+import ErrlSelect from './ErrlSelect';
+import {
+  FORUM_BORDER_FX_KEY,
+  readBorderFxOpts,
+  readHeaderSnakeEnabled,
+} from './ForumBorderFxHost';
+import { readBackdropFxPrefs } from '../lib/backdropFxPrefs';
+import {
+  STUDIO_PRESETS_EVENT,
+  deleteStudioPreset,
+  readStudioPresets,
+  saveStudioPreset,
+} from '../lib/studioPresets';
+import {
+  STYLE_PREVIEW_EVENT,
+  clearStylePreview,
+  getStylePreview,
+  setStylePreview,
+} from '../lib/stylePreviewBus';
+
+const BASIC_PREVIEW_KEYS = ['uiColorMode', 'uiBorderColor', 'uiInvertColors'];
+const GUEST_UI_PREFS_KEY = 'errl_guest_ui_prefs_v1';
 
 export const OPEN_STYLE_POPOUT_EVENT = 'errl:open-style-popout';
 
@@ -36,20 +58,63 @@ export default function StylePopout({
     setUiBorderColor,
     uiInvertColors,
     setUiInvertColors,
+    avatarFrameMode,
   } = useUiPrefs();
 
   const [tab, setTab] = useState(initialTab);
   const [collapsed, setCollapsed] = useState(false);
   const [pos, setPos] = useState(null);
   const [resetArmed, setResetArmed] = useState(false);
+  const [previewSnap, setPreviewSnap] = useState(() => (typeof window !== 'undefined' ? getStylePreview() : null));
+  const [savingBasic, setSavingBasic] = useState(false);
+  const [savedFlashMode, setSavedFlashMode] = useState(null); // null | 'account' | 'guest'
+  const [savedPresets, setSavedPresets] = useState([]);
+  const [selectedPresetId, setSelectedPresetId] = useState('');
+  const [presetSaveOpen, setPresetSaveOpen] = useState(false);
+  const [presetNameInput, setPresetNameInput] = useState('');
+  const [presetNotice, setPresetNotice] = useState('');
   const resetTimerRef = useRef(null);
+  const savedTimerRef = useRef(null);
+  const presetNoticeTimerRef = useRef(null);
   const panelRef = useRef(null);
 
-  const colorMode = Number(uiColorMode ?? 0);
-  const borderColor = typeof uiBorderColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(uiBorderColor)
+  useEffect(() => {
+    const syncPresets = () => {
+      const next = readStudioPresets();
+      setSavedPresets(next);
+      setSelectedPresetId((prev) => (prev && next.some((p) => p.id === prev) ? prev : ''));
+    };
+    syncPresets();
+    window.addEventListener(STUDIO_PRESETS_EVENT, syncPresets);
+    return () => window.removeEventListener(STUDIO_PRESETS_EVENT, syncPresets);
+  }, []);
+
+  useEffect(() => {
+    const syncPreview = () => {
+      const cur = getStylePreview();
+      setPreviewSnap(cur ? { ...cur } : null);
+    };
+    syncPreview();
+    window.addEventListener(STYLE_PREVIEW_EVENT, syncPreview);
+    return () => window.removeEventListener(STYLE_PREVIEW_EVENT, syncPreview);
+  }, []);
+
+  const savedMode = Number(uiColorMode ?? 0);
+  const savedBorderColor = typeof uiBorderColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(uiBorderColor)
     ? uiBorderColor
     : '#34e1ff';
-  const invert = Boolean(uiInvertColors);
+  const savedInvert = Boolean(uiInvertColors);
+
+  const colorMode = previewSnap?.uiColorMode !== undefined ? Number(previewSnap.uiColorMode) : savedMode;
+  const borderColor =
+    typeof previewSnap?.uiBorderColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(previewSnap.uiBorderColor)
+      ? previewSnap.uiBorderColor
+      : savedBorderColor;
+  const invert = previewSnap?.uiInvertColors !== undefined ? Boolean(previewSnap.uiInvertColors) : savedInvert;
+  const isBasicDirty =
+    colorMode !== savedMode ||
+    borderColor.toLowerCase() !== savedBorderColor.toLowerCase() ||
+    invert !== savedInvert;
 
   const disarmReset = () => {
     if (resetTimerRef.current) {
@@ -69,22 +134,165 @@ export default function StylePopout({
 
   useEffect(() => () => {
     if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+    if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+    if (presetNoticeTimerRef.current) clearTimeout(presetNoticeTimerRef.current);
   }, []);
 
-  const applyBasic = async ({ nextMode = colorMode, nextBorder = borderColor, nextInvert = invert }) => {
-    setUiColorMode(nextMode);
-    setUiBorderColor(nextBorder);
-    setUiInvertColors(nextInvert);
+  const flashPresetNotice = (msg) => {
+    setPresetNotice(msg);
+    if (presetNoticeTimerRef.current) clearTimeout(presetNoticeTimerRef.current);
+    presetNoticeTimerRef.current = setTimeout(() => {
+      presetNoticeTimerRef.current = null;
+      setPresetNotice('');
+    }, 2600);
+  };
+
+  const applyBasic = ({ nextMode = colorMode, nextBorder = borderColor, nextInvert = invert }) => {
+    if (savedTimerRef.current) {
+      clearTimeout(savedTimerRef.current);
+      savedTimerRef.current = null;
+    }
+    setSavedFlashMode(null);
+    const matchesSaved =
+      Number(nextMode) === savedMode &&
+      String(nextBorder || '#34e1ff').toLowerCase() === savedBorderColor.toLowerCase() &&
+      Boolean(nextInvert) === savedInvert;
+    if (matchesSaved) {
+      clearStylePreview(BASIC_PREVIEW_KEYS);
+      return;
+    }
+    setStylePreview({
+      uiColorMode: nextMode,
+      uiBorderColor: nextBorder,
+      uiInvertColors: Boolean(nextInvert),
+    });
+  };
+
+  const handleDiscardBasic = () => {
+    clearStylePreview(BASIC_PREVIEW_KEYS);
+  };
+
+  const handleSaveBasic = async () => {
+    if (savingBasic || !isBasicDirty) return;
     if (!isSignedIn) {
       try {
         window.localStorage.setItem(
-          'errl_guest_ui_prefs_v1',
-          JSON.stringify({
-            colorMode: nextMode,
-            borderColor: nextBorder,
-            invertColors: Boolean(nextInvert),
-          }),
+          GUEST_UI_PREFS_KEY,
+          JSON.stringify({ colorMode, borderColor, invertColors: invert })
         );
+      } catch {
+        // ignore storage errors
+      }
+      setUiColorMode(colorMode);
+      setUiBorderColor(borderColor);
+      setUiInvertColors(invert);
+      clearStylePreview(BASIC_PREVIEW_KEYS);
+      setSavedFlashMode('guest');
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+      savedTimerRef.current = setTimeout(() => {
+        savedTimerRef.current = null;
+        setSavedFlashMode(null);
+      }, 8000);
+      return;
+    }
+    setSavingBasic(true);
+    try {
+      const res = await fetch('/api/auth/ui-prefs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          colorMode,
+          borderColor,
+          invertColors: invert,
+        }),
+      });
+      if (res.ok) {
+        setUiColorMode(colorMode);
+        setUiBorderColor(borderColor);
+        setUiInvertColors(invert);
+        clearStylePreview(BASIC_PREVIEW_KEYS);
+        setSavedFlashMode('account');
+        if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+        savedTimerRef.current = setTimeout(() => {
+          savedTimerRef.current = null;
+          setSavedFlashMode(null);
+        }, 2500);
+      }
+    } catch {
+      // keep preview active if network save fails
+    } finally {
+      setSavingBasic(false);
+    }
+  };
+
+  const handleApplyPreset = (presetId) => {
+    setSelectedPresetId(presetId);
+    if (!presetId) return;
+    const found = savedPresets.find((p) => p.id === presetId);
+    if (!found?.snapshot) return;
+    const snap = found.snapshot;
+    applyBasic({
+      nextMode: Number(snap.colorMode ?? 0),
+      nextBorder:
+        typeof snap.borderColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(snap.borderColor)
+          ? snap.borderColor
+          : '#34e1ff',
+      nextInvert: Boolean(snap.invertColors),
+    });
+    flashPresetNotice(`Applied "${found.name}".`);
+  };
+
+  const handleSavePresetSubmit = (ev) => {
+    ev.preventDefault();
+    let borderFxMode = 'off';
+    let portalFxEnabled = true;
+    try {
+      borderFxMode = window.localStorage.getItem(FORUM_BORDER_FX_KEY) || 'off';
+      portalFxEnabled = window.localStorage.getItem('errl_forum_portal_fx') !== '0';
+    } catch {
+      // ignore storage errors
+    }
+    const res = saveStudioPreset(presetNameInput, {
+      colorMode,
+      borderColor,
+      invertColors: invert,
+      avatarFrameMode,
+      borderFxMode,
+      borderFxOpts: readBorderFxOpts(),
+      headerSnakeEnabled: readHeaderSnakeEnabled(),
+      portalFxEnabled,
+      backdropFx: readBackdropFxPrefs(),
+    });
+    if (!res.ok) {
+      flashPresetNotice(res.error || 'Enter a preset name.');
+      return;
+    }
+    setSavedPresets(res.presets);
+    setSelectedPresetId(res.preset.id);
+    setPresetNameInput('');
+    setPresetSaveOpen(false);
+    flashPresetNotice(`Saved preset "${res.preset.name}".`);
+  };
+
+  const handleDeletePreset = () => {
+    if (!selectedPresetId) return;
+    const found = savedPresets.find((p) => p.id === selectedPresetId);
+    const next = deleteStudioPreset(selectedPresetId);
+    setSavedPresets(next);
+    setSelectedPresetId('');
+    flashPresetNotice(found ? `Deleted "${found.name}".` : 'Preset deleted.');
+  };
+
+  const handleResetBasic = async () => {
+    clearStylePreview(BASIC_PREVIEW_KEYS);
+    setSelectedPresetId('');
+    const defaults = { colorMode: 0, borderColor: '#34e1ff', invertColors: false };
+    setUiColorMode(defaults.colorMode);
+    setUiBorderColor(defaults.borderColor);
+    setUiInvertColors(defaults.invertColors);
+    if (!isSignedIn) {
+      try {
+        window.localStorage.removeItem(GUEST_UI_PREFS_KEY);
       } catch {
         // ignore storage errors
       }
@@ -94,14 +302,16 @@ export default function StylePopout({
       await fetch('/api/auth/ui-prefs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          colorMode: nextMode,
-          borderColor: nextBorder,
-          invertColors: nextInvert,
-        }),
+        body: JSON.stringify(defaults),
       });
+      setSavedFlashMode('account');
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+      savedTimerRef.current = setTimeout(() => {
+        savedTimerRef.current = null;
+        setSavedFlashMode(null);
+      }, 2500);
     } catch {
-      // keep local preview active
+      // ignore network error
     }
   };
 
@@ -213,6 +423,121 @@ export default function StylePopout({
         />
       </label>
 
+      {savedFlashMode === 'account' && !isBasicDirty ? (
+        <div className="errl-basic-save-bar errl-basic-save-bar--saved" role="status">
+          <span className="errl-basic-save-bar__msg">Saved to your account ✓</span>
+        </div>
+      ) : savedFlashMode === 'guest' && !isBasicDirty ? (
+        <div className="errl-basic-save-bar errl-basic-save-bar--saved errl-basic-save-bar--guest-upsell" role="status">
+          <div className="errl-basic-save-bar__copy">
+            <span className="errl-basic-save-bar__msg">Saved locally ✓</span>
+            <span className="errl-basic-save-bar__sub">Sign in or make an account to save multiple presets &amp; sync across devices.</span>
+          </div>
+          <Link href="/?auth=signin" className="errl-basic-save-btn" onClick={onClose}>
+            Sign in
+          </Link>
+        </div>
+      ) : isBasicDirty ? (
+        <div className="errl-basic-save-bar" role="status">
+          <span className="errl-basic-save-bar__msg">Unsaved preview</span>
+          <div className="errl-basic-save-bar__btns">
+            <button
+              type="button"
+              className="errl-basic-discard-btn"
+              disabled={savingBasic}
+              onClick={handleDiscardBasic}
+            >
+              Discard
+            </button>
+            <button
+              type="button"
+              className="errl-basic-save-btn"
+              disabled={savingBasic}
+              onClick={handleSaveBasic}
+            >
+              {savingBasic ? 'Saving…' : 'Save'}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {isSignedIn ? (
+        <div className="errl-style-presets">
+          <div className="errl-browse-style__sublabel">My presets</div>
+          <div className="errl-style-presets__bar">
+            <ErrlSelect
+              ariaLabel="Saved presets"
+              value={selectedPresetId}
+              placeholder={savedPresets.length > 0 ? 'Saved presets…' : 'No saved presets yet'}
+              options={[
+                { value: '', label: savedPresets.length > 0 ? 'Saved presets…' : 'No saved presets yet' },
+                ...savedPresets.map((preset) => ({ value: preset.id, label: preset.name })),
+              ]}
+              onChange={(val) => handleApplyPreset(val)}
+            />
+            <button
+              type="button"
+              className="errl-style-presets__btn"
+              onClick={() => {
+                setPresetSaveOpen((v) => !v);
+                setPresetNameInput('');
+              }}
+            >
+              + Preset
+            </button>
+            {selectedPresetId ? (
+              <button
+                type="button"
+                className="errl-style-presets__btn errl-style-presets__btn--danger"
+                onClick={handleDeletePreset}
+                title="Delete selected preset"
+              >
+                Delete
+              </button>
+            ) : null}
+          </div>
+          {presetSaveOpen ? (
+            <form className="errl-style-presets__form" onSubmit={handleSavePresetSubmit}>
+              <input
+                type="text"
+                className="errl-style-presets__input"
+                maxLength={32}
+                value={presetNameInput}
+                onChange={(e) => setPresetNameInput(e.target.value)}
+                placeholder="Name this preset…"
+                aria-label="Preset name"
+                autoFocus
+              />
+              <button type="submit" className="errl-basic-save-btn">
+                Save
+              </button>
+              <button
+                type="button"
+                className="errl-basic-discard-btn"
+                onClick={() => setPresetSaveOpen(false)}
+              >
+                Cancel
+              </button>
+            </form>
+          ) : null}
+          {presetNotice ? (
+            <div className="errl-style-presets__notice" role="status">{presetNotice}</div>
+          ) : null}
+        </div>
+      ) : savedFlashMode !== 'guest' || isBasicDirty ? (
+        <div className="errl-style-presets-upsell">
+          <div className="errl-style-presets-upsell__row">
+            <span className="errl-style-presets-upsell__title">Want multiple saved presets?</span>
+            <Link href="/?auth=signin" className="errl-style-presets-upsell__link" onClick={onClose}>
+              Sign in
+            </Link>
+          </div>
+          <p className="errl-style-presets-upsell__note">
+            Save your look locally now, or create an account to save &amp; switch multiple presets.
+          </p>
+        </div>
+      ) : null}
+
       <div className="errl-style-popout__actions errl-style-popout__actions--basic">
         <a
           href="https://errl.wtf/?dev=1"
@@ -228,7 +553,7 @@ export default function StylePopout({
           onClick={() => {
             if (resetArmed) {
               disarmReset();
-              applyBasic({ nextMode: 0, nextBorder: '#34e1ff', nextInvert: false });
+              handleResetBasic();
               return;
             }
             setResetArmed(true);
@@ -319,6 +644,7 @@ export default function StylePopout({
             <span className="errl-style-popout__dot" aria-hidden="true" />
             <span className="errl-style-popout__title">Style</span>
           </div>
+          <span className="errl-style-popout__vibe-bar" aria-hidden="true" />
           <div className="errl-style-popout__head-actions">
             <button
               type="button"

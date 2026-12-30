@@ -178,9 +178,7 @@ export function createAudioWaveController({ getTargetElements, getOpts, onEnergy
   };
 
   const getShapeModeForTarget = (el) => {
-    if (el?.classList?.contains('site-header')) {
-      return typeof window !== 'undefined' && window.innerWidth > 640 ? 'closed' : 'bottom';
-    }
+    if (el?.classList?.contains('site-header')) return 'closed';
     if (el?.classList?.contains('errl-header')) return 'bottom';
     if (el?.classList?.contains('mobile-nav-drawer__sheet') || el?.classList?.contains('errl-browse-drawer__sheet')) return 'drawer-3side';
     return 'closed';
