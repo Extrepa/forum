@@ -1,6 +1,6 @@
 # Errl Forum — Route & Component Map (`FORUM_MAP.md`)
 
-**Last updated:** 2026-12-27
+**Last updated:** 2026-12-29
 Jump directly to the exact page, component, API, and helper files for any Forum surface.
 
 ---
@@ -10,9 +10,9 @@ Jump directly to the exact page, component, API, and helper files for any Forum 
 | Surface | Pages / Components | Lib / Styles |
 |---------|--------------------|--------------|
 | **Root Layout & Providers** | `src/app/layout.js`, `src/components/UiPrefsProvider.js`, `src/components/BoomboxPrefsProvider.js` | `src/app/globals.css`, `src/lib/stylePreviewBus.js` |
-| **Site Header, Browse & User Mini-Menu** | `src/components/SiteHeader.js`, `src/components/NavLinks.js`, `src/components/ForumBrowsePulse.js`, `src/components/HeaderAccountButton.js` | `src/lib/anchoredPopover.js` |
-| **Backdrop & Rising Bubbles** | `src/components/PortalBackdrop.js` | `src/lib/backdropFxPrefs.js`, `src/lib/moodThemes.js` |
-| **Border FX & Header Bubble Snake** | `src/components/ForumBorderFxHost.js`, `src/components/CompactFxControls.js`, `src/components/MobileSliderGuard.js` | `src/lib/fxIntensityPresets.js` |
+| **Site Header, Browse & User Mini-Menu** | `src/components/SiteHeader.js`, `src/components/StylePopout.js`, `src/components/SpotABugTool.js`, `src/components/NavLinks.js`, `src/components/ForumBrowsePulse.js`, `src/components/HeaderAccountButton.js` | `src/lib/anchoredPopover.js` |
+| **Backdrop & Rising Bubbles** | `src/components/PortalBackdrop.js` | `src/lib/backdropFxPrefs.js`, `src/lib/bubbleLabConfig.js`, `src/lib/bubbleLabRenderer.js`, `src/lib/moodThemes.js` |
+| **Border FX & Header Bubble Snake** | `src/components/ForumBorderFxHost.js`, `src/components/CompactFxControls.js`, `src/components/MobileSliderGuard.js` | `src/lib/fxIntensityPresets.js`, `public/icons/errl-face-2.svg` |
 | **Errl Boombox** | `src/components/boombox/*` | `src/components/boombox/storage.js` |
 | **Shared Dates & Formatting** | `src/components/FormattedDate.js`, `src/components/PostHeader.js`, `src/components/PostMetaBar.js` | `src/lib/dates.js` (responsive full-text `<time>` ladder + relative hover tooltips) |
 
@@ -45,7 +45,7 @@ Jump directly to the exact page, component, API, and helper files for any Forum 
 | Surface | Routes / Pages | Components / Lib |
 |---------|----------------|------------------|
 | **Auth, OAuth & Reset** | `src/app/api/auth/**`, `src/app/api/claim/**` | `ClaimUsernameForm.js`, `src/lib/auth.js`, `src/lib/session.js`, `src/lib/passwords.js`, `src/lib/authTokens.js`, `src/lib/cors.js`, `src/lib/roles.js` (single source of truth for `Driplet`, `Drip Nomad`, `Drip Guardian`, `Drip Warden` labels and role colors) |
-| **Account Tabs & Settings** | `src/app/account/page.js`, `src/app/account/AccountTabsClient.js`, `src/app/account/AccountSettings.js`, `src/app/api/account/posted-media/route.js` | `src/components/ForumStyleControls.js`, `src/components/AccountMediaLibraryModal.js`, `src/components/DeleteConfirmModal.js`, `src/lib/mediaLimits.js`, `src/lib/studioPresets.js`, `src/lib/stylePreviewBus.js` |
+| **Account Tabs & Settings** | `src/app/account/page.js`, `src/app/account/AccountTabsClient.js`, `src/app/account/AccountSettings.js`, `src/app/api/account/posted-media/route.js` | `src/components/ForumStyleControls.js`, `src/components/ErrlSelect.js`, `src/components/AccountMediaLibraryModal.js`, `src/components/DeleteConfirmModal.js`, `src/lib/mediaLimits.js`, `src/lib/studioPresets.js`, `src/lib/stylePreviewBus.js` |
 | **Avatar Studio** | `src/app/account/page.js`, `src/app/api/account/avatar/route.js`, `src/app/api/account/errl-designs/**`, `src/app/api/media/**` | `AvatarCustomizer.js`, `AvatarImage.js`, `ErrlFaceSvg.js`, `ProfileAvatarHero.js`, `src/lib/media.js` |
 | **Public Profile** | `src/app/profile/[username]/page.js` | `ProfileTabsClient.js`, `ProfileMoodSongBlock.js`, `ProfileSongPlayer.js`, `Username.js`, `src/lib/usernameColor.js` |
 

@@ -13,15 +13,12 @@ import {
   FORUM_BORDER_FX_KEY,
   FORUM_HEADER_SNAKE_KEY,
   JUMPER_PALETTE_COLORS,
-  SITE_STYLE_ISOLATED_EVENT,
   borderFxOptsEqual,
-  isSiteStyleIsolated,
   normalizeBorderFxTargets,
   normalizeSnakeTargets,
   readBorderFxOpts,
   readHeaderSnakeEnabled,
   saveBorderFxOpts,
-  setSiteStyleIsolated,
   writeBorderFxCookie,
 } from './ForumBorderFxHost';
 import ErrlSelect from './ErrlSelect';
@@ -31,7 +28,6 @@ import Username from './Username';
 import { getAvatarUrl } from '../lib/media';
 import { getUsernameColorIndex } from '../lib/usernameColor';
 import { roleColorVar, roleDisplayLabel } from '../lib/roles';
-import { FX_INTENSITY_KEY } from '../lib/fxIntensityPresets';
 import {
   DEFAULT_BACKDROP_FX,
   readBackdropFxPrefs,
@@ -231,19 +227,6 @@ function getDirtyKeys(draft, saved) {
   return keys;
 }
 
-function isAmbientDefault(snap) {
-  return (
-    Number(snap.colorMode) === 0 &&
-    normalizeHexColor(snap.borderColor) === '#34e1ff' &&
-    !snap.invertColors &&
-    Boolean(snap.portalFxEnabled) &&
-    snap.borderFxMode === 'off' &&
-    !snap.headerSnakeEnabled &&
-    borderFxOptsEqual(snap.borderFxOpts, DEFAULT_BORDER_FX_OPTS) &&
-    backdropFxEqual(snap.backdropFx, DEFAULT_BACKDROP_FX)
-  );
-}
-
 /**
  * Reusable, modal-ready Forum UI & FX controls (draft-first).
  * Edits preview live in memory via stylePreviewBus and are NEVER saved to
@@ -252,6 +235,7 @@ function isAmbientDefault(snap) {
 export default function ForumStyleControls({
   user = null,
   mode = 'full',
+  hideBasicControls = false,
   controllerRef = null,
   onDirtyChange = null,
   hideSaveBar = false,
@@ -678,10 +662,6 @@ export default function ForumStyleControls({
         if (borderChanged) {
           writeBorderFxCookie(draft.borderFxMode, draft.borderFxOpts, draft.headerSnakeEnabled);
         }
-        if (isAmbientDefault(draft)) {
-          window.localStorage.setItem(FX_INTENSITY_KEY, 'ambient');
-          document.documentElement.dataset.fxIntensity = 'ambient';
-        }
       } catch {
         // ignore storage errors
       }
@@ -757,33 +737,106 @@ export default function ForumStyleControls({
   } = draft;
   const { enabled: mobileSliderLockEnabled, setEnabled: setMobileSliderLockEnabled } = useMobileSliderLockPref();
   const [isTouchOrCompact, setIsTouchOrCompact] = useState(false);
-  const [siteStyleIsolated, setSiteStyleIsolatedState] = useState(false);
 
   useEffect(() => {
-    setSiteStyleIsolatedState(isSiteStyleIsolated());
     const mq = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 640px), (pointer: coarse)') : null;
     const syncMq = () => setIsTouchOrCompact(mq ? mq.matches : window.innerWidth <= 640);
     syncMq();
-    const onIsoChange = (e) => {
-      if (e?.detail && typeof e.detail.isolated === 'boolean') {
-        setSiteStyleIsolatedState(e.detail.isolated);
-      } else {
-        setSiteStyleIsolatedState(isSiteStyleIsolated());
-      }
-    };
-    window.addEventListener(SITE_STYLE_ISOLATED_EVENT, onIsoChange);
     if (mq?.addEventListener) mq.addEventListener('change', syncMq);
     window.addEventListener('resize', syncMq, { passive: true });
     return () => {
-      window.removeEventListener(SITE_STYLE_ISOLATED_EVENT, onIsoChange);
       if (mq?.removeEventListener) mq.removeEventListener('change', syncMq);
       window.removeEventListener('resize', syncMq);
     };
   }, []);
 
-  const handleToggleSiteIsolated = (nextVal) => {
-    setSiteStyleIsolated(nextVal);
-    setSiteStyleIsolatedState(nextVal);
+  const pullFromErrlPhone = async () => {
+    try {
+      const parts = document.cookie ? document.cookie.split('; ') : [];
+      const hit = parts.find((p) => p.startsWith('errl_fx_v1='));
+      if (hit) {
+        const obj = JSON.parse(decodeURIComponent(hit.slice('errl_fx_v1='.length)));
+        if (obj && typeof obj === 'object') {
+          const blRaw = obj.bl && typeof obj.bl === 'object' ? obj.bl : {};
+          const nextCount = Math.max(8, Math.min(22, Number(blRaw.c ?? 14)));
+          const nextSpeed = Math.max(0.1, Math.min(1.2, Number(blRaw.sp ?? 0.35)));
+          const nextInteraction = blRaw.im || (obj.rbm === 'classic' ? 'fling' : bubbleLab.interaction);
+          const nextAttract = blRaw.at !== undefined ? Boolean(blRaw.at) : (obj.rbat !== undefined ? obj.rbat !== 0 : bubbleLab.attract);
+          const nextRipples = blRaw.rp !== undefined ? Boolean(blRaw.rp) : (obj.rbrip !== undefined ? obj.rbrip !== 0 : bubbleLab.ripples);
+          patchBackdropFx({
+            hueDeg: Number.isFinite(Number(obj.h)) ? Number(obj.h) : draftBackdropFx.hueDeg,
+            satPct: Number.isFinite(Number(obj.s)) ? Number(obj.s) : draftBackdropFx.satPct,
+            hueEnabled: Boolean(obj.he),
+            stars: obj.st !== 0,
+            vignette: obj.vg !== 0,
+            rbEnabled: obj.rb !== 0,
+          });
+          patchBubbleLab({
+            form: blRaw.f || bubbleLab.form,
+            activeForms: blRaw.f ? [blRaw.f] : bubbleLab.activeForms,
+            fillStyle: blRaw.fi || bubbleLab.fillStyle,
+            activeFills: blRaw.fi ? [blRaw.fi] : bubbleLab.activeFills,
+            finish: blRaw.fn || bubbleLab.finish,
+            activeFinishes: blRaw.fn ? [blRaw.fn] : bubbleLab.activeFinishes,
+            palette: blRaw.p || bubbleLab.palette,
+            activePalettes: blRaw.p ? [blRaw.p] : bubbleLab.activePalettes,
+            backdrop: blRaw.bd || bubbleLab.backdrop,
+            interaction: nextInteraction,
+            attract: nextAttract,
+            ripples: nextRipples,
+            count: nextCount,
+            riseSpeed: nextSpeed,
+          });
+          showNotice('success', 'Pulled look from Errl Phone (capped safely for Forum). Click Save to keep.');
+          return;
+        }
+      }
+
+      const res = await fetch('/api/account/portal-state', { method: 'GET' });
+      const payload = res.ok ? await res.json() : null;
+      const settings = payload?.settings;
+      if (!settings || typeof settings !== 'object') {
+        showNotice('info', 'No Errl Phone look found yet — tweak the Phone on errl.wtf first!');
+        return;
+      }
+      const bgHue = settings?.hue?.layers?.background || null;
+      const ui = settings?.ui || {};
+      const rb = settings?.rb || {};
+      const sbl = settings?.bubbleLab && typeof settings.bubbleLab === 'object' ? settings.bubbleLab : {};
+      const nextCount = Math.max(8, Math.min(22, Number(sbl.count ?? 14)));
+      const nextSpeed = Math.max(0.1, Math.min(1.2, Number(sbl.riseSpeed ?? rb.speed ?? 0.35)));
+      const nextInteraction = sbl.interaction || (rb.interactionMode === 'classic' ? 'fling' : bubbleLab.interaction);
+      const nextAttract = sbl.attract !== undefined ? Boolean(sbl.attract) : (rb.attract !== undefined ? rb.attract !== false : bubbleLab.attract);
+      const nextRipples = sbl.ripples !== undefined ? Boolean(sbl.ripples) : (rb.ripples !== undefined ? rb.ripples !== false : bubbleLab.ripples);
+
+      patchBackdropFx({
+        hueDeg: bgHue && Number.isFinite(Number(bgHue.hue)) ? ((Number(bgHue.hue) % 360) + 360) % 360 : draftBackdropFx.hueDeg,
+        satPct: bgHue && Number.isFinite(Number(bgHue.saturation)) ? Math.round(Math.max(0, Math.min(2.6, Number(bgHue.saturation))) * 100) : draftBackdropFx.satPct,
+        hueEnabled: Boolean(bgHue?.enabled),
+        stars: ui.bgStars !== '0' && ui.bgStars !== false,
+        vignette: ui.bgVignette !== '0' && ui.bgVignette !== false,
+        rbEnabled: settings?.flags?.risingBubbles !== false,
+      });
+      patchBubbleLab({
+        form: sbl.form || bubbleLab.form,
+        activeForms: Array.isArray(sbl.activeForms) && sbl.activeForms.length > 0 ? sbl.activeForms : (sbl.form ? [sbl.form] : bubbleLab.activeForms),
+        fillStyle: sbl.fillStyle || bubbleLab.fillStyle,
+        activeFills: Array.isArray(sbl.activeFills) && sbl.activeFills.length > 0 ? sbl.activeFills : (sbl.fillStyle ? [sbl.fillStyle] : bubbleLab.activeFills),
+        finish: sbl.finish || bubbleLab.finish,
+        activeFinishes: Array.isArray(sbl.activeFinishes) && sbl.activeFinishes.length > 0 ? sbl.activeFinishes : (sbl.finish ? [sbl.finish] : bubbleLab.activeFinishes),
+        palette: sbl.palette || bubbleLab.palette,
+        activePalettes: Array.isArray(sbl.activePalettes) && sbl.activePalettes.length > 0 ? sbl.activePalettes : (sbl.palette ? [sbl.palette] : bubbleLab.activePalettes),
+        backdrop: sbl.backdrop || bubbleLab.backdrop,
+        interaction: nextInteraction,
+        attract: nextAttract,
+        ripples: nextRipples,
+        count: nextCount,
+        riseSpeed: nextSpeed,
+      });
+      showNotice('success', 'Pulled look from Errl Phone (capped safely for Forum). Click Save to keep.');
+    } catch {
+      showNotice('error', 'Could not read Errl Phone settings.');
+    }
   };
 
   const activeBorderPaused =
@@ -825,11 +878,65 @@ export default function ForumStyleControls({
       : (SNAKE_GROWTH_LABELS[growthMode] || 'Manual');
   const bubbleLab = draftBackdropFx.bubbleLab || DEFAULT_BUBBLE_LAB_CONFIG;
   const activePaletteMeta = PALETTES[bubbleLab.palette] || PALETTES['soap-pearl'];
+  const activeInteractionMeta =
+    LAB_INTERACTION_MODES.find((m) => m.id === bubbleLab.interaction) || LAB_INTERACTION_MODES[0];
   const backdropStatusBadge = !draftPortalFxEnabled
     ? 'Off'
     : draftBackdropFx.rbEnabled
       ? `${activePaletteMeta.name} · ${bubbleLab.interaction}`
       : 'Calm';
+
+  const renderBubbleInteractionBlock = (prefix) => (
+    <div className="errl-bubble-interaction">
+      <div className="errl-studio-field">
+        <span>Bubble Interaction</span>
+        <div
+          className="errl-bubble-mode-grid"
+          role="radiogroup"
+          aria-label="Bubble interaction mode"
+        >
+          {LAB_INTERACTION_MODES.map((m) => {
+            const active = bubbleLab.interaction === m.id;
+            const label = m.id === 'ambient' ? 'Ambient' : m.name;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                role="radio"
+                aria-checked={active ? 'true' : 'false'}
+                className={`errl-bubble-mode-pill${active ? ' is-active' : ''}${!draftBackdropFx.rbEnabled ? ' is-disabled' : ''}`}
+                disabled={!draftBackdropFx.rbEnabled}
+                title={m.description}
+                onClick={() => patchBubbleLab({ interaction: m.id })}
+              >
+                <span>{label}</span>
+                {m.id === 'ambient' ? <DefaultDot /> : null}
+              </button>
+            );
+          })}
+        </div>
+        <p className="errl-bubble-mode-desc">{activeInteractionMeta.description}</p>
+      </div>
+      <div className="errl-studio-list">
+        <StudioToggleRow
+          id={`${prefix}-bg-attract`}
+          label="Pointer attract"
+          isDefault={true}
+          disabled={!draftBackdropFx.rbEnabled}
+          checked={bubbleLab.attract}
+          onChange={(checked) => patchBubbleLab({ attract: checked })}
+        />
+        <StudioToggleRow
+          id={`${prefix}-bg-ripples`}
+          label="Tap ripples"
+          isDefault={true}
+          disabled={!draftBackdropFx.rbEnabled}
+          checked={bubbleLab.ripples}
+          onChange={(checked) => patchBubbleLab({ ripples: checked })}
+        />
+      </div>
+    </div>
+  );
 
   const avatarSrc = user?.avatarUrl || (user?.avatar_key ? getAvatarUrl(user.avatar_key) : null);
   const preferredColorIndex = user?.preferredUsernameColorIndex ?? user?.preferred_username_color_index ?? null;
@@ -1046,8 +1153,18 @@ export default function ForumStyleControls({
       })() : null}
 
       {(() => {
+        const showBasic = isFull || !hideBasicControls;
         const studioMainSection = (
         <div className="errl-studio-section">
+          {isFull ? (
+            <div className="errl-studio-group-head">
+              <div>
+                <h4 className="errl-studio-group-head__title">Basic Look</h4>
+                <p className="errl-studio-group-head__sub">Color theme &amp; light/dark mode</p>
+              </div>
+            </div>
+          ) : null}
+
           {isFull ? (
             <div className="errl-studio-field">
               <span>Quick Themes</span>
@@ -1084,32 +1201,66 @@ export default function ForumStyleControls({
           ) : null}
 
           {/* COLOR MODE */}
-        <div className="errl-studio-field">
-          <span>Color mode</span>
-          <ThemeSwatches value={draftColorMode} defaultValue={0} neonColor={normalizeHexColor(draftBorderColor)} onSelect={handleColorTheme} />
-        </div>
+          {showBasic ? (
+            <>
+              <div className="errl-studio-field">
+                <span>Color mode</span>
+                <ThemeSwatches value={draftColorMode} defaultValue={0} neonColor={normalizeHexColor(draftBorderColor)} onSelect={handleColorTheme} />
+              </div>
 
-        {draftColorMode === 2 ? (
-          <div className="errl-studio-neon-bar">
-            <span className="errl-studio-neon-bar__label">Neon accent</span>
-            <input
-              type="color"
-              className="errl-neon-picker__color"
-              value={normalizeHexColor(draftBorderColor)}
-              onChange={(e) => handleNeonColor(e.target.value)}
-              title="Pick neon accent color"
-            />
-            <input
-              type="text"
-              className="errl-neon-picker__hex"
-              value={customNeonHexInput}
-              onChange={(e) => setCustomNeonHexInput(e.target.value)}
-              onBlur={handleNeonHexBlur}
-              placeholder="#34e1ff"
-              aria-label="Neon accent hex color"
-            />
-          </div>
-        ) : null}
+              {draftColorMode === 2 ? (
+                <div className="errl-studio-neon-bar">
+                  <span className="errl-studio-neon-bar__label">Neon accent</span>
+                  <input
+                    type="color"
+                    className="errl-neon-picker__color"
+                    value={normalizeHexColor(draftBorderColor)}
+                    onChange={(e) => handleNeonColor(e.target.value)}
+                    title="Pick neon accent color"
+                  />
+                  <input
+                    type="text"
+                    className="errl-neon-picker__hex"
+                    value={customNeonHexInput}
+                    onChange={(e) => setCustomNeonHexInput(e.target.value)}
+                    onBlur={handleNeonHexBlur}
+                    placeholder="#34e1ff"
+                    aria-label="Neon accent hex color"
+                  />
+                </div>
+              ) : null}
+
+              {isFull ? (
+                <div className="errl-studio-list">
+                  <StudioToggleRow
+                    id={`${idPrefix}-invert-colors`}
+                    label="Invert colors (Light)"
+                    checked={draftInvertColors}
+                    onChange={(checked) => updateDraft({ invertColors: checked })}
+                  />
+                </div>
+              ) : null}
+            </>
+          ) : null}
+
+          {isFull ? (
+            <>
+              <div className="errl-studio-divider" />
+              <div className="errl-studio-group-head">
+                <div>
+                  <h4 className="errl-studio-group-head__title">Advanced FX</h4>
+                  <p className="errl-studio-group-head__sub">Border effects, Bubble Snake, &amp; background bubbles</p>
+                </div>
+                <button
+                  type="button"
+                  className="mobile-nav-style__lab-link errl-pull-phone-btn"
+                  onClick={pullFromErrlPhone}
+                >
+                  ↙ Pull look from Errl Phone
+                </button>
+              </div>
+            </>
+          ) : null}
 
         {/* BORDER FX (PROMOTED UP FRONT) */}
         <div className="errl-studio-field">
@@ -1484,12 +1635,14 @@ export default function ForumStyleControls({
 
         {/* FLAT TOGGLE LIST */}
         <div className="errl-studio-list">
-          <StudioToggleRow
-            id={`${idPrefix}-invert-colors`}
-            label="Invert colors (Light)"
-            checked={draftInvertColors}
-            onChange={(checked) => updateDraft({ invertColors: checked })}
-          />
+          {!isFull && !hideBasicControls ? (
+            <StudioToggleRow
+              id={`${idPrefix}-invert-colors`}
+              label="Invert colors (Light)"
+              checked={draftInvertColors}
+              onChange={(checked) => updateDraft({ invertColors: checked })}
+            />
+          ) : null}
           <StudioToggleRow
             id={`${idPrefix}-portal-fx`}
             label="Forum backdrop & bubbles"
@@ -1503,19 +1656,6 @@ export default function ForumStyleControls({
             checked={draftHeaderSnakeEnabled}
             onChange={handleHeaderSnake}
           />
-          {isFull ? (
-            <div className="errl-mobile-only-pref">
-              <StudioToggleRow
-                id={`${idPrefix}-mobile-slider-lock`}
-                label="Lock controls while scrolling"
-                checked={mobileSliderLockEnabled}
-                onChange={setMobileSliderLockEnabled}
-              />
-              <p className="errl-studio-pref-help">
-                Prevents accidental taps or drags while scrolling on touch screens. Tap Edit or tap a card to unlock.
-              </p>
-            </div>
-          ) : null}
         </div>
 
         {/* TARGETABLE BUBBLE SNAKE QUICK CONTROLS (quick mode) */}
@@ -1552,7 +1692,7 @@ export default function ForumStyleControls({
                     options={[
                       { value: 'auto', label: 'Auto (Avatar / Errl)' },
                       { value: 'avatar', label: 'My Avatar' },
-                      { value: 'errl', label: 'Errl SVG' },
+                      { value: 'errl', label: 'Errl Face' },
                       { value: 'both', label: 'Errl + Avatar' },
                       { value: 'bubbles', label: 'Bubbles only' },
                     ]}
@@ -1625,6 +1765,7 @@ export default function ForumStyleControls({
         {!isFull && draftPortalFxEnabled ? (
           <StudioAccordion summary="Background & Bubbles" badge={backdropStatusBadge}>
             <div className="errl-studio-stack">
+              {renderBubbleInteractionBlock(`${idPrefix}-q`)}
               <div className="errl-studio-list">
                 <StudioToggleRow
                   id={`${idPrefix}-q-bg-stars`}
@@ -1646,16 +1787,6 @@ export default function ForumStyleControls({
                   isDefault={true}
                   checked={draftBackdropFx.rbEnabled}
                   onChange={(checked) => patchBackdropFx({ rbEnabled: checked })}
-                />
-              </div>
-              <div className="errl-studio-field">
-                <span>Bubble motion</span>
-                <ErrlSelect
-                  ariaLabel="Bubble motion"
-                  value={bubbleLab.interaction}
-                  disabled={!draftBackdropFx.rbEnabled}
-                  options={LAB_INTERACTION_MODES.map((m) => ({ value: m.id, label: m.name }))}
-                  onChange={(val) => patchBubbleLab({ interaction: val })}
                 />
               </div>
               <div className="errl-studio-slider-grid">
@@ -1801,7 +1932,7 @@ export default function ForumStyleControls({
                       options={[
                         { value: 'auto', label: 'Auto (Avatar / Errl) — Default' },
                         { value: 'avatar', label: 'My Avatar' },
-                        { value: 'errl', label: 'Errl SVG' },
+                        { value: 'errl', label: 'Errl Face' },
                         { value: 'both', label: 'Errl + Avatar' },
                         { value: 'bubbles', label: 'Bubbles only' },
                       ]}
@@ -1876,13 +2007,15 @@ export default function ForumStyleControls({
             </StudioAccordion>
             ) : null}
 
-            {/* ACCORDION 2: Backdrop & Bubble Lab (hidden when off) */}
+            {/* ACCORDION 2: Background & Bubbles (hidden when off) */}
             {draftPortalFxEnabled ? (
-            <StudioAccordion summary="Backdrop & Bubble Lab" badge={backdropStatusBadge}>
+            <StudioAccordion summary="Background & Bubbles" badge={backdropStatusBadge}>
               <div className="errl-studio-stack">
                 <p className="errl-studio-note">
-                  Forum backdrop &amp; Bubble Lab — live preview updates immediately; click Save to keep.
+                  Forum backdrop &amp; bubbles — live preview updates immediately; click Save to keep.
                 </p>
+
+                {renderBubbleInteractionBlock(idPrefix)}
 
                 <div className="errl-studio-list">
                   <StudioToggleRow
@@ -1911,20 +2044,6 @@ export default function ForumStyleControls({
                     isDefault={true}
                     checked={draftBackdropFx.rbEnabled}
                     onChange={(checked) => patchBackdropFx({ rbEnabled: checked })}
-                  />
-                  <StudioToggleRow
-                    id={`${idPrefix}-bg-attract`}
-                    label="Pointer attract"
-                    isDefault={true}
-                    checked={bubbleLab.attract}
-                    onChange={(checked) => patchBubbleLab({ attract: checked })}
-                  />
-                  <StudioToggleRow
-                    id={`${idPrefix}-bg-ripples`}
-                    label="Tap ripples"
-                    isDefault={true}
-                    checked={bubbleLab.ripples}
-                    onChange={(checked) => patchBubbleLab({ ripples: checked })}
                   />
                 </div>
 
@@ -2080,16 +2199,6 @@ export default function ForumStyleControls({
                 {/* SCENE & MOTION SELECTS */}
                 <div className="errl-blab-select-grid">
                   <div className="errl-studio-field">
-                    <span>Interaction</span>
-                    <ErrlSelect
-                      ariaLabel="Bubble interaction mode"
-                      value={bubbleLab.interaction}
-                      disabled={!draftBackdropFx.rbEnabled}
-                      options={LAB_INTERACTION_MODES.map((m) => ({ value: m.id, label: m.name }))}
-                      onChange={(val) => patchBubbleLab({ interaction: val })}
-                    />
-                  </div>
-                  <div className="errl-studio-field">
                     <span>Backdrop</span>
                     <ErrlSelect
                       ariaLabel="Backdrop style"
@@ -2230,6 +2339,32 @@ export default function ForumStyleControls({
                   </div>
                   <div className="errl-studio-slider-grid">
                     <StudioStepSlider
+                      id={`${idPrefix}-bl-attract-strength`}
+                      label="Attract strength"
+                      min={0}
+                      max={1.6}
+                      step={0.1}
+                      value={bubbleLab.attractIntensity ?? 0.6}
+                      disabled={!draftBackdropFx.rbEnabled || !bubbleLab.attract}
+                      formatValue={(v) => `${v.toFixed(1)}×`}
+                      accentColor={studioAccent}
+                      onChange={(v) => patchBubbleLab({ attractIntensity: v })}
+                    />
+                    <StudioStepSlider
+                      id={`${idPrefix}-bl-ripple-strength`}
+                      label="Ripple strength"
+                      min={0}
+                      max={1.8}
+                      step={0.1}
+                      value={bubbleLab.rippleIntensity ?? 1.0}
+                      disabled={!draftBackdropFx.rbEnabled || !bubbleLab.ripples}
+                      formatValue={(v) => `${v.toFixed(1)}×`}
+                      accentColor="#e879f9"
+                      onChange={(v) => patchBubbleLab({ rippleIntensity: v })}
+                    />
+                  </div>
+                  <div className="errl-studio-slider-grid">
+                    <StudioStepSlider
                       id={`${idPrefix}-bg-hue`}
                       label="Hue"
                       value={draftBackdropFx.hueDeg}
@@ -2267,36 +2402,26 @@ export default function ForumStyleControls({
         </>
       ) : null}
 
-      {!isFull ? (
-        <div className="errl-studio-meta-toggles">
+      <div className="errl-studio-meta-toggles">
+        {!isFull ? (
+          <button
+            type="button"
+            className="mobile-nav-style__lab-link errl-pull-phone-btn"
+            onClick={pullFromErrlPhone}
+          >
+            ↙ Pull look from Errl Phone
+          </button>
+        ) : null}
+        {isTouchOrCompact ? (
           <StudioToggleRow
-            id={`${idPrefix}-site-isolated`}
-            label="Customize Forum separately"
-            description="Off = synced with Portal"
-            checked={siteStyleIsolated}
-            onChange={handleToggleSiteIsolated}
+            id={`${idPrefix}-scroll-lock`}
+            label="Lock controls while scrolling"
+            description="Prevents accidental taps while scrolling"
+            checked={mobileSliderLockEnabled}
+            onChange={(checked) => setMobileSliderLockEnabled(checked)}
           />
-          {isTouchOrCompact ? (
-            <StudioToggleRow
-              id={`${idPrefix}-scroll-lock`}
-              label="Lock controls while scrolling"
-              description="Prevents accidental taps while scrolling"
-              checked={mobileSliderLockEnabled}
-              onChange={(checked) => setMobileSliderLockEnabled(checked)}
-            />
-          ) : null}
-        </div>
-      ) : (
-        <div className="errl-studio-meta-toggles errl-studio-meta-toggles--full">
-          <StudioToggleRow
-            id={`${idPrefix}-site-isolated-full`}
-            label="Customize Forum separately"
-            description="Off = style & FX sync across Portal and Forum"
-            checked={siteStyleIsolated}
-            onChange={handleToggleSiteIsolated}
-          />
-        </div>
-      )}
+        ) : null}
+      </div>
 
       {!hideSaveBar && isDirty ? (
         <div className="errl-studio-quick-savebar" role="region" aria-label="Unsaved style changes">

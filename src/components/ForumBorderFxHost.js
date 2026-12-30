@@ -25,22 +25,11 @@ export const SITE_STYLE_ISOLATED_KEY = 'errl_site_style_isolated_v1';
 export const SITE_STYLE_ISOLATED_EVENT = 'errl:site-style-isolated-changed';
 
 export function isSiteStyleIsolated() {
-  if (typeof window === 'undefined') return false;
-  try {
-    return window.localStorage.getItem(SITE_STYLE_ISOLATED_KEY) === '1';
-  } catch {
-    return false;
-  }
+  return false;
 }
 
-export function setSiteStyleIsolated(isolated) {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(SITE_STYLE_ISOLATED_KEY, isolated ? '1' : '0');
-    window.dispatchEvent(new CustomEvent(SITE_STYLE_ISOLATED_EVENT, { detail: { isolated: Boolean(isolated) } }));
-  } catch {
-    // ignore
-  }
+export function setSiteStyleIsolated() {
+  // Deprecated: Basic theme syncs; Forum pulls Phone bubbles explicitly on demand.
 }
 
 export const DEFAULT_SNAKE_TARGETS = {
@@ -543,37 +532,17 @@ function getHeaderAvatarSrc() {
 function createErrlHeadElement() {
   const wrap = document.createElement('div');
   wrap.className = 'errl-header-snake-head errl-header-snake-head--errl';
-  const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '-10 -10 20 20');
-  svg.setAttribute('width', '19');
-  svg.setAttribute('height', '19');
-  svg.setAttribute('aria-hidden', 'true');
-
-  const eyeL = document.createElementNS(SVG_NS, 'ellipse');
-  eyeL.setAttribute('cx', '-3.1');
-  eyeL.setAttribute('cy', '-1.6');
-  eyeL.setAttribute('rx', '1.55');
-  eyeL.setAttribute('ry', '2.6');
-  eyeL.setAttribute('fill', '#34e1ff');
-  svg.appendChild(eyeL);
-
-  const eyeR = document.createElementNS(SVG_NS, 'ellipse');
-  eyeR.setAttribute('cx', '3.1');
-  eyeR.setAttribute('cy', '-1.6');
-  eyeR.setAttribute('rx', '1.55');
-  eyeR.setAttribute('ry', '2.6');
-  eyeR.setAttribute('fill', '#34e1ff');
-  svg.appendChild(eyeR);
-
-  const mouth = document.createElementNS(SVG_NS, 'path');
-  mouth.setAttribute('d', 'M -3.6 3.1 Q 0 6.0 3.6 3.1');
-  mouth.setAttribute('fill', 'none');
-  mouth.setAttribute('stroke', '#ff34f5');
-  mouth.setAttribute('stroke-width', '1.6');
-  mouth.setAttribute('stroke-linecap', 'round');
-  svg.appendChild(mouth);
-
-  wrap.appendChild(svg);
+  const img = document.createElement('img');
+  img.src = '/icons/errl-face-2.svg';
+  img.alt = '';
+  img.decoding = 'async';
+  img.draggable = false;
+  img.style.width = '100%';
+  img.style.height = '100%';
+  img.style.objectFit = 'contain';
+  img.style.padding = '1.5px';
+  img.style.display = 'block';
+  wrap.appendChild(img);
   return wrap;
 }
 
